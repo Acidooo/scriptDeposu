@@ -18,7 +18,7 @@ const toolDescriptions = {
     },
     "gift_code": {
         title: "Oyun Hediye Kodu",
-        description: "Oyun hediye kodları için araç"
+        description: "Birden fazla oyun hesabında hediye kodu etkinleştirme aracı"
     }
 };
 
