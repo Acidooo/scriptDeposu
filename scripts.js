@@ -26,6 +26,11 @@ const toolDescriptions = {
         title: "Oyun Hediye Kodu",
         description: "Birden fazla oyun hesabında hediye kodu etkinleştirme aracı",
         category: "utility"
+    },
+    "image_text_extractor": {
+        title: "Resimden Metin (Word/Excel)",
+        description: "Görsellerden metin çıkarıp Word/Excel'e aktar",
+        category: "data"
     }
 };
 
