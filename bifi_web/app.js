@@ -14,7 +14,8 @@ const progressBar = document.getElementById("progressBar");
 const progressStatus = document.getElementById("progressStatus");
 const progressContainer = document.querySelector(".progress-container");
 const uploadStatus = document.getElementById("uploadStatus");
-const dateInput = document.getElementById("dateInput");
+const startDateInput = document.getElementById("startDate");
+const endDateInput = document.getElementById("endDate");
 const processBtn = document.getElementById("processBtn");
 const downloadJsonBtn = document.getElementById("downloadJsonBtn");
 const processingStatus = document.getElementById("processingStatus");
@@ -107,24 +108,22 @@ function processFiles() {
   }
 
   // Validate dates
-  const datesInput = dateInput.value.trim();
-  if (!datesInput) {
-    showStatus(processingStatus, "Lütfen en az bir tarih girin.", "error");
+  if (!startDateInput.value || !endDateInput.value) {
+    showStatus(processingStatus, "Lütfen başlangıç ve bitiş tarihlerini seçin.", "error");
     return;
   }
 
-  const dates = datesInput.split(",").map((date) => date.trim());
+  const start = new Date(startDateInput.value);
+  const end = new Date(endDateInput.value);
+  if (start > end) {
+    showStatus(processingStatus, "Başlangıç tarihi bitiş tarihinden sonra olamaz.", "error");
+    return;
+  }
 
-  // Validate date format
-  for (const date of dates) {
-    if (!validateDateFormat(date)) {
-      showStatus(
-        processingStatus,
-        `Geçersiz tarih formatı: ${date}. Lütfen GG.AA.YYYY formatını kullanın.`,
-        "error"
-      );
-      return;
-    }
+  const dates = getSelectedDates();
+  if (dates.length === 0) {
+    showStatus(processingStatus, "Geçerli bir tarih aralığı bulunamadı.", "error");
+    return;
   }
 
   // Get the selected option
@@ -271,10 +270,7 @@ function handleWorkerMessage(event) {
       processFilesSequentially(
         fileInput.files,
         message.index + 1,
-        dateInput.value
-          .trim()
-          .split(",")
-          .map((date) => date.trim()),
+        getSelectedDates(),
         document.querySelector('input[name="readingType"]:checked').value,
         document.getElementById("combineExcel").checked
       );
@@ -521,6 +517,31 @@ function showStatus(element, message, type) {
   element.textContent = message;
   element.className = `status ${type}`;
   element.style.display = "block";
+}
+
+/**
+ * Get selected dates as array
+ * @returns {Array} - Array of date strings in dd.mm.yyyy format
+ */
+function getSelectedDates() {
+  const startDateVal = startDateInput.value;
+  const endDateVal = endDateInput.value;
+  
+  if (!startDateVal || !endDateVal) return [];
+  
+  const startDate = new Date(startDateVal);
+  const endDate = new Date(endDateVal);
+  const dates = [];
+  let currentDate = new Date(startDate);
+  
+  while (currentDate <= endDate) {
+    const day = String(currentDate.getDate()).padStart(2, '0');
+    const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+    const year = currentDate.getFullYear();
+    dates.push(`${day}.${month}.${year}`);
+    currentDate.setDate(currentDate.getDate() + 1);
+  }
+  return dates;
 }
 
 /**

@@ -34,9 +34,15 @@
 
         <div class="filter-section">
             <h2>2. Filtreleme Seçenekleri</h2>
-            <div class="form-group">
-                <label for="dateInput">Tarihleri Girin (örn: 30.01.2024,31.01.2024):</label>
-                <input type="text" id="dateInput" placeholder="GG.AA.YYYY,GG.AA.YYYY,...">
+            <div class="form-group date-range-group">
+                <div class="date-input-wrapper">
+                    <label for="startDate">Başlangıç Tarihi:</label>
+                    <input type="date" id="startDate">
+                </div>
+                <div class="date-input-wrapper">
+                    <label for="endDate">Bitiş Tarihi:</label>
+                    <input type="date" id="endDate">
+                </div>
             </div>
             <div class="form-group">
                 <label>Okuma Tipi:</label>
