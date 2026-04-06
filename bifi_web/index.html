@@ -34,12 +34,22 @@
 
         <div class="filter-section">
             <h2>2. Filtreleme Seçenekleri</h2>
+            <div class="form-group">
+                <label>Tarih Seçimi:</label>
+                <div class="radio-group">
+                    <input type="radio" id="dateModeSingle" name="dateMode" value="single">
+                    <label for="dateModeSingle">Tek Tarih</label>
+
+                    <input type="radio" id="dateModeRange" name="dateMode" value="range" checked>
+                    <label for="dateModeRange">Tarih Aralığı</label>
+                </div>
+            </div>
             <div class="form-group date-range-group">
-                <div class="date-input-wrapper">
-                    <label for="startDate">Başlangıç Tarihi:</label>
+                <div class="date-input-wrapper" id="startDateWrapper">
+                    <label for="startDate" id="startDateLabel">Başlangıç Tarihi:</label>
                     <input type="date" id="startDate">
                 </div>
-                <div class="date-input-wrapper">
+                <div class="date-input-wrapper" id="endDateWrapper">
                     <label for="endDate">Bitiş Tarihi:</label>
                     <input type="date" id="endDate">
                 </div>

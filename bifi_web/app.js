@@ -23,6 +23,9 @@ const resultsInfo = document.getElementById("resultsInfo");
 const downloadLinks = document.getElementById("downloadLinks");
 const autoJsonDownload = document.getElementById("autoJsonDownload");
 const fileCounter = document.getElementById("fileCounter");
+const startDateLabel = document.getElementById("startDateLabel");
+const endDateWrapper = document.getElementById("endDateWrapper");
+const dateModeRadios = document.querySelectorAll('input[name="dateMode"]');
 
 // Global variables
 let allData = []; // Will hold all the data from Excel files
@@ -39,6 +42,7 @@ document.addEventListener("DOMContentLoaded", () => {
  */
 function initializeApp() {
   // Set up event listeners
+  dateModeRadios.forEach(radio => radio.addEventListener("change", handleDateModeChange));
   fileInput.addEventListener("change", handleFileSelection);
   processBtn.addEventListener("click", processFiles);
   downloadJsonBtn.addEventListener("click", downloadJson);
@@ -56,6 +60,20 @@ function createWorker() {
 
   // Set up the message handler
   worker.onmessage = handleWorkerMessage;
+}
+
+/**
+ * Handle date mode change (Single vs Range)
+ * @param {Event} event - The change event
+ */
+function handleDateModeChange(event) {
+  if (event.target.value === "single") {
+    startDateLabel.textContent = "Tarih:";
+    endDateWrapper.style.display = "none";
+  } else {
+    startDateLabel.textContent = "Başlangıç Tarihi:";
+    endDateWrapper.style.display = "";
+  }
 }
 
 /**
@@ -107,15 +125,23 @@ function processFiles() {
     return;
   }
 
+  const isSingleDateMode = document.getElementById("dateModeSingle").checked;
+
   // Validate dates
-  if (!startDateInput.value || !endDateInput.value) {
-    showStatus(processingStatus, "Lütfen başlangıç ve bitiş tarihlerini seçin.", "error");
+  if (!startDateInput.value) {
+    showStatus(processingStatus, isSingleDateMode ? "Lütfen bir tarih seçin." : "Lütfen başlangıç tarihini seçin.", "error");
+    return;
+  }
+  
+  if (!isSingleDateMode && !endDateInput.value) {
+    showStatus(processingStatus, "Lütfen bitiş tarihini seçin.", "error");
     return;
   }
 
   const start = new Date(startDateInput.value);
-  const end = new Date(endDateInput.value);
-  if (start > end) {
+  const end = isSingleDateMode ? new Date(startDateInput.value) : new Date(endDateInput.value);
+  
+  if (!isSingleDateMode && start > end) {
     showStatus(processingStatus, "Başlangıç tarihi bitiş tarihinden sonra olamaz.", "error");
     return;
   }
@@ -524,8 +550,9 @@ function showStatus(element, message, type) {
  * @returns {Array} - Array of date strings in dd.mm.yyyy format
  */
 function getSelectedDates() {
+  const isSingleDateMode = document.getElementById("dateModeSingle")?.checked;
   const startDateVal = startDateInput.value;
-  const endDateVal = endDateInput.value;
+  const endDateVal = isSingleDateMode ? startDateVal : endDateInput.value;
   
   if (!startDateVal || !endDateVal) return [];
   
