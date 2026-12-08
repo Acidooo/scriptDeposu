@@ -50,6 +50,13 @@ Görsellerden (PNG, JPG) metin çıkaran ve sonuçları Excel veya Word formatı
   - Toplu işlem yapabilme
   - Excel (.xlsx) ve Word (.docx) olarak indirme
 
+### 7. Telehandler Batarya–Motor Uyum Hesaplayıcısı (`telehandler_battery`)
+Elektrikli telehandler için LFP batarya sistemi (4 paket, 192S, 614.4 V, ~143 kWh) ile PMSM tahrik motorlarının uyumunu kontrol eden tek sayfalık hesaplayıcı.
+- **Özellikler:**
+  - Batarya deşarj/şarj haritaları ve akım kontrolleri
+  - Motor eğrisi, kablo/sigorta, fren direnci, termal ve ömür hesapları
+  - Görev çevrimi simülasyonu
+
 ## Kurulum ve Kullanım
 
 Bu proje statik web sayfalarından oluşmaktadır. Kullanmak için:

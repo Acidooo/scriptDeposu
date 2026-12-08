@@ -31,6 +31,11 @@ const toolDescriptions = {
         title: "Görselden Metne (OCR)",
         description: "Görsellerden metin çıkarın ve Excel/Word formatına dönüştürün.",
         category: "utility"
+    },
+    "telehandler_battery": {
+        title: "Telehandler Batarya–Motor Uyumu",
+        description: "Elektrikli telehandler için batarya, motor ve görev çevrimi hesaplayıcısı (v11)",
+        category: "engineering"
     }
 };
 
