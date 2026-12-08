@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Okuma Modları Tablosu</title>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+<style>
+:root{--bg:#fafaf8;--fg:#1d1d1b;--muted:#66645e;--line:#e2e0da;--card:#fff;--accent:#1f6f5c;--good:#1f7a3a;--warn:#a35a00;--bad:#b3261e;--hl:#e8f3ef}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--fg:#ecebe6;--muted:#a3a19a;--line:#33322e;--card:#1f1f1d;--accent:#6cc4aa;--good:#7bd08f;--warn:#f0b260;--bad:#f28b82;--hl:#1e2d28}}
+:root[data-theme="dark"]{--bg:#161615;--fg:#ecebe6;--muted:#a3a19a;--line:#33322e;--card:#1f1f1d;--accent:#6cc4aa;--good:#7bd08f;--warn:#f0b260;--bad:#f28b82;--hl:#1e2d28}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:1.6rem;margin:0 0 4px}
+h2{font-size:1.15rem;margin:32px 0 10px}
+.sub{color:var(--muted);margin:0 0 20px}
+.box{background:var(--hl);border-left:4px solid var(--accent);padding:14px 16px;border-radius:6px;margin:18px 0}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:.93rem}
+th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+tr.rec td{background:var(--hl)}
+.good{color:var(--good);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}
+ul{padding-left:20px}li{margin:4px 0}
+.src{font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Okuma modları ve hız</h1>
+<p class="sub">Kablosuz M-Bus (wM-Bus) sayaç okuyucu · USB okuyucu</p>
+
+<div class="box"><b>Kısa cevap:</b> Sayaçlarınız T modundaysa uygulamada <b>T1 + C1</b> seçili kalsın. T1 ile aynı hızda okur, ek olarak C1 sayaçlarını da yakalar. <b>"T1+C1 ⇄ S1" döngüsünü kapalı tutun</b>: açıkken zamanın üçte birinde T sayaçlarını hiç duymaz.</div>
+
+<h2>Okuma seçenekleri</h2>
+<div class="scroll"><table>
+<tr><th>Seçenek</th><th>Dinlediği frekans</th><th>Radyo hızı</th><th>Bir telegramın havada kalma süresi*</th><th>T sayaçlarını duyar mı?</th><th>Ne zaman kullanılır</th></tr>
+<tr class="rec"><td><b>T1 + C1</b><br>(önerilen)</td><td>868,95 MHz</td><td>T1: ~67 kbit/s<br>C1: 100 kbit/s</td><td>~6–8 ms</td><td class="good">Evet, %100 zaman</td><td>Her zaman. T ve C sayaçlarını aynı anda yakalar.</td></tr>
+<tr><td><b>T1</b></td><td>868,95 MHz</td><td>~67 kbit/s</td><td>~6–8 ms</td><td class="good">Evet, %100 zaman</td><td>T1 + C1'den hızlı değil. Sadece C1 sayaçları kaçar. Gerek yok.</td></tr>
+<tr><td><b>C1</b></td><td>868,95 MHz</td><td>100 kbit/s</td><td>~4–5 ms</td><td class="bad">Hayır</td><td>Bölgede sadece C1 sayaç varsa.</td></tr>
+<tr><td><b>S1</b></td><td>868,30 MHz</td><td>~16 kbit/s</td><td>~30 ms ve üstü</td><td class="bad">Hayır</td><td>Sadece S1 yayın yapan eski sayaçlar için.</td></tr>
+<tr><td><b>T1+C1 ⇄ S1</b><br>(döngü)</td><td>40 sn 868,95 / 20 sn 868,30</td><td>sırayla</td><td>—</td><td class="warn">Zamanın 2/3'ünde</td><td>Aynı yerde hem T hem S1 sayaç varsa. Okuma yavaşlar.</td></tr>
+</table></div>
+<p class="src">* 50 baytlık tipik bir telegram için yaklaşık değer. Radyo hızları EN 13757-4 standardından.</p>
+
+<h2>Okuma hızını asıl ne belirler?</h2>
+<ul>
+<li><b>Sayacın yayın aralığı.</b> Okuyucu her an dinler. Bir sayaç ancak kendisi yayın yaptığında okunur. T modundaki sayaçlar genelde birkaç saniye ile birkaç dakika arasında bir yayın yapar (aralık üreticiye ve ayarına göre değişir). Bu süre hangi modu seçtiğinizden bağımsızdır.</li>
+<li><b>Radyo hızı burada önemli değil.</b> Bir telegram birkaç milisaniyede biter. USB okuyucu saniyede onlarca telegramı rahatça alır.</li>
+<li><b>Yanlış modda beklemek.</b> Okuyucu bir anda tek frekansı dinler. S1 dinlerken T sayaçlarının yayını kaçar ve bir sonraki yayını beklemek gerekir. Kayıp süre, döngüyü açmanın bedelidir.</li>
+<li><b>Sinyal gücü.</b> -100 dBm'in altındaki sayaçlarda bazı telegramlar bozuk gelir. Okuyucuyu sayaca yaklaştırmak, mod değiştirmekten daha çok fayda sağlar.</li>
+</ul>
+
+<h2>Okuyucuda mod değiştirmek</h2>
+<ul>
+<li>Uygulama modu okuyucuya bir komutla gönderir. Değişiklik anında olur, yeniden bağlanmak gerekmez.</li>
+<li>Örnek okuyucunun kendi mod numaraları: S = 1, T = 2, C/T = 3, C = 5. "T1 + C1", okuyucunun C/T modudur. Bu modda T ve C telegramlarını aynı anda tanır, çünkü ikisi de aynı frekanstadır.</li>
+<li>Seçilen mod telefonda saklanır, okuyucu tekrar takılınca yine uygulanır.</li>
+</ul>
+
+<p>Bir sayacın S1 olduğundan şüphelenirseniz döngüyü sadece o binada kısa süre açın. Okunan her telegramın modu telegram kaydında görünür.</p>
+
+<p class="src">Kaynaklar: EN 13757-4 (wM-Bus radyo modları); okuyucunun HCI protokolü (mod numaraları). Yayın aralıkları üreticiye göre değişir ve burada genel bilgi olarak verildi.</p>
+</main>
+</body>
+</html>
