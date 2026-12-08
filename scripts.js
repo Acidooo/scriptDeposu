@@ -71,6 +71,11 @@ const toolDescriptions = {
         title: "Okuma Modları Tablosu",
         description: "Kablosuz M-Bus sayaç okumada T1, C1, S1 modları ve hız karşılaştırması",
         category: "data"
+    },
+    "can_trace_viewer": {
+        title: "CAN Trace Viewer",
+        description: "J1939 CAN kaydını çözüp vites, motor ve sinyal grafikleriyle gösteren görüntüleyici (örnek kayıt içerir)",
+        category: "engineering"
     }
 };
 
