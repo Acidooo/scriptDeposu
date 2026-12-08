@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Starter Release Conditions</title>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow column read top to bottom like a logic chain — inputs, AND gate, output, then CAN and checks */
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --fg:#1b232c; --muted:#5b6774; --line:#d5dbe2;
+  --amber:#c27c00; --amber-bg:#fff3d6; --blue:#1f5f99; --blue-bg:#e3eef9;
+  --ok:#2e7d4f; --ok-bg:#e2f3e8; --stop:#b3261e; --stop-bg:#fbe5e3;
+  --display:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12171d; --panel:#1a2129; --fg:#e4e9ee; --muted:#9aa6b2; --line:#2e3843;
+  --amber:#f2b33d; --amber-bg:#3a2c0f; --blue:#7fb4e8; --blue-bg:#16293b;
+  --ok:#6cc790; --ok-bg:#15301f; --stop:#f08a82; --stop-bg:#3a1714; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12171d; --panel:#1a2129; --fg:#e4e9ee; --muted:#9aa6b2; --line:#2e3843;
+  --amber:#f2b33d; --amber-bg:#3a2c0f; --blue:#7fb4e8; --blue-bg:#16293b;
+  --ok:#6cc790; --ok-bg:#15301f; --stop:#f08a82; --stop-bg:#3a1714; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:28px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:2rem;font-weight:700}
+h2{font-size:1.35rem;font-weight:700;display:flex;align-items:center;gap:10px}
+h3{font-size:1.08rem;font-weight:600}
+p{margin:0}
+.lede{color:var(--muted);max-width:62ch}
+.eyebrow{font-family:var(--display);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:.78rem;color:var(--amber)}
+.pin{font-family:var(--mono);font-weight:700;font-size:.88em;background:var(--blue-bg);color:var(--blue);padding:1px 6px;border-radius:4px;white-space:nowrap}
+.cn{font-family:var(--mono);font-size:.88em;color:var(--muted);white-space:nowrap}
+section{display:flex;flex-direction:column;gap:14px}
+.tag{font-family:var(--display);font-weight:700;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px}
+.tag.and{background:var(--amber-bg);color:var(--amber)}
+.tag.can{background:var(--blue-bg);color:var(--blue)}
+.tag.stop{background:var(--stop-bg);color:var(--stop)}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}
+
+/* condition chain */
+.chain{display:flex;flex-direction:column;gap:0;border-left:3px solid var(--amber);margin-left:10px}
+.cond{position:relative;padding:0 0 18px 22px;display:flex;flex-direction:column;gap:6px}
+.cond:last-child{padding-bottom:4px}
+.cond::before{content:"";position:absolute;left:-9px;top:4px;width:15px;height:15px;border-radius:50%;background:var(--bg);border:3px solid var(--amber)}
+.cond .head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.cond .detail{color:var(--muted);font-size:.95rem}
+.or{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch}
+.or > .opt{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0;font-size:.95rem}
+.or > .opt b{display:block;font-family:var(--display);font-weight:600;font-size:1rem}
+.or > .word{align-self:center;font-family:var(--display);font-weight:700;color:var(--muted);font-size:.85rem}
+@media (max-width:480px){.or{grid-template-columns:1fr}.or > .word{justify-self:start}}
+
+.gate{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.gate .sym{font-family:var(--display);font-weight:700;font-size:1.1rem;background:var(--amber);color:var(--bg);padding:6px 14px;border-radius:6px 22px 22px 6px}
+.gate .out{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 260px}
+
+.block{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+ul.clean{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:6px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:.93rem}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--display);font-weight:600;font-size:.82rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+.note{border-left:3px solid var(--blue);padding:4px 0 4px 12px;color:var(--muted);font-size:.93rem}
+.warn{border-left-color:var(--stop)}
+.check{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:start}
+.check .n{font-family:var(--mono);font-weight:700;color:var(--amber)}
+.check .res{font-size:.93rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:8px">
+    <span class="eyebrow">Diesel engine ECU · electric fuel pump · 12 V</span>
+    <h1>Starter Release Conditions</h1>
+    <p class="lede">The engine ECU drives the starter relay only when every condition below is true at the same moment. If one is missing, the starter does not turn and the ECU gives no other sign. Pin numbers and message names differ between engine makers; take them from your ECU's system description and wiring diagram.</p>
+  </header>
+
+  <section>
+    <h2>0 · ECU powered <span class="tag ok">base</span></h2>
+    <div class="block">
+      <p><b>KL30</b> (battery +) and ground on all of the ECU's supply and ground pins.</p>
+      <p class="detail" style="color:var(--muted);font-size:.95rem">Minimum 6 V is needed at the ECU while the starter relay is being driven.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>1 · Inputs <span class="tag and">all required</span></h2>
+    <div class="chain">
+      <div class="cond">
+        <div class="head"><h3>KL15 on</h3><span class="pin">KL15</span></div>
+        <p class="detail">12 V from the ignition or keyless start unit when the machine is switched on. This is the first condition; nothing else counts without it.</p>
+      </div>
+
+      <div class="cond">
+        <div class="head"><h3>Start request</h3></div>
+        <div class="or">
+          <div class="opt"><b>Wire · T50</b>12 V on the T50 start input while the start button is held.</div>
+          <span class="word">OR</span>
+          <div class="opt"><b>CAN · start control</b>Start request bit in the start control message on the customer CAN.</div>
+        </div>
+      </div>
+
+      <div class="cond">
+        <div class="head"><h3>Engine speed = 0 rpm</h3></div>
+        <p class="detail">The ECU must see the engine standing still. A start is refused while the engine is still turning.</p>
+      </div>
+
+      <div class="cond">
+        <div class="head"><h3>Fuel pressure &gt; 3.2 bar</h3><span class="cn">fuel pressure sensor</span></div>
+        <p class="detail">Applies to small engines with an electric fuel pump. The pump must run and build pressure when KL15 comes on. If the engine diagram shows no pump relay, the pump is probably fed from the machine side. The ECU may switch the pump off again if the engine is not started within about 15 s of switching on.</p>
+      </div>
+
+      <div class="cond">
+        <div class="head"><h3>Neutral</h3></div>
+        <div class="or">
+          <div class="opt"><b>Wire · neutral switch</b>Neutral input on the ECU. A second, redundant neutral input may be used for regeneration.</div>
+          <span class="word">OR</span>
+          <div class="opt"><b>CAN · start control</b>Neutral signal (SPN 7788) in the start control message. It must stay valid for the whole cranking time.</div>
+        </div>
+        <p class="detail">The neutral input must not be bridged permanently. The ECU may expect it to change state at least once every 48 hours, otherwise it sets a fault.</p>
+      </div>
+
+      <div class="cond">
+        <div class="head"><h3>Nothing blocking the start</h3><span class="tag stop">must be off</span></div>
+        <ul class="clean detail">
+          <li>Engine stop switch not pressed.</li>
+          <li>No <b>engine stop request</b> message on CAN, and the abort bit in the start control message not set.</li>
+          <li>No engine stop through <b>EBC1, SPN 970</b> on CAN.</li>
+          <li>Start lock not active. After a refused or aborted start, wait or switch KL15 off and on. After an emergency stop over CAN, a KL15 off/on cycle is always needed.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2 · Output</h2>
+    <div class="gate">
+      <span class="sym">AND</span>
+      <div class="out">
+        <h3>Starter relay energized</h3>
+        <p class="detail" style="color:var(--muted);font-size:.95rem">The ECU drives the relay coil from a high-side and a low-side output. The relay contact feeds terminal 50 of the starter. The ECU stops cranking after about 5 s at the latest.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>3 · CAN requirements <span class="tag can">if start goes over CAN</span></h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Item</th><th>Requirement</th></tr></thead>
+        <tbody>
+          <tr><td>Bus</td><td>Customer CAN (CAN 1): CAN-H and CAN-L pins of the ECU</td></tr>
+          <tr><td>Protocol</td><td>SAE J1939, 29-bit extended IDs, 250 kbit/s</td></tr>
+          <tr><td>Termination</td><td>120 Ω at each end. Check whether the ECU has an internal terminator; many do <b>not</b> on the customer CAN, and the engine maker's resistors may sit in a harness part the machine does not have.</td></tr>
+          <tr><td>Start control message</td><td>Carries the start request, the abort bit and neutral (SPN 7788). It is usually timeout-monitored and needs a valid <b>rolling counter and checksum</b>. If the message stops or the checksum is wrong, the start is refused.</td></tr>
+          <tr><td>Stop messages</td><td>Engine stop request or EBC1 SPN 970 block or stop the start.</td></tr>
+          <tr><td>Power &amp; ground</td><td>All CAN nodes share the same ground and are switched on and off together, otherwise the ECU stores timeout faults.</td></tr>
+          <tr><td>ECU setting</td><td>Start over CAN must be enabled in the ECU data set, often only after consulting the engine maker.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The exact CAN ID and byte layout of the start control message are in the engine maker's CAN bus specification.</p>
+    <p class="note">If the start request comes on the T50 wire and neutral on the neutral wire, the start does not depend on CAN at all.</p>
+  </section>
+
+  <section>
+    <h2>4 · Checks with connectors unplugged</h2>
+    <div class="block check">
+      <span class="n">A</span>
+      <div><b>Starter relay coil.</b> Relay connector unplugged, harness side, across the two coil pins.
+        <p class="res">About 8 Ω is normal for a relay drawing 1.55 A at 12 V. Open circuit means a broken coil or wire.</p></div>
+      <span class="n">B</span>
+      <div><b>Customer CAN termination.</b> Battery off, ECU connector unplugged, harness side, CAN-H to CAN-L.
+        <p class="res">About 60 Ω is correct. About 120 Ω means one end is missing. Open circuit means no terminator at all.</p></div>
+      <span class="n">C</span>
+      <div><b>Neutral and stop switch.</b> ECU connector unplugged, measure from the neutral and stop inputs to the switch, then operate the switch.
+        <p class="res">The reading must change when the switch is operated. Check the switch type (to 12 V or to ground) against the machine diagram.</p></div>
+    </div>
+  </section>
+</div>
+</body>
+</html>
