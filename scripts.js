@@ -36,6 +36,41 @@ const toolDescriptions = {
         title: "Telehandler Batarya–Motor Uyumu",
         description: "Elektrikli telehandler için batarya, motor ve görev çevrimi hesaplayıcısı (v11)",
         category: "engineering"
+    },
+    "cooling_circuit": {
+        title: "Soğutma Devresi Editörü",
+        description: "Sıvı soğutma devresini çizip debi, basınç kaybı ve ısı yükünü hesaplayan editör",
+        category: "engineering"
+    },
+    "cycle_average": {
+        title: "Çevrim Ortalaması Soğutma Devresi",
+        description: "Görev çevrimi ortalama ısı yükleriyle hazır yüklenmiş soğutma devresi",
+        category: "engineering"
+    },
+    "can_wiper": {
+        title: "CAN Kontrollü Silecek",
+        description: "Silecek motorunun CAN üzerinden kontrolörle sürülmesi: bağlantı ve mantık",
+        category: "engineering"
+    },
+    "wiper_interval": {
+        title: "Silecek ve Fasıla Şeması",
+        description: "Silecek, fasıla modülü ve yıkama pompası için bağlantı şeması",
+        category: "engineering"
+    },
+    "signal_hazard": {
+        title: "Sinyal ve İkaz Şeması",
+        description: "Sinyal kolu, ikaz anahtarı ve LED flaşör bağlantı şeması",
+        category: "engineering"
+    },
+    "starter_release": {
+        title: "Marş İzin Koşulları",
+        description: "Dizel motor marşına izin veren koşullar ve sinyal akışı (İngilizce)",
+        category: "engineering"
+    },
+    "wmbus_modes": {
+        title: "Okuma Modları Tablosu",
+        description: "Kablosuz M-Bus sayaç okumada T1, C1, S1 modları ve hız karşılaştırması",
+        category: "data"
     }
 };
 

@@ -1,0 +1,1384 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Soğutma Devresi Editörü</title>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: araç çubuğu üstte; solda komponent paleti, ortada çizim alanı (şema), sağda özellik paneli. Dar ekranda alt alta. */
+:root {
+  --bg: #e9edf1;
+  --panel: #ffffff;
+  --canvas: #f6f8fa;
+  --grid: #e1e6ec;
+  --ink: #18212c;
+  --muted: #5a6776;
+  --line: #ccd4dd;
+  --accent: #0e6670;
+  --accent-ink: #ffffff;
+  --hot: #d2382b;
+  --cold: #2c6ab1;
+  --neutral: #8794a3;
+  --comp-fill: #e3ebf4;
+  --comp-stroke: #273748;
+  --water: #8cb0da;
+  --fire: #f0a12a;
+  --ok: #2c7d52;
+  --warn: #a8670f;
+  --bad: #b8322a;
+  --font-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #10151b; --panel: #182029; --canvas: #131a21; --grid: #1d262f; --ink: #e2e8ee; --muted: #93a1b0;
+  --line: #2b3643; --accent: #3db0ba; --accent-ink: #0b1a1c; --hot: #ff6a5a; --cold: #5f9de4; --neutral: #6c7988;
+  --comp-fill: #213042; --comp-stroke: #b8c6d5; --water: #2e5d92; --fire: #e39328; --ok: #4fbf84; --warn: #e0a23d; --bad: #ff7a6e;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #10151b; --panel: #182029; --canvas: #131a21; --grid: #1d262f; --ink: #e2e8ee; --muted: #93a1b0;
+  --line: #2b3643; --accent: #3db0ba; --accent-ink: #0b1a1c; --hot: #ff6a5a; --cold: #5f9de4; --neutral: #6c7988;
+  --comp-fill: #213042; --comp-stroke: #b8c6d5; --water: #2e5d92; --fire: #e39328; --ok: #4fbf84; --warn: #e0a23d; --bad: #ff7a6e;
+  color-scheme: dark; }
+
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 14px; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr; padding-left: max(0px, env(safe-area-inset-left, 0px)); padding-right: max(0px, env(safe-area-inset-right, 0px)); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--panel); border-bottom: 1px solid var(--line); }
+header h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; display: flex; align-items: baseline; gap: 8px; }
+header h1 small { font-weight: 400; color: var(--muted); font-size: 13px; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.btn { border: 1px solid var(--line); background: var(--panel); padding: 6px 11px; border-radius: 6px; cursor: pointer; font-size: 13px; line-height: 1.2; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.small { padding: 3px 8px; font-size: 12px; }
+.btn.danger:hover { border-color: var(--bad); color: var(--bad); }
+.sep { width: 1px; background: var(--line); margin: 2px 2px; }
+
+.main { display: grid; grid-template-columns: 150px 1fr 320px; min-height: 0; }
+.palette { background: var(--panel); border-right: 1px solid var(--line); padding: 12px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.palette h2, .panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 2px 2px 6px; font-weight: 600; }
+.pal-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--canvas); cursor: grab; user-select: none; text-align: left; width: 100%; }
+.pal-item:hover { border-color: var(--accent); }
+.pal-item svg { width: 34px; height: 24px; flex: none; }
+.pal-item span { font-size: 13px; }
+.palette .hint { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 8px 2px 0; }
+
+.stage { position: relative; min-width: 0; min-height: 0; background: var(--canvas); overflow: hidden; }
+#svg { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; }
+.statusbar { position: absolute; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+.chip { pointer-events: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-variant-numeric: tabular-nums; display: inline-flex; gap: 6px; align-items: center; }
+.chip b { font-weight: 600; font-family: var(--font-data); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--neutral); }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+.zoombox { position: absolute; right: 10px; top: 10px; display: flex; gap: 4px; }
+
+.panel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 18px; }
+.panel section { display: flex; flex-direction: column; gap: 8px; }
+.panel .title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel .kind { font-size: 12px; color: var(--muted); }
+.field { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 8px; }
+.field label { font-size: 13px; color: var(--ink); }
+.field label em { font-style: normal; color: var(--muted); font-size: 12px; }
+.field.wide { grid-template-columns: 1fr; gap: 4px; }
+input[type=text], input[type=number], textarea, select { width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--canvas); border-radius: 5px; padding: 5px 7px; font-size: 13px; }
+input[type=number] { font-family: var(--font-data); font-variant-numeric: tabular-nums; text-align: right; }
+.unitwrap { position: relative; }
+.unitwrap input { padding-right: 38px; }
+.unitwrap i { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 11px; color: var(--muted); pointer-events: none; }
+textarea { resize: vertical; min-height: 54px; }
+.readout { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; }
+.readout dt { color: var(--muted); }
+.readout dd { margin: 0; font-family: var(--font-data); font-variant-numeric: tabular-nums; text-align: right; }
+.note { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 0; }
+.issues { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.issues li { display: flex; gap: 8px; align-items: baseline; }
+.issues li .dot { flex: none; transform: translateY(-1px); }
+.order { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6; }
+.order .t { color: var(--muted); font-size: 12px; }
+
+table.dt { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.dt th { text-align: right; font-weight: 500; color: var(--muted); padding: 2px 3px; font-size: 11px; }
+table.dt td { padding: 2px 3px; }
+table.dt td.calc { font-family: var(--font-data); text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+table.dt input { padding: 4px 5px; font-size: 12px; }
+.tablewrap { overflow-x: auto; }
+.checkrow { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+
+/* SVG */
+.gridbg { fill: url(#grid); }
+.comp-body { fill: var(--comp-fill); stroke: var(--comp-stroke); stroke-width: 1.5; }
+.comp-line { fill: none; stroke: var(--comp-stroke); stroke-width: 1.5; }
+.comp-ink { fill: var(--comp-stroke); }
+.comp-water { fill: var(--water); }
+.comp-fire { fill: var(--fire); stroke: var(--comp-stroke); stroke-width: 1.2; }
+.comp-name { fill: var(--ink); font: 600 12px var(--font-ui); text-anchor: middle; }
+.comp-val { fill: var(--muted); font: 11px var(--font-data); text-anchor: middle; }
+.comp-hit { fill: transparent; cursor: move; }
+.sel-frame { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.port { fill: var(--panel); stroke: var(--comp-stroke); stroke-width: 1.5; }
+.port.out { fill: var(--comp-stroke); }
+.port-hit { fill: transparent; cursor: crosshair; }
+.port.target { stroke: var(--accent); stroke-width: 3; }
+.port.pending { fill: var(--accent); stroke: var(--accent); }
+.pipe { fill: none; stroke-width: 4; stroke-linejoin: round; }
+.pipe.hot { stroke: var(--hot); } .pipe.cold { stroke: var(--cold); } .pipe.neutral { stroke: var(--neutral); }
+.pipe-hit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; }
+.pipe-sel { fill: none; stroke: var(--accent); stroke-width: 10; opacity: .28; }
+.arrow.hot { fill: var(--hot); } .arrow.cold { fill: var(--cold); } .arrow.neutral { fill: var(--neutral); }
+.pipe-label { fill: var(--muted); font: 11px var(--font-data); paint-order: stroke; stroke: var(--canvas); stroke-width: 4px; stroke-linejoin: round; }
+.temp-line { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 5; fill: none; }
+.empty-hint { fill: var(--muted); font: 14px var(--font-ui); text-anchor: middle; }
+
+.tabs { display: flex; gap: 2px; margin: -14px -16px 0; padding: 0 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
+.tab { border: 0; background: none; padding: 11px 10px 9px; border-bottom: 2px solid transparent; cursor: pointer; color: var(--muted); font-weight: 500; font-size: 13px; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabbody { display: flex; flex-direction: column; gap: 18px; }
+.verdict { border: 1px solid var(--line); border-left-width: 4px; border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.verdict.ok { border-left-color: var(--ok); } .verdict.bad { border-left-color: var(--bad); } .verdict.warn { border-left-color: var(--warn); }
+.verdict .v-head { font-weight: 600; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+.verdict p { margin: 0; font-size: 13px; line-height: 1.45; }
+.twofield { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.twofield .field { grid-template-columns: 1fr; gap: 4px; }
+table.rt { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.rt th { font-weight: 500; color: var(--muted); text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--line); font-size: 11px; }
+table.rt td { padding: 4px; text-align: right; font-family: var(--font-data); border-bottom: 1px solid var(--grid); }
+table.rt th:nth-child(2), table.rt td:nth-child(2) { text-align: left; font-family: var(--font-ui); }
+table.rt td.st-ok { color: var(--ok); } table.rt td.st-bad { color: var(--bad); }
+table.rt tr.grp td { text-align: left; font-family: var(--font-ui); color: var(--muted); font-size: 11px; padding-top: 10px; border-bottom: 1px solid var(--line); }
+table.rt .t, table.dt .t { color: var(--muted); font-size: 11px; font-family: var(--font-ui); }
+table.dt td:first-child { font-size: 12px; }
+.chart { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.chart .cap { font-size: 12px; color: var(--muted); margin: 0 0 4px; }
+.ch-axis { fill: var(--muted); font: 10px var(--font-data); }
+.ch-axt { fill: var(--muted); font: 10px var(--font-ui); }
+.ch-grid { stroke: var(--grid); stroke-width: 1; }
+.ch-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.ch-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.ch-ref { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.ch-badzone { fill: var(--bad); opacity: .09; }
+.ch-v { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 3; }
+.ch-vl { fill: var(--ink); font: 10px var(--font-ui); }
+.ch-cross { stroke: var(--muted); stroke-width: 1; }
+.ch-hit { fill: transparent; }
+.ch-tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--panel); font-size: 12px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; transform: translate(-50%, calc(-100% - 8px)); z-index: 3; }
+.comp-res { font: 600 11px var(--font-data); text-anchor: middle; fill: var(--muted); }
+.comp-res.ok { fill: var(--ok); } .comp-res.bad { fill: var(--bad); } .comp-res.info { fill: var(--cold); }
+.modal { position: fixed; inset: 0; background: rgba(10, 15, 20, .45); display: grid; place-items: center; padding: 16px; z-index: 10; }
+.modal-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: min(640px, 100%); max-height: 90%; display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.modal-card h3 { margin: 0; font-size: 15px; }
+.modal-card textarea { min-height: 260px; font-family: var(--font-data); font-size: 12px; flex: 1; }
+.modal-card .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--panel); padding: 8px 14px; border-radius: 6px; font-size: 13px; z-index: 20; max-width: calc(100% - 32px); }
+
+@media (max-width: 820px) {
+  html, body { height: auto; }
+  .app { height: auto; }
+  .main { grid-template-columns: 1fr; }
+  .palette { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .palette h2, .palette .hint { display: none; }
+  .pal-item { width: auto; flex: none; }
+  .stage { height: 62vh; }
+  .panel { border-left: 0; border-top: 1px solid var(--line); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .tools { margin-left: 0; }
+  .chip.opt { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Soğutma Devresi <small id="circuitTitle"></small></h1>
+    <div class="tools">
+      <button class="btn" id="bNew" type="button">Yeni</button>
+      <button class="btn" id="bOpen" type="button">Dosyadan aç</button>
+      <button class="btn primary" id="bSave" type="button">Dosyaya kaydet</button>
+      <button class="btn" id="bJson" type="button">JSON metni</button>
+      <span class="sep"></span>
+      <button class="btn" id="bUndo" type="button" title="Ctrl+Z">Geri al</button>
+      <button class="btn" id="bRedo" type="button" title="Ctrl+Y">Yinele</button>
+      <button class="btn" id="bSample" type="button">Örnek devre</button>
+      <button class="btn" id="bSample2" type="button">Paralel örnek</button>
+      <input type="file" id="fileIn" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <div class="main">
+    <nav class="palette" id="palette" aria-label="Komponentler">
+      <h2>Komponentler</h2>
+    </nav>
+    <div class="stage" id="stage">
+      <svg id="svg" aria-label="Devre şeması">
+        <defs>
+          <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M20 0H0V20" fill="none" stroke="var(--grid)" stroke-width="1"></path>
+          </pattern>
+        </defs>
+        <g id="world"></g>
+      </svg>
+      <div class="zoombox">
+        <button class="btn small" id="zIn" type="button" aria-label="Yakınlaştır">+</button>
+        <button class="btn small" id="zOut" type="button" aria-label="Uzaklaştır">−</button>
+        <button class="btn small" id="zFit" type="button">Sığdır</button>
+      </div>
+      <div class="statusbar" id="status"></div>
+    </div>
+    <aside class="panel" id="panel" aria-label="Özellikler"></aside>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <h3 id="mTitle">Devre JSON metni</h3>
+    <p class="note">Bu metni kopyalayıp bir .json dosyasına yapıştırarak saklayabilirsin. Daha önce kaydettiğin bir metni buraya yapıştırıp "Metinden yükle" ile açabilirsin.</p>
+    <textarea id="mText" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="btn" id="mCopy" type="button">Kopyala</button>
+      <button class="btn" id="mLoad" type="button">Metinden yükle</button>
+      <button class="btn primary" id="mClose" type="button">Kapat</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+"use strict";
+/* ---------- Veri modeli ----------
+ Devre dosyası (JSON):
+ { app:"sogutma-devresi", version:1,
+   settings:{ name, glycolPct, ambientC, fluid:"MEG" },
+   components:[{ id, type, name, x, y, maker, note, props:{...} }],
+   pipes:[{ id, from:{comp,port:"out"}, to:{comp,port:"in"}, lengthM, diameterMm, insulated, lossWPerMK }] }
+ Her komponentin bir girişi (in) ve bir çıkışı (out) var. Kol ayırıcının (splitter) birden çok çıkış borusu,
+ kol birleştiricinin (mixer) birden çok giriş borusu olabilir. Ayırıcı: props.shareMode "pct"|"lpm",
+ props.shares { çıkış boru id: pay }.
+*/
+const W = 110, H = 70, GRID = 10;
+const NUM = (k, l, u, d, extra) => Object.assign({ k, l, u, d }, extra || {});
+const HEAT_FIELDS = (q, tmax, fmin) => [
+  NUM("heatLoadKw", "Isı yükü (suya verilen)", "kW", q),
+  NUM("maxInletC", "İzin verilen max giriş sıcaklığı", "°C", tmax),
+  NUM("minFlowLpm", "Gereken min debi", "L/dk", fmin),
+];
+const TYPES = {
+  pump:      { label: "Pompa", role: "pump", fields: [
+               NUM("flowLpm", "Debi (çalışma noktası)", "L/dk", 60),
+               NUM("powerKw", "Elektrik gücü", "kW", 0.55),
+               NUM("heatToFluidKw", "Akışkana verilen ısı", "kW", 0)] },
+  radiator:  { label: "Radyatör", role: "cooler", table: true, fields: [
+               NUM("fanPowerKw", "Fan gücü", "kW", 0.4),
+               NUM("airflowM3h", "Hava debisi", "m³/h", 6000),
+               NUM("catalogGlycolPct", "Katalog verisindeki glikol oranı", "%", 0)] },
+  tower:     { label: "Soğutma kulesi", role: "cooler", table: true, fields: [
+               NUM("fanPowerKw", "Fan gücü", "kW", 1.1),
+               NUM("airflowM3h", "Hava debisi", "m³/h", 15000),
+               NUM("catalogGlycolPct", "Katalog verisindeki glikol oranı", "%", 0)] },
+  tank:      { label: "Tank", role: "passive", fields: [
+               NUM("volumeL", "Hacim", "L", 80),
+               NUM("heatLossKw", "Çevreye ısı kaybı", "kW", 0)] },
+  splitter:  { label: "Kol ayırıcı", role: "junction", junction: "split", fields: [] },
+  mixer:     { label: "Kol birleştirici", role: "junction", junction: "mix", fields: [] },
+  inverter:  { label: "İnverter", role: "load", fields: HEAT_FIELDS(3, 55, 8) },
+  powerunit: { label: "Güç ünitesi", role: "load", fields: HEAT_FIELDS(25, 45, 30) },
+  motor:     { label: "Motor", role: "load", fields: HEAT_FIELDS(5, 65, 10) },
+  furnace:   { label: "Fırın gövdesi", role: "load", fields: HEAT_FIELDS(40, 40, 40) },
+  load:      { label: "Genel ısı yükü", role: "load", fields: HEAT_FIELDS(2, 60, 0) },
+};
+// Üretici tablosu: debi – ısı atımı – test ITD (soğutucu giriş − hava sıcaklığı)
+const DEFAULT_TABLE = [
+  { flowLpm: 20, qKw: 45, itdC: 50 },
+  { flowLpm: 40, qKw: 65, itdC: 50 },
+  { flowLpm: 60, qKw: 78, itdC: 50 },
+  { flowLpm: 80, qKw: 85, itdC: 50 },
+];
+// Etilen glikol–su, yaklaşık 40 °C değerleri
+const FLUID = [
+  { p: 0,  cp: 4.18, rho: 992,  fr: 0 },
+  { p: 20, cp: 3.93, rho: 1022, fr: -8 },
+  { p: 30, cp: 3.79, rho: 1035, fr: -15 },
+  { p: 40, cp: 3.62, rho: 1050, fr: -24 },
+  { p: 50, cp: 3.45, rho: 1063, fr: -37 },
+  { p: 60, cp: 3.26, rho: 1076, fr: -52 },
+];
+function fluidProps(pct) {
+  pct = Math.max(0, Math.min(60, +pct || 0));
+  for (let i = 0; i < FLUID.length - 1; i++) {
+    const a = FLUID[i], b = FLUID[i + 1];
+    if (pct <= b.p) { const t = (pct - a.p) / (b.p - a.p); const L = k => a[k] + (b[k] - a[k]) * t; return { cp: L("cp"), rho: L("rho"), fr: L("fr") }; }
+  }
+  return FLUID[FLUID.length - 1];
+}
+
+/* ---------- Durum ---------- */
+let state = emptyState();
+let sel = null;            // {kind:"comp"|"pipe", id}
+let view = { tx: 40, ty: 40, k: 1 };
+let hist = [], fut = [];
+let act = null;            // aktif sürükleme/bağlama/kaydırma
+let pendingFrom = null;    // tıkla-bağla modu: çıkış portu seçili komponent id
+let panelTab = "results";  // "props" | "results"
+let simCache = null;
+
+const $ = s => document.querySelector(s);
+const svg = $("#svg"), world = $("#world");
+const uid = p => p + Math.random().toString(36).slice(2, 8);
+const snap = v => Math.round(v / GRID) * GRID;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (v, d = 1) => (Number.isFinite(+v) ? (+v).toLocaleString("tr-TR", { maximumFractionDigits: d }) : "–");
+
+function emptyState() {
+  return { app: "sogutma-devresi", version: 2, settings: { name: "", glycolPct: 40, ambientC: 35, fluid: "MEG" }, components: [], pipes: [] };
+}
+function newComp(type, x, y) {
+  const T = TYPES[type], props = {};
+  T.fields.forEach(f => (props[f.k] = f.d));
+  if (T.table) props.table = DEFAULT_TABLE.map(r => ({ ...r }));
+  if (T.junction === "split") { props.shareMode = "pct"; props.shares = {}; }
+  const n = state.components.filter(c => c.type === type).length + 1;
+  return { id: uid("c"), type, name: T.label + (n > 1 ? " " + n : ""), x: snap(x), y: snap(y), maker: "", note: "", props };
+}
+function normalize(o) {
+  if (!o || !Array.isArray(o.components)) throw new Error("Dosyada komponent listesi yok.");
+  const s = emptyState();
+  Object.assign(s.settings, o.settings || {});
+  s.components = o.components.filter(c => TYPES[c.type]).map(c => {
+    const base = newComp(c.type, 0, 0);
+    const n = { ...base, ...c, props: { ...base.props, ...(c.props || {}) } };
+    if (TYPES[c.type].junction === "split" && (typeof n.props.shares !== "object" || !n.props.shares)) n.props.shares = {};
+    return n;
+  });
+  const ids = new Set(s.components.map(c => c.id));
+  s.pipes = (o.pipes || []).filter(p => p.from && p.to && ids.has(p.from.comp) && ids.has(p.to.comp)).map(p => ({
+    id: p.id || uid("p"), from: { comp: p.from.comp, port: "out" }, to: { comp: p.to.comp, port: "in" },
+    lengthM: p.lengthM ?? 2, diameterMm: p.diameterMm ?? 25, insulated: !!p.insulated, lossWPerMK: p.lossWPerMK ?? 0,
+  }));
+  return s;
+}
+const comp = id => state.components.find(c => c.id === id);
+const pipe = id => state.pipes.find(p => p.id === id);
+
+/* ---------- Geçmiş ve otomatik kayıt ---------- */
+const snapshot = () => JSON.stringify(state);
+let lastSnap = null;
+function commit() {
+  const s = snapshot();
+  if (s === lastSnap) return;
+  if (lastSnap) hist.push(lastSnap);
+  if (hist.length > 100) hist.shift();
+  fut = []; lastSnap = s;
+  try { localStorage.setItem("sogutma-devresi", s); } catch (e) {}
+}
+function undo() { if (!hist.length) return; fut.push(lastSnap); lastSnap = hist.pop(); state = JSON.parse(lastSnap); afterLoad(false); }
+function redo() { if (!fut.length) return; hist.push(lastSnap); lastSnap = fut.pop(); state = JSON.parse(lastSnap); afterLoad(false); }
+function afterLoad(doCommit = true) {
+  if (sel && !(sel.kind === "comp" ? comp(sel.id) : pipe(sel.id))) sel = null;
+  pendingFrom = null;
+  if (doCommit) commit();
+  try { localStorage.setItem("sogutma-devresi", lastSnap); } catch (e) {}
+  renderAll();
+}
+
+/* ---------- Devre analizi (seri döngü ve paralel kollar) ----------
+ Kol ayırıcı (splitter) ve kol birleştirici (mixer) düğümdür. İki düğüm arasındaki seri komponent dizisi bir koldur.
+ Hiç düğüm yoksa devre tek seri döngüdür; ilk komponentin girişine sanal bir düğüm konur.
+ Hidrolik hesap yok: pompalı kolun debisi pompadan gelir, pompasız kol ayırıcıdaki paya göre bölünür,
+ birleştiricide gelen kolların debisi toplanır (paralel pompalar böyle toplanır). */
+function analyzeLoop() {
+  const C = state.components, issues = [], warns = [];
+  const outs = {}, ins = {};
+  C.forEach(c => { outs[c.id] = []; ins[c.id] = []; });
+  state.pipes.forEach(p => { if (outs[p.from.comp] && ins[p.to.comp]) { outs[p.from.comp].push(p); ins[p.to.comp].push(p); } });
+  const jn = id => TYPES[comp(id).type].junction;
+  if (!C.length) issues.push("Devrede komponent yok.");
+  C.forEach(c => {
+    const j = jn(c.id), ni = ins[c.id].length, no = outs[c.id].length;
+    if (!ni) issues.push(`${c.name}: girişi bağlı değil.`);
+    if (!no) issues.push(`${c.name}: çıkışı bağlı değil.`);
+    if (ni > 1 && j !== "mix") issues.push(`${c.name}: birden fazla giriş borusu var. Kolları birleştirmek için kol birleştirici kullan.`);
+    if (no > 1 && j !== "split") issues.push(`${c.name}: birden fazla çıkış borusu var. Kollara ayırmak için kol ayırıcı kullan.`);
+    if (j === "split" && no === 1) warns.push(`${c.name}: tek çıkışı var, kol ayırmıyor.`);
+    if (j === "mix" && ni === 1) warns.push(`${c.name}: tek girişi var, kol birleştirmiyor.`);
+  });
+  const pumps = C.filter(c => c.type === "pump");
+  if (C.length && !pumps.length) issues.push("Devrede pompa yok.");
+  if (C.length && !C.some(c => TYPES[c.type].role === "cooler")) warns.push("Devrede radyatör veya soğutma kulesi yok.");
+  const heat = C.reduce((s, c) => s + (TYPES[c.type].role === "load" ? (+c.props.heatLoadKw || 0) : 0)
+    + (c.type === "pump" ? (+c.props.heatToFluidKw || 0) : 0), 0);
+  const fail = () => ({ ok: false, issues, warns, chains: [], nodes: [], seq: [], order: [], flow: pumps.length ? Math.max(...pumps.map(p => +p.props.flowLpm || 0)) : 0, heat, multi: false });
+  if (issues.length) return fail();
+
+  let nodes = C.filter(c => jn(c.id)).map(c => c.id), virt = false;
+  if (!nodes.length) { nodes = [C[0].id]; virt = true; }
+  const isNode = new Set(nodes), chains = [], compChain = {}, pipeChain = {};
+  nodes.forEach(n => outs[n].forEach(p0 => {
+    const ch = { idx: chains.length, start: n, end: null, els: [], comps: [], pumps: [] };
+    if (virt) { ch.els.push({ kind: "comp", id: n }); ch.comps.push(n); }
+    let p = p0, guard = 0;
+    for (;;) {
+      ch.els.push({ kind: "pipe", id: p.id });
+      const nx = p.to.comp;
+      if (isNode.has(nx) || ++guard > C.length) { ch.end = nx; break; }
+      ch.els.push({ kind: "comp", id: nx }); ch.comps.push(nx);
+      p = outs[nx][0];
+    }
+    ch.comps.forEach(id => { compChain[id] = ch.idx; if (comp(id).type === "pump") ch.pumps.push(id); });
+    ch.els.forEach(e => { if (e.kind === "pipe") pipeChain[e.id] = ch.idx; });
+    chains.push(ch);
+  }));
+  const lost = C.filter(c => !isNode.has(c.id) && compChain[c.id] == null);
+  if (lost.length) issues.push(`Şu komponentler ana devreye bağlı değil, ayrı bir döngü oluşturuyor: ${lost.map(c => c.name).join(", ")}.`);
+  // düğümlerin birbirine bağlı olması
+  const seen = new Set([nodes[0]]), st = [nodes[0]];
+  while (st.length) { const n = st.pop(); chains.forEach(ch => { if (ch.start === n && !seen.has(ch.end)) { seen.add(ch.end); st.push(ch.end); } }); }
+  if (seen.size < nodes.length) issues.push("Devre birbirine bağlı olmayan parçalardan oluşuyor.");
+  if (issues.length) return fail();
+
+  const inChains = {}, outChains = {};
+  nodes.forEach(n => { inChains[n] = []; outChains[n] = []; });
+  chains.forEach(ch => { outChains[ch.start].push(ch.idx); inChains[ch.end].push(ch.idx); });
+  chains.forEach(ch => {
+    if (ch.pumps.length > 1 && new Set(ch.pumps.map(id => +comp(id).props.flowLpm)).size > 1)
+      warns.push(`Seri bağlı pompaların debileri farklı (${ch.pumps.map(id => comp(id).name).join(", ")}). Seri hatta tek bir debi olur; en düşük değer esas alınacak.`);
+  });
+  // ayırıcı payları → ağırlık
+  const weight = chains.map(() => 1);
+  nodes.filter(n => !virt && jn(n) === "split").forEach(n => {
+    const c = comp(n), sh = c.props.shares || {}, free = outChains[n].filter(i => !chains[i].pumps.length);
+    if (!free.length) return;
+    const raw = free.map(i => Math.max(0, +sh[chains[i].els[0].id] || 0));
+    const sum = raw.reduce((a, b) => a + b, 0);
+    if (sum <= 0) return; // hiç pay girilmemiş: eşit böl
+    free.forEach((i, k) => (weight[i] = raw[k]));
+    if (c.props.shareMode !== "lpm" && free.length === outChains[n].length && Math.abs(sum - 100) > 0.5)
+      warns.push(`${c.name}: kol paylarının toplamı %${fmt(sum)}. Paylar toplam 100 olacak şekilde orantılandı.`);
+  });
+  const L = { ok: true, issues, warns, chains, nodes, virt, inChains, outChains, compChain, pipeChain, weight, heat, multi: chains.length > 1 };
+  const F = solveFlows(L, 1);
+  L.baseFlows = F; L.flow = Math.max(0, ...F);
+  // akış sırası: soğutucu içeren koldan başla, bir düğüme gelen tüm kollar bitince düğümü yaz
+  let start = chains.findIndex(ch => ch.comps.some(id => TYPES[comp(id).type].role === "cooler"));
+  if (start < 0) start = chains.findIndex(ch => ch.pumps.length);
+  if (start < 0) start = 0;
+  const seq = [], done = new Set(), emitted = new Set(), pend = {};
+  nodes.forEach(n => (pend[n] = inChains[n].length));
+  const q = [start];
+  let num = 0;
+  const emitNode = n => { if (virt || emitted.has(n)) return; emitted.add(n); seq.push({ type: "node", id: n }); outChains[n].forEach(i => { if (!done.has(i) && !q.includes(i)) q.push(i); }); };
+  while (done.size < chains.length) {
+    if (!q.length) {
+      const n = nodes.find(n => !emitted.has(n) && inChains[n].some(i => done.has(i))) || nodes.find(n => !emitted.has(n));
+      if (n == null) { chains.forEach(ch => { if (!done.has(ch.idx)) q.push(ch.idx); }); } else emitNode(n);
+      continue;
+    }
+    const i = q.shift(); if (done.has(i)) continue;
+    done.add(i); const ch = chains[i]; ch.label = "Kol " + (++num);
+    seq.push({ type: "chain", chain: i });
+    ch.comps.forEach(id => seq.push({ type: "comp", id, chain: i }));
+    if (--pend[ch.end] <= 0) emitNode(ch.end);
+  }
+  nodes.forEach(n => { if (!emitted.has(n) && !virt) { emitted.add(n); seq.push({ type: "node", id: n }); } });
+  L.seq = seq; L.order = seq.filter(e => e.type !== "chain").map(e => e.id);
+  // debi tutarlılığı
+  nodes.forEach(n => {
+    if (virt) return;
+    const fin = inChains[n].reduce((s, i) => s + F[i], 0), fout = outChains[n].reduce((s, i) => s + F[i], 0);
+    if (fin > 0 && Math.abs(fin - fout) > 0.01 * Math.max(fin, fout))
+      warns.push(`${comp(n).name}: gelen debi ${fmt(fin)} L/dk, çıkan debi ${fmt(fout)} L/dk. Pompa debileri birbirini tutmuyor; hidrolik hesap olmadığı için girilen değerler kullanıldı.`);
+  });
+  return L;
+}
+function chainName(L, i) {
+  const ch = L.chains[i];
+  if (L.virt) return "Döngü";
+  const first = ch.comps.length ? comp(ch.comps[0]).name : comp(ch.end).name;
+  return `${ch.label || "Kol"} (${comp(ch.start).name} → ${first}${ch.comps.length ? " …" : ""})`;
+}
+function solveFlows(L, scale) {
+  const ch = L.chains;
+  const f = ch.map(c => c.pumps.length ? Math.min(...c.pumps.map(id => +comp(id).props.flowLpm || 0)) * scale : 0);
+  for (let it = 0; it < 400; it++) {
+    let delta = 0;
+    ch.forEach(c => {
+      if (c.pumps.length) return;
+      const inflow = L.inChains[c.start].reduce((s, i) => s + f[i], 0);
+      let v = inflow;
+      if (!L.virt && TYPES[comp(c.start).type].junction === "split") {
+        const o = L.outChains[c.start];
+        const fixed = o.filter(i => ch[i].pumps.length).reduce((s, i) => s + f[i], 0);
+        const wsum = o.filter(i => !ch[i].pumps.length).reduce((s, i) => s + L.weight[i], 0);
+        v = wsum > 0 ? Math.max(0, inflow - fixed) * L.weight[c.idx] / wsum : 0;
+      }
+      delta = Math.max(delta, Math.abs(v - f[c.idx])); f[c.idx] = v;
+    });
+    if (delta < 1e-10) break;
+  }
+  return f;
+}
+
+/* ---------- Termal hesap (kararlı durum) ----------
+ Her eleman giriş sıcaklığını doğrusal olarak dönüştürür: Tçıkış = a·Tgiriş + b. Kol boyunca A, B birikir.
+ C = ṁ·cp (kW/K, kolun kendi debisiyle). Isı yükü: b = Q/C. Radyatör: Q = k·(Tgiriş − Tdış), k = katalog kW/K (kol debisine göre).
+ Boru: Tçıkış = Tdış + (Tgiriş − Tdış)·exp(−UA/C).
+ Düğüm sıcaklığı = gelen kolların çıkış sıcaklıklarının debi ağırlıklı ortalaması (karışım). Bu doğrusal sistem bir kerede çözülür.
+ Dış sıcaklık değişince tüm sıcaklıklar aynı miktarda kayar. */
+function coolerK(c, flow) {
+  const t = (c.props.table || []).filter(r => +r.flowLpm > 0 && +r.itdC > 0)
+    .map(r => ({ f: +r.flowLpm, k: +r.qKw / +r.itdC })).sort((a, b) => a.f - b.f);
+  const corr = Math.max(0.5, 1 - 0.002 * ((+state.settings.glycolPct || 0) - (+c.props.catalogGlycolPct || 0)));
+  if (!t.length) return { k: 0, extrap: false, empty: true, corr };
+  let k, extrap = false;
+  if (flow <= t[0].f) { k = t[0].k * flow / t[0].f; extrap = flow < t[0].f - 1e-9; }
+  else if (flow >= t[t.length - 1].f) { k = t[t.length - 1].k; extrap = flow > t[t.length - 1].f + 1e-9; }
+  else for (let i = 0; i < t.length - 1; i++) if (flow <= t[i + 1].f) { const u = (flow - t[i].f) / (t[i + 1].f - t[i].f); k = t[i].k + (t[i + 1].k - t[i].k) * u; break; }
+  return { k: Math.max(0, k * corr), extrap, corr };
+}
+function simulate(flow, L) {
+  L = L || loopCache || analyzeLoop();
+  if (!L.ok) return { err: L.multi ? "Devre bağlantıları tamamlanınca hesap yapılır." : "Devre bağlantıları tamamlanınca (seri döngü veya ayırıcı/birleştiricili kollar) hesap yapılır." };
+  if (!(flow > 0) || !(L.flow > 0)) return { err: "Pompa debisi sıfır. Pompaya debi gir." };
+  const F = solveFlows(L, flow / L.flow);
+  const z = F.findIndex(v => !(v > 1e-9));
+  if (z >= 0) return { err: `${chainName(L, z)} kolunda debi sıfır çıktı. Pompasız bir kol debisini ayırıcıdaki paydan alır; ayırıcının kol paylarını ve pompaların yerini kontrol et.` };
+  const fp = fluidProps(state.settings.glycolPct), Ta = +state.settings.ambientC || 0;
+  const Cof = f => f / 60000 * fp.rho * fp.cp;
+  const lin = L.chains.map((ch, i) => {
+    const f = F[i], C = Cof(f), els = [];
+    ch.els.forEach(e => {
+      if (e.kind === "pipe") {
+        const pp = pipe(e.id), UA = Math.max(0, +pp.lossWPerMK || 0) * Math.max(0, +pp.lengthM || 0) / 1000, rr = Math.exp(-UA / C);
+        els.push({ ...e, a: rr, b: (1 - rr) * Ta }); return;
+      }
+      const c = comp(e.id), r = TYPES[c.type].role, p = c.props;
+      let a = 1, b = 0, extra = null;
+      if (r === "load") b = (+p.heatLoadKw || 0) / C;
+      else if (c.type === "pump") b = (+p.heatToFluidKw || 0) / C;
+      else if (c.type === "tank") b = -(+p.heatLossKw || 0) / C;
+      else if (r === "cooler") { extra = coolerK(c, f); const kk = Math.min(extra.k, C); a = 1 - kk / C; b = kk / C * Ta; }
+      els.push({ ...e, a, b, extra });
+    });
+    let A = 1, B = 0;
+    els.forEach(e => { A = e.a * A; B = e.a * B + e.b; });
+    return { f, C, els, A, B };
+  });
+  // düğüm sıcaklıkları: Tn = Σ f·(A·Tbaşlangıç + B) / Σ f
+  const N = L.nodes, ix = {}; N.forEach((n, i) => (ix[n] = i));
+  const M = N.map(() => N.map(() => 0)), rhs = N.map(() => 0);
+  N.forEach((n, r) => {
+    const fin = L.inChains[n].reduce((s, i) => s + F[i], 0);
+    M[r][r] += 1;
+    L.inChains[n].forEach(i => { const w = F[i] / fin; M[r][ix[L.chains[i].start]] -= w * lin[i].A; rhs[r] += w * lin[i].B; });
+  });
+  const Tn = solveLinear(M, rhs);
+  if (!Tn) return { err: "Devrede ısı atan bir eleman yok ya da radyatör tablosu boş. Bu durumda sıcaklık dengeye gelmez, sürekli artar.", noCool: true };
+  const res = { flow, flows: F, C: Cof(flow), Ta, comps: {}, pipes: {}, checks: [], rejected: 0, extrap: [], warns: [] };
+  L.chains.forEach((ch, i) => {
+    let T = Tn[ix[ch.start]];
+    const C = lin[i].C;
+    lin[i].els.forEach(e => {
+      const tin = T; T = e.a * T + e.b;
+      const rec = { tin, tout: T, q: (T - tin) * C, extra: e.extra, flow: F[i], chain: i };
+      if (e.kind === "comp") { res.comps[e.id] = rec; if (e.extra) { res.rejected += -rec.q; if (e.extra.extrap) res.extrap.push(e.id); } }
+      else res.pipes[e.id] = rec;
+    });
+  });
+  if (!L.virt) N.forEach(n => {
+    const t = Tn[ix[n]], fin = L.inChains[n].reduce((s, i) => s + F[i], 0);
+    res.comps[n] = { tin: t, tout: t, q: 0, flow: fin, node: true,
+      mixIn: L.inChains[n].map(i => ({ chain: i, f: F[i], t: res.pipes[L.chains[i].els[L.chains[i].els.length - 1].id].tout })) };
+  });
+  let minMargin = Infinity, crit = null;
+  L.order.forEach(id => {
+    const c = comp(id); if (TYPES[c.type].role !== "load") return;
+    const r = res.comps[id], margin = (+c.props.maxInletC) - r.tin, minF = +c.props.minFlowLpm || 0;
+    res.checks.push({ id, margin, tempOk: margin >= 0, flowOk: r.flow >= minF - 1e-9, minF, flow: r.flow });
+    if (margin < minMargin) { minMargin = margin; crit = id; }
+  });
+  const temps = Object.values(res.comps).flatMap(r => [r.tin, r.tout]);
+  res.tMax = Math.max(...temps); res.tMin = Math.min(...temps);
+  res.minMargin = minMargin; res.crit = crit;
+  res.ok = res.checks.every(x => x.tempOk && x.flowOk);
+  res.maxAmbient = Number.isFinite(minMargin) ? Ta + minMargin : null;
+  return res;
+}
+function solveLinear(M, b) {
+  const n = b.length, A = M.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-9) return null;
+    [A[c], A[p]] = [A[p], A[c]];
+    for (let r = 0; r < n; r++) if (r !== c) { const k = A[r][c] / A[c][c]; if (k) for (let j = c; j <= n; j++) A[r][j] -= k * A[c][j]; }
+  }
+  return A.map((r, i) => r[n] / r[i]);
+}
+function sweep(L) {
+  // tüm pompalar aynı oranda değişir, kol payları sabit kalır; yatay eksen ana hat debisi
+  const frac = i => (L.baseFlows[i] || 0) / (L.flow || 1);
+  let need = 0;
+  state.components.forEach(c => {
+    const i = L.compChain[c.id]; if (i == null || !(frac(i) > 0)) return;
+    if (TYPES[c.type].role === "load") need = Math.max(need, (+c.props.minFlowLpm || 0) / frac(i));
+    if (c.props.table) need = Math.max(need, Math.max(0, ...c.props.table.map(r => +r.flowLpm || 0)) / frac(i));
+  });
+  const minF = Math.max(0, ...state.components.filter(c => TYPES[c.type].role === "load").map(c => +c.props.minFlowLpm || 0));
+  const Fmax = Math.max(L.flow, need, 20) * 1.6;
+  const pts = [];
+  for (let i = 1; i <= 120; i++) { const f = Fmax * i / 120, r = simulate(f, L); if (!r.err) pts.push({ f, m: r.minMargin, crit: r.crit, ok: r.ok }); }
+  let req = null;
+  const i = pts.findIndex(p => p.ok);
+  if (i >= 0) {
+    let lo = i ? pts[i - 1].f : 0, hi = pts[i].f;
+    for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2, r = mid > 0 ? simulate(mid, L) : { ok: false }; if (r.ok) hi = mid; else lo = mid; }
+    req = hi;
+  }
+  return { pts, req, Fmax, minF };
+}
+
+/* ---------- Çizim ---------- */
+function portPos(c, port) { return port === "in" ? { x: c.x, y: c.y + H / 2 } : { x: c.x + W, y: c.y + H / 2 }; }
+function route(p) {
+  const A = comp(p.from.comp), B = comp(p.to.comp);
+  const a = portPos(A, "out"), b = portPos(B, "in");
+  if (b.x >= a.x + 30) {
+    if (Math.abs(a.y - b.y) < 1) return [a, b];
+    const mx = snap((a.x + b.x) / 2);
+    return [a, { x: mx, y: a.y }, { x: mx, y: b.y }, b];
+  }
+  let ly;
+  if (B.y > A.y + H + 64) ly = (A.y + H + 50 + B.y) / 2;
+  else if (A.y > B.y + H + 64) ly = (B.y + H + 50 + A.y) / 2;
+  else ly = Math.max(A.y, B.y) + H + 64;
+  ly = snap(ly);
+  return [a, { x: a.x + 20, y: a.y }, { x: a.x + 20, y: ly }, { x: b.x - 20, y: ly }, { x: b.x - 20, y: b.y }, b];
+}
+function pathD(pts) { return pts.map((q, i) => (i ? "L" : "M") + q.x + " " + q.y).join(" "); }
+
+function symbol(c) {
+  const t = c.type, cx = W / 2, cy = H / 2;
+  switch (t) {
+    case "pump": return `<line class="comp-line" x1="0" y1="${cy}" x2="${cx - 24}" y2="${cy}"/><line class="comp-line" x1="${cx + 24}" y1="${cy}" x2="${W}" y2="${cy}"/>
+      <circle class="comp-body" cx="${cx}" cy="${cy}" r="24"/><path class="comp-line" d="M${cx - 10} ${cy - 15} L${cx + 17} ${cy} L${cx - 10} ${cy + 15} Z"/>`;
+    case "radiator": {
+      let fins = ""; for (let x = 10; x < W - 6; x += 8) fins += `<line class="comp-line" x1="${x}" y1="8" x2="${x}" y2="${H - 8}" stroke-width="1"/>`;
+      return `<rect class="comp-body" x="2" y="2" width="${W - 4}" height="${H - 4}" rx="3"/>${fins}
+        <circle class="comp-body" cx="${cx}" cy="${cy}" r="19"/><path class="comp-ink" d="M${cx} ${cy} q-4 -14 6 -15 q2 9 -6 15 M${cx} ${cy} q14 -2 13 8 q-9 0 -13 -8 M${cx} ${cy} q-10 10 -16 1 q8 -5 16 -1"/>`;
+    }
+    case "tower": return `<rect class="comp-body" x="6" y="2" width="${W - 12}" height="${H - 4}" rx="2"/>
+      <rect class="comp-water" x="7" y="${H - 24}" width="${W - 14}" height="21"/>
+      <circle class="comp-body" cx="${cx - 22}" cy="18" r="12"/><circle class="comp-body" cx="${cx + 22}" cy="18" r="12"/>
+      <path class="comp-ink" d="M${cx - 22} 18 l-6 -6 M${cx - 22} 18 l8 -1 M${cx - 22} 18 l-2 8 M${cx + 22} 18 l-6 -6 M${cx + 22} 18 l8 -1 M${cx + 22} 18 l-2 8" stroke="var(--comp-stroke)" stroke-width="2"/>
+      <path class="comp-line" d="M14 40 l6 -5 l6 5 M${W / 2 - 3} 40 l6 -5 l6 5 M${W - 26} 40 l6 -5 l6 5" stroke-width="1"/>`;
+    case "tank": return `<rect class="comp-body" x="2" y="10" width="${W - 4}" height="${H - 20}" rx="${(H - 20) / 2}"/>
+      <path class="comp-water" d="M8 ${cy} H${W - 8} a${(H - 26) / 2} ${(H - 26) / 2} 0 0 1 -${(H - 26) / 2} ${(H - 26) / 2} H${8 + (H - 26) / 2} a${(H - 26) / 2} ${(H - 26) / 2} 0 0 1 -${(H - 26) / 2} -${(H - 26) / 2} Z"/>`;
+    case "inverter": return `<rect class="comp-body" x="14" y="2" width="${W - 28}" height="${H - 4}" rx="3"/>
+      <line class="comp-line" x1="14" y1="${H - 2}" x2="${W - 14}" y2="2"/>
+      <path class="comp-line" d="M24 22 q5 -9 10 0 t10 0" stroke-width="2"/>
+      <path class="comp-line" d="M${W - 44} ${H - 22} h18 M${W - 44} ${H - 15} h18" stroke-width="2"/>`;
+    case "powerunit": return `<rect class="comp-body" x="2" y="2" width="${W - 4}" height="${H - 4}" rx="2"/>
+      <line class="comp-line" x1="${W / 3}" y1="2" x2="${W / 3}" y2="${H - 2}"/><line class="comp-line" x1="${2 * W / 3}" y1="2" x2="${2 * W / 3}" y2="${H - 2}"/>
+      <rect class="comp-ink" x="${W / 3 - 7}" y="${cy - 5}" width="3" height="10"/><rect class="comp-ink" x="${2 * W / 3 - 7}" y="${cy - 5}" width="3" height="10"/><rect class="comp-ink" x="${W - 9}" y="${cy - 5}" width="3" height="10"/>`;
+    case "motor": return `<rect class="comp-body" x="10" y="8" width="${W - 34}" height="${H - 16}" rx="8"/>
+      <line class="comp-line" x1="${W - 24}" y1="${cy}" x2="${W - 6}" y2="${cy}" stroke-width="4"/>
+      <circle class="comp-body" cx="${(W - 24) / 2 + 5}" cy="${cy}" r="16"/><text x="${(W - 24) / 2 + 5}" y="${cy + 6}" text-anchor="middle" class="comp-ink" style="font:600 17px var(--font-ui)">M</text>`;
+    case "furnace": return `<rect class="comp-body" x="2" y="10" width="${W - 4}" height="${H - 12}" rx="2"/>
+      <rect class="comp-ink" x="2" y="10" width="10" height="10"/><rect class="comp-ink" x="${W - 12}" y="10" width="10" height="10"/>
+      <rect class="comp-body" x="${cx - 8}" y="0" width="16" height="12"/>
+      <circle class="comp-fire" cx="${cx}" cy="${cy + 5}" r="20"/>`;
+    case "splitter": return `<line class="comp-line" x1="0" y1="${cy}" x2="${cx - 20}" y2="${cy}"/><line class="comp-line" x1="${cx + 20}" y1="${cy}" x2="${W}" y2="${cy}"/>
+      <rect class="comp-body" x="${cx - 20}" y="${cy - 24}" width="40" height="48" rx="5"/>
+      <path class="comp-line" d="M${cx - 12} ${cy} L${cx + 11} ${cy - 14} M${cx - 12} ${cy} H${cx + 12} M${cx - 12} ${cy} L${cx + 11} ${cy + 14}" stroke-width="2"/>
+      <circle class="comp-ink" cx="${cx - 12}" cy="${cy}" r="3"/>`;
+    case "mixer": return `<line class="comp-line" x1="0" y1="${cy}" x2="${cx - 20}" y2="${cy}"/><line class="comp-line" x1="${cx + 20}" y1="${cy}" x2="${W}" y2="${cy}"/>
+      <rect class="comp-body" x="${cx - 20}" y="${cy - 24}" width="40" height="48" rx="5"/>
+      <path class="comp-line" d="M${cx - 11} ${cy - 14} L${cx + 12} ${cy} M${cx - 12} ${cy} H${cx + 12} M${cx - 11} ${cy + 14} L${cx + 12} ${cy}" stroke-width="2"/>
+      <circle class="comp-ink" cx="${cx + 12}" cy="${cy}" r="3"/>`;
+    default: return `<rect class="comp-body" x="2" y="2" width="${W - 4}" height="${H - 4}" rx="3"/>
+      <path class="comp-line" d="M14 ${cy} H28 l5 -10 l8 20 l8 -20 l8 20 l8 -20 l8 20 l5 -10 H${W - 14}" stroke-width="2"/>`;
+  }
+}
+function resultLine(c, R) {
+  const r = R && R.comps && R.comps[c.id]; if (!r) return "";
+  const role = TYPES[c.type].role; let cls = "", t;
+  if (role === "load") { const ok = r.tin <= +c.props.maxInletC && r.flow >= (+c.props.minFlowLpm || 0) - 1e-9; cls = ok ? "ok" : "bad"; t = `${ok ? "✓" : "✕"} giriş ${fmt(r.tin)} °C`; }
+  else if (role === "cooler") { cls = "info"; t = `atım ${fmt(-r.q)} kW → ${fmt(r.tout)} °C`; }
+  else if (c.type === "mixer") { cls = "info"; t = `karışım ${fmt(r.tout)} °C`; }
+  else t = `${fmt(r.tin)} °C`;
+  return `<text class="comp-res ${cls}" x="${W / 2}" y="${H + 43}">${t}</text>`;
+}
+function valueLine(c) {
+  const p = c.props, r = TYPES[c.type].role;
+  if (c.type === "pump") return `${fmt(p.flowLpm)} L/dk`;
+  if (r === "cooler") { const n = (p.table || []).length; return n ? `${n} nokta · ${fmt(Math.max(...p.table.map(x => +x.qKw || 0)))} kW maks` : "veri yok"; }
+  if (c.type === "tank") return `${fmt(p.volumeL, 0)} L`;
+  if (c.type === "splitter") return `${state.pipes.filter(q => q.from.comp === c.id).length} kol · ${p.shareMode === "lpm" ? "L/dk" : "% pay"}`;
+  if (c.type === "mixer") return `${state.pipes.filter(q => q.to.comp === c.id).length} giriş`;
+  return `${fmt(p.heatLoadKw)} kW · ≤${fmt(p.maxInletC, 0)} °C`;
+}
+
+let loopCache = null;
+function renderWorld() {
+  const L = loopCache = analyzeLoop();
+  const R = simCache = simulate(L.flow, L);
+  // boru rengi: hesaplanan sıcaklık, devredeki en yüksek ve en düşük değerin ortasından yukarısı sıcak
+  const mid = R.err ? null : (R.tMax + R.tMin) / 2;
+  let s = `<rect class="gridbg" x="-6000" y="-6000" width="12000" height="12000"/>`;
+  if (!state.components.length) s += `<text class="empty-hint" x="${(svg.clientWidth / 2 - view.tx) / view.k}" y="${(svg.clientHeight / 2 - view.ty) / view.k}">Soldaki listeden komponent sürükle veya tıkla</text>`;
+  state.pipes.forEach(p => {
+    const pts = route(p), d = pathD(pts), pr = R.pipes && R.pipes[p.id];
+    const col = pr ? (pr.tin > mid ? "hot" : "cold") : "neutral";
+    const isSel = sel && sel.kind === "pipe" && sel.id === p.id;
+    // ok ve etiket en uzun parçanın ortasında
+    let bi = 0, bl = -1;
+    for (let i = 0; i < pts.length - 1; i++) { const l = Math.abs(pts[i + 1].x - pts[i].x) + Math.abs(pts[i + 1].y - pts[i].y); if (l > bl) { bl = l; bi = i; } }
+    const a = pts[bi], b = pts[bi + 1], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, horiz = Math.abs(b.y - a.y) < 1;
+    // etiket parçaya sığmazsa kısalt, yine sığmazsa gösterme
+    const segLen = horiz ? Math.abs(b.x - a.x) : Math.abs(b.y - a.y);
+    const full = (pr ? `${fmt(pr.tin)} °C · ` : "") + `${fmt(p.lengthM)} m Ø${fmt(p.diameterMm, 0)}`;
+    const short = pr ? `${fmt(pr.tin)} °C` : `${fmt(p.lengthM)} m`;
+    const midl = pr && L.multi ? `${fmt(pr.tin)} °C · ${fmt(pr.flow, 0)} L/dk` : short;
+    const fulll = pr && L.multi ? `${fmt(pr.tin)} °C · ${fmt(pr.flow, 0)} L/dk · ${fmt(p.lengthM)} m` : full;
+    const fits = t => t.length * 6.7 + 24 < segLen;
+    const lbl = [fulll, full, midl, short].find(fits) || "";
+    const lblPos = horiz ? `x="${mx}" y="${my - 9}" text-anchor="middle"` : `x="${mx - 9}" y="${my}" text-anchor="middle" transform="rotate(-90 ${mx - 9} ${my})"`;
+    s += `<g data-pipe="${p.id}">${isSel ? `<path class="pipe-sel" d="${d}"/>` : ""}<path class="pipe ${col}" d="${d}"/>
+      <path class="arrow ${col}" d="M7 0 L-6 -6 L-6 6 Z" transform="translate(${mx} ${my}) rotate(${ang})"/>
+      ${lbl ? `<text class="pipe-label" ${lblPos}>${lbl}</text>` : ""}
+      <path class="pipe-hit" d="${d}"/></g>`;
+  });
+  state.components.forEach(c => {
+    const isSel = sel && sel.kind === "comp" && sel.id === c.id;
+    const pend = pendingFrom === c.id;
+    const tgt = (pendingFrom && pendingFrom !== c.id) || (act && act.type === "connect" && act.from !== c.id);
+    s += `<g data-comp="${c.id}" transform="translate(${c.x} ${c.y})">
+      ${isSel ? `<rect class="sel-frame" x="-6" y="-6" width="${W + 12}" height="${H + 58}" rx="4"/>` : ""}
+      ${symbol(c)}
+      <rect class="comp-hit" x="0" y="0" width="${W}" height="${H + 46}"/>
+      <text class="comp-name" x="${W / 2}" y="${H + 15}">${esc(c.name)}</text>
+      <text class="comp-val" x="${W / 2}" y="${H + 29}">${valueLine(c)}</text>
+      ${resultLine(c, R)}
+      <circle class="port in${tgt ? " target" : ""}" cx="0" cy="${H / 2}" r="5"/>
+      <circle class="port out${pend ? " pending" : ""}" cx="${W}" cy="${H / 2}" r="5"/>
+      <circle class="port-hit" data-port="in" cx="0" cy="${H / 2}" r="13"/>
+      <circle class="port-hit" data-port="out" cx="${W}" cy="${H / 2}" r="13"/>
+    </g>`;
+  });
+  if (act && act.type === "connect" && act.cur) {
+    const a = portPos(comp(act.from), "out");
+    s += `<line class="temp-line" x1="${a.x}" y1="${a.y}" x2="${act.cur.x}" y2="${act.cur.y}"/>`;
+  }
+  world.innerHTML = s;
+  world.setAttribute("transform", `translate(${view.tx} ${view.ty}) scale(${view.k})`);
+  renderStatus(L);
+}
+function renderStatus(L) {
+  const fp = fluidProps(state.settings.glycolPct);
+  const sev = L.ok ? (L.warns.length ? "warn" : "ok") : "bad";
+  $("#status").innerHTML = `
+    <span class="chip"><span class="dot ${sev}"></span>${L.ok ? (L.multi ? `Devre tamam · ${L.chains.length} kol` : "Seri döngü tamam") : `${L.issues.length} bağlantı sorunu`}</span>
+    ${simCache && !simCache.err && simCache.checks.length ? `<span class="chip"><span class="dot ${simCache.ok ? "ok" : "bad"}"></span>${state.components.filter(c => c.type === "pump").length > 1 ? "Pompalar" : "Pompa"} ${simCache.ok ? "yeterli" : "yetersiz"} · pay <b>${fmt(simCache.minMargin)} °C</b></span>` : ""}
+    <span class="chip">${L.multi ? "Ana hat debisi" : "Debi"} <b>${fmt(L.flow)} L/dk</b></span>
+    <span class="chip opt">Toplam ısı yükü <b>${fmt(L.heat)} kW</b></span>
+    <span class="chip opt">Dış hava <b>${fmt(state.settings.ambientC)} °C</b></span>
+    <span class="chip opt">Glikol <b>%${fmt(state.settings.glycolPct, 0)}</b> · cp <b>${fmt(fp.cp, 2)}</b></span>`;
+  $("#circuitTitle").textContent = state.settings.name || "";
+  $("#bUndo").disabled = !hist.length; $("#bRedo").disabled = !fut.length;
+}
+
+/* ---------- Özellik paneli ---------- */
+function numField(id, label, unit, value, path, extra = "") {
+  return `<div class="field"><label for="${id}">${label}</label>
+    <div class="unitwrap"><input type="number" id="${id}" step="any" value="${esc(value)}" data-path="${path}" ${extra}><i>${unit}</i></div></div>`;
+}
+function renderPanel() {
+  const P = $("#panel");
+  const selName = sel ? (sel.kind === "comp" ? TYPES[comp(sel.id).type].label : "Boru") : "Devre";
+  P.innerHTML = `<div class="tabs" role="tablist">
+    <button class="tab" role="tab" type="button" id="tabRes" data-tab="results" aria-selected="${panelTab === "results"}">Sonuçlar</button>
+    <button class="tab" role="tab" type="button" id="tabProps" data-tab="props" aria-selected="${panelTab === "props"}">${esc(selName)} özellikleri</button>
+  </div><div class="tabbody" id="tabBody"></div>`;
+  if (panelTab === "results") renderResults($("#tabBody"));
+  else renderProps($("#tabBody"));
+}
+function renderProps(P) {
+  if (sel && sel.kind === "comp") {
+    const c = comp(sel.id), T = TYPES[c.type];
+    let h = `<section><div class="title-row"><h2>${esc(T.label)}</h2>
+      <span><button class="btn small" type="button" data-act="dup">Kopyala</button> <button class="btn small danger" type="button" data-act="del">Sil</button></span></div>
+      <div class="field wide"><label for="f_name">Ad</label><input type="text" id="f_name" value="${esc(c.name)}" data-path="name"></div>
+      <div class="field wide"><label for="f_maker">Üretici / model</label><input type="text" id="f_maker" value="${esc(c.maker)}" data-path="maker"></div></section>`;
+    if (T.fields.length) {
+      h += `<section><h2>Değerler</h2>`;
+      T.fields.forEach(f => (h += numField("f_" + f.k, f.l, f.u, c.props[f.k], "props." + f.k)));
+      h += `</section>`;
+    }
+    if (c.type === "splitter") h += shareSection(c);
+    if (c.type === "mixer") h += `<section><p class="note">Gelen kolların suyu burada karışır. Çıkış sıcaklığı, kolların sıcaklıklarının debiye göre ağırlıklı ortalamasıdır. Çıkış debisi gelen kolların toplamıdır; paralel pompaların debileri burada toplanır.</p></section>`;
+    if (T.table) {
+      const fp = fluidProps(state.settings.glycolPct);
+      h += `<section><h2>Üretici verisi</h2>
+        <p class="note">Katalogdaki her çalışma noktası için suyun debisini, ısı atımını ve test ITD değerini gir. ITD: soğutucu giriş sıcaklığı − hava giriş sıcaklığı. Son sütun 1 °C fark başına ısı atımıdır.</p>
+        <div class="tablewrap"><table class="dt"><thead><tr><th>Debi L/dk</th><th>Q kW</th><th>ITD °C</th><th>kW/K</th><th></th></tr></thead><tbody>`;
+      c.props.table.forEach((r, i) => {
+        h += `<tr><td><input type="number" id="t${i}f" step="any" value="${esc(r.flowLpm)}" data-path="props.table.${i}.flowLpm" aria-label="Debi"></td>
+          <td><input type="number" id="t${i}q" step="any" value="${esc(r.qKw)}" data-path="props.table.${i}.qKw" aria-label="Isı atımı"></td>
+          <td><input type="number" id="t${i}d" step="any" value="${esc(r.itdC)}" data-path="props.table.${i}.itdC" aria-label="ITD"></td>
+          <td class="calc" id="t${i}k">${r.itdC ? fmt(r.qKw / r.itdC, 3) : "–"}</td>
+          <td><button class="btn small danger" type="button" data-act="rowdel" data-i="${i}" aria-label="Satırı sil">×</button></td></tr>`;
+      });
+      h += `</tbody></table></div><div><button class="btn small" type="button" data-act="rowadd">Satır ekle</button></div>
+        <p class="note">Katalog verisi saf su içinse "Katalog verisindeki glikol oranı" 0 kalsın. Devredeki glikol oranı katalogdakinden her %10 fazla olduğunda ısı atımı yaklaşık %2 düşürülür (yaklaşık bir düzeltme). Şu anki akışkan cp ${fmt(fp.cp, 2)} kJ/kg·K.</p></section>`;
+    }
+    h += `<section><h2>Hesap sonucu</h2><dl class="readout" id="compReadout"></dl></section>`;
+    h += `<section><h2>Not</h2><textarea id="f_note" data-path="note" aria-label="Not">${esc(c.note)}</textarea></section>`;
+    P.innerHTML = h;
+    fillCompReadout();
+  } else if (sel && sel.kind === "pipe") {
+    const p = pipe(sel.id), A = comp(p.from.comp), B = comp(p.to.comp);
+    P.innerHTML = `<section><div class="title-row"><h2>Boru</h2><button class="btn small danger" type="button" data-act="del">Sil</button></div>
+      <p class="kind">${esc(A.name)} → ${esc(B.name)}</p>
+      ${A.type === "splitter" ? `<p class="note">Bu kolun debi payı ${esc(A.name)} özelliklerinden girilir.</p>` : ""}
+      ${numField("p_len", "Uzunluk", "m", p.lengthM, "lengthM", 'min="0"')}
+      ${numField("p_dia", "İç çap", "mm", p.diameterMm, "diameterMm", 'min="1"')}
+      ${numField("p_loss", "Isı kayıp katsayısı <em>(isteğe bağlı)</em>", "W/m·K", p.lossWPerMK, "lossWPerMK", 'min="0"')}
+      <p class="note">Borunun her metresinin, su ile dış hava arasındaki 1 °C fark başına çevreye verdiği ısı. Yalıtımsız ince bir boru için yaklaşık 1, yalıtımlı için 0,2 civarı. 0 bırakırsan boru ısı kaybı hesaba katılmaz.</p>
+      </section>
+      <section><h2>Hesaplanan</h2><dl class="readout" id="pipeReadout"></dl>
+      <p class="note">Boru uzunluğu ve çapı basınç kaybı için kullanılmaz. Sadece hız, içindeki akışkan hacmi ve ısı kaybı için kullanılır.</p></section>`;
+    fillPipeReadout();
+  } else {
+    const s = state.settings, fp = fluidProps(s.glycolPct), L = loopCache || analyzeLoop();
+    const iss = L.issues.map(t => `<li><span class="dot bad"></span><span>${esc(t)}</span></li>`).join("")
+      + L.warns.map(t => `<li><span class="dot warn"></span><span>${esc(t)}</span></li>`).join("");
+    const order = L.ok ? `<ol class="order">${L.seq.map(e => {
+      if (e.type === "chain") return L.multi ? `</ol><p class="note">${esc(chainName(L, e.chain))}</p><ol class="order">` : "";
+      const c = comp(e.id); return `<li>${esc(c.name)} <span class="t">${TYPES[c.type].label}</span></li>`; }).join("")}</ol>` : "";
+    P.innerHTML = `<section><h2>Devre ayarları</h2>
+      <div class="field wide"><label for="s_name">Devre adı</label><input type="text" id="s_name" value="${esc(s.name)}" data-path="settings.name"></div>
+      ${numField("s_gly", "Glikol oranı <em>(etilen glikol, hacimce)</em>", "%", s.glycolPct, "settings.glycolPct", 'min="0" max="60"')}
+      ${numField("s_amb", "Dış hava sıcaklığı", "°C", s.ambientC, "settings.ambientC")}
+      </section>
+      <section><h2>Akışkan <span style="text-transform:none;letter-spacing:0;font-weight:400">(yaklaşık, 40 °C)</span></h2>
+      <dl class="readout" id="fluidReadout"></dl></section>
+      <section><h2>Devre durumu</h2>
+      ${iss ? `<ul class="issues">${iss}</ul>` : `<ul class="issues"><li><span class="dot ok"></span><span>${L.multi ? `Devre bağlantıları tamam: ${L.chains.length} kol.` : "Tüm komponentler tek bir seri döngüde bağlı."}</span></li></ul>`}
+      ${order ? `<p class="note">Akış sırası:</p>${order}` : ""}</section>
+      <section><h2>Kullanım</h2><p class="note">Komponentleri soldan sürükle. Bağlamak için bir komponentin sağındaki dolu çıkış noktasından tutup diğerinin solundaki boş giriş noktasına bırak, ya da çıkışa tıklayıp girişe tıkla. Paralel kol için Kol ayırıcı ve Kol birleştirici kullan: ayırıcının çıkışından birden çok boru, birleştiricinin girişine birden çok boru bağlanabilir. Bir boruya veya komponente tıklayınca değerleri burada açılır. Silmek için Delete tuşu, kaydırmak için boş alanı sürükle, yakınlaştırmak için fare tekerleği.</p></section>`;
+    fillFluidReadout();
+  }
+}
+function shareSection(c) {
+  const L = loopCache || analyzeLoop(), outsP = state.pipes.filter(p => p.from.comp === c.id), lpm = c.props.shareMode === "lpm";
+  let h = `<section><h2>Kollara debi paylaşımı</h2>
+    <div class="field"><label for="f_mode">Pay giriş şekli</label><select id="f_mode" data-path="props.shareMode"><option value="pct"${lpm ? "" : " selected"}>% oran</option><option value="lpm"${lpm ? " selected" : ""}>L/dk</option></select></div>`;
+  if (!outsP.length) return h + `<p class="note">Ayırıcının çıkışından kollara boru çek. Her boru bir kol olur.</p></section>`;
+  h += `<div class="tablewrap"><table class="dt"><thead><tr><th style="text-align:left">Kol</th><th>Pay ${lpm ? "L/dk" : "%"}</th><th>Hesaplanan</th></tr></thead><tbody>`;
+  outsP.forEach(p => {
+    const i = L.ok ? L.pipeChain[p.id] : null, pumpCh = i != null && L.chains[i].pumps.length;
+    h += `<tr><td>${i != null ? `<span class="t">${esc(L.chains[i].label)}</span> ` : ""}${esc(comp(p.to.comp).name)}</td>
+      <td>${pumpCh ? `<span class="t">pompa debisi</span>` : `<input type="number" step="any" min="0" id="sh_${p.id}" value="${esc(c.props.shares[p.id] ?? "")}" data-path="props.shares.${p.id}" aria-label="Pay">`}</td>
+      <td class="calc" id="shc_${p.id}">–</td></tr>`;
+  });
+  return h + `</tbody></table></div>
+    <p class="note">Hidrolik hesap yok, gelen debiyi kollara sen paylaştırırsın. % seçiliyse paylar toplam 100 olacak şekilde orantılanır. L/dk seçiliyse girdiğin değerlerin oranı kullanılır; toplamları gelen debiden farklıysa gelen debi bu oranla bölünür. İçinde pompa olan kolun debisi o pompanın debisidir.</p></section>`;
+}
+function fillFluidReadout() {
+  const el = $("#fluidReadout"); if (!el) return;
+  const fp = fluidProps(state.settings.glycolPct);
+  el.innerHTML = `<dt>Özgül ısı cp</dt><dd>${fmt(fp.cp, 2)} kJ/kg·K</dd><dt>Yoğunluk</dt><dd>${fmt(fp.rho, 0)} kg/m³</dd><dt>Donma noktası</dt><dd>${fmt(fp.fr, 0)} °C</dd>`;
+}
+function fillPipeReadout() {
+  const el = $("#pipeReadout"); if (!el || !sel || sel.kind !== "pipe") return;
+  const p = pipe(sel.id), L = loopCache || analyzeLoop();
+  const A = Math.PI * Math.pow((+p.diameterMm || 0) / 2000, 2);
+  const r = simCache && simCache.pipes && simCache.pipes[p.id], f = r ? r.flow : L.flow;
+  const v = A > 0 ? (f / 60000) / A : NaN;
+  const vol = A * (+p.lengthM || 0) * 1000;
+  el.innerHTML = `<dt>Debi</dt><dd>${fmt(f)} L/dk</dd><dt>Akış hızı</dt><dd>${fmt(v, 2)} m/s</dd><dt>Boru içi hacim</dt><dd>${fmt(vol, 2)} L</dd>`
+    + (r ? `<dt>Su sıcaklığı (giriş → çıkış)</dt><dd>${fmt(r.tin)} → ${fmt(r.tout)} °C</dd><dt>Çevreye ısı kaybı</dt><dd>${fmt(-r.q * 1000, 0)} W</dd>` : "");
+}
+function fillCompReadout() {
+  const el = $("#compReadout"); if (!el || !sel || sel.kind !== "comp") return;
+  const c = comp(sel.id), R = simCache, r = R && R.comps && R.comps[c.id], L = loopCache || analyzeLoop();
+  state.pipes.forEach(p => { const td = document.getElementById("shc_" + p.id); if (td) { const pr = R && R.pipes && R.pipes[p.id]; td.textContent = pr ? fmt(pr.flow) + " L/dk" : "–"; } });
+  if (!r) { el.innerHTML = `<dt>${esc((R && R.err) || "Hesap yok")}</dt><dd></dd>`; return; }
+  if (c.type === "mixer") {
+    el.innerHTML = r.mixIn.map(m => `<dt>${esc(L.chains[m.chain].label)} gelişi</dt><dd>${fmt(m.f)} L/dk · ${fmt(m.t)} °C</dd>`).join("")
+      + `<dt>Karışım sıcaklığı</dt><dd>${fmt(r.tout)} °C</dd><dt>Çıkış debisi</dt><dd>${fmt(r.flow)} L/dk</dd>`;
+    return;
+  }
+  if (c.type === "splitter") { el.innerHTML = `<dt>Gelen su sıcaklığı</dt><dd>${fmt(r.tin)} °C</dd><dt>Gelen debi</dt><dd>${fmt(r.flow)} L/dk</dd>`; return; }
+  let h = (L.multi ? `<dt>Bulunduğu kol</dt><dd>${esc(L.chains[r.chain].label)}</dd><dt>Debi</dt><dd>${fmt(r.flow)} L/dk</dd>` : "")
+    + `<dt>Giriş sıcaklığı</dt><dd>${fmt(r.tin)} °C</dd><dt>Çıkış sıcaklığı</dt><dd>${fmt(r.tout)} °C</dd><dt>Suya verilen ısı</dt><dd>${fmt(r.q, 2)} kW</dd>`;
+  if (TYPES[c.type].role === "load") {
+    const m = +c.props.maxInletC - r.tin;
+    h += `<dt>Sıcaklık payı</dt><dd style="color:var(${m >= 0 ? "--ok" : "--bad"})">${m >= 0 ? "✓" : "✕"} ${fmt(m)} °C</dd>`;
+    const mf = +c.props.minFlowLpm || 0;
+    if (mf) h += `<dt>Debi / gereken</dt><dd style="color:var(${r.flow >= mf - 1e-9 ? "--ok" : "--bad"})">${fmt(r.flow)} / ${fmt(mf)} L/dk</dd>`;
+  }
+  if (r.extra) h += `<dt>Bu debide kW/K</dt><dd>${fmt(r.extra.k, 3)}</dd><dt>Glikol düzeltmesi</dt><dd>×${fmt(r.extra.corr, 3)}</dd>`
+    + (r.extra.extrap ? `<dt style="color:var(--warn)">Debi tablo aralığı dışında</dt><dd></dd>` : "");
+  el.innerHTML = h;
+}
+
+/* ---------- Sonuçlar sekmesi ---------- */
+function renderResults(P) {
+  const s = state.settings;
+  P.innerHTML = `<section><div class="twofield">
+      ${numField("r_amb", "Dış hava", "°C", s.ambientC, "settings.ambientC")}
+      ${numField("r_gly", "Glikol", "%", s.glycolPct, "settings.glycolPct", 'min="0" max="60"')}
+    </div></section><div class="tabbody" id="resBody"></div>`;
+  renderResBody();
+}
+function renderResBody() {
+  const B = $("#resBody"); if (!B) return;
+  const s = state.settings;
+  const L = loopCache || analyzeLoop(), R = simCache || simulate(L.flow, L);
+  if (R.err) {
+    const iss = L.issues.map(t => `<li><span class="dot bad"></span><span>${esc(t)}</span></li>`).join("");
+    B.innerHTML = `<section class="verdict warn"><div class="v-head"><span class="dot warn"></span>Hesap yapılamadı</div><p>${esc(R.err)}</p></section>${iss ? `<ul class="issues">${iss}</ul>` : ""}`;
+    return;
+  }
+  const S = sweep(L), C0 = R.crit ? comp(R.crit) : null;
+  const fails = [];
+  R.checks.forEach(k => {
+    const c = comp(k.id);
+    if (!k.tempOk) fails.push(`${c.name}: giriş ${fmt(R.comps[k.id].tin)} °C, izin verilen ${fmt(c.props.maxInletC)} °C.`);
+    if (!k.flowOk) fails.push(`${c.name}: debi ${fmt(k.flow)} L/dk, gereken en az ${fmt(k.minF)} L/dk.`);
+  });
+  const warns = L.warns.slice();
+  R.extrap.forEach(id => warns.push(`${comp(id).name}: ${fmt(R.comps[id].flow)} L/dk katalog tablosunun dışında, değer en yakın noktadan tahmin edildi.`));
+  let head, cls, text;
+  const np = state.components.filter(c => c.type === "pump").length, pw = np > 1 ? "Pompalar" : "Pompa";
+  if (!R.checks.length) { cls = "warn"; head = "Kontrol edilecek ısı yükü yok"; text = "Devreye ısı yükü olan bir komponent ekle (inverter, motor, güç ünitesi, fırın veya genel ısı yükü)."; }
+  else if (R.ok) { cls = "ok"; head = pw + " yeterli"; text = `${fmt(R.flow)} L/dk ${L.multi ? "ana hat debisinde" : "debide"} en kritik komponent ${esc(C0.name)}: giriş ${fmt(R.comps[C0.id].tin)} °C, sınır ${fmt(C0.props.maxInletC)} °C, ${fmt(R.minMargin)} °C pay var.`; }
+  else { cls = "bad"; head = pw + " yetersiz"; text = S.req != null ? (L.multi
+      ? `Tüm komponentlerin sınır içinde kalması için ana hatta en az ${fmt(S.req)} L/dk debi gerekiyor (tüm pompalar aynı oranda artırılırsa, kol payları aynı kalırsa). Şu an ana hat ${fmt(R.flow)} L/dk.`
+      : `Tüm komponentlerin sınır içinde kalması için en az ${fmt(S.req)} L/dk debi gerekiyor. Pompa şu an ${fmt(R.flow)} L/dk veriyor.`) : `${fmt(s.ambientC)} °C dış havada debi ne kadar artırılsa da sınırlar sağlanmıyor. Radyatör kapasitesi yetersiz.`; }
+  let num = 0;
+  const rows = L.seq.map(e => {
+    if (e.type === "chain") return L.multi ? `<tr class="grp"><td colspan="6">${esc(chainName(L, e.chain))} · ${fmt(R.flows[e.chain])} L/dk</td></tr>` : "";
+    const id = e.id, c = comp(id), r = R.comps[id], k = R.checks.find(x => x.id === id);
+    const st = k ? (k.tempOk && k.flowOk ? `<td class="st-ok">✓ ${fmt(k.margin)}</td>` : `<td class="st-bad">✕ ${fmt(k.margin)}</td>`) : `<td></td>`;
+    const tag = e.type === "node" ? ` <span class="t">${c.type === "mixer" ? "karışım" : "ayrılma"}</span>` : "";
+    return `<tr><td>${++num}</td><td>${esc(c.name)}${tag}</td><td>${fmt(r.tin)}</td><td>${fmt(r.tout)}</td><td>${fmt(r.q)}</td>${st}</tr>`;
+  }).join("");
+  B.innerHTML = `
+    <section class="verdict ${cls}"><div class="v-head"><span class="dot ${cls}"></span>${head}</div><p>${text}</p></section>
+    ${fails.length || warns.length ? `<ul class="issues">${fails.map(t => `<li><span class="dot bad"></span><span>${esc(t)}</span></li>`).join("")}${warns.map(t => `<li><span class="dot warn"></span><span>${esc(t)}</span></li>`).join("")}</ul>` : ""}
+    <section><h2>Özet</h2><dl class="readout">
+      <dt>${L.multi ? "Ana hat debisi" : "Pompa debisi"}</dt><dd>${fmt(R.flow)} L/dk</dd>
+      ${L.multi ? `<dt>Kol sayısı</dt><dd>${L.chains.length}</dd>` : ""}
+      <dt>${L.multi ? "Gereken en az ana hat debisi" : "Gereken en az debi"}</dt><dd>${S.req != null ? fmt(S.req) + " L/dk" : "yetmiyor"}</dd>
+      <dt>Bu debide izin verilen max dış hava</dt><dd>${R.maxAmbient != null ? fmt(R.maxAmbient) + " °C" : "–"}</dd>
+      <dt>Toplam ısı yükü</dt><dd>${fmt(L.heat, 2)} kW</dd>
+      <dt>Radyatörde atılan ısı</dt><dd>${fmt(R.rejected, 2)} kW</dd>
+      <dt>Devredeki en yüksek / en düşük</dt><dd>${fmt(R.tMax)} / ${fmt(R.tMin)} °C</dd>
+      <dt>Akışkanın ısı taşıma kapasitesi</dt><dd>${fmt(R.C, 2)} kW/K</dd>
+    </dl></section>
+    <section><h2>Komponentler</h2><div class="tablewrap"><table class="rt">
+      <thead><tr><th>#</th><th>Komponent</th><th>Giriş °C</th><th>Çıkış °C</th><th>Q kW</th><th>Pay °C</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="note">Q: suya verilen ısı, radyatörde eksi. Pay: izin verilen max giriş sıcaklığı − hesaplanan giriş sıcaklığı.</p></section>
+    <section><h2>Döngü boyunca su sıcaklığı</h2><div class="chart" id="ch1"></div>
+      <p class="note">Yatay eksendeki numaralar yukarıdaki tablonun sırası. Kesikli çizgiler ısı yüklerinin izin verilen max giriş sıcaklığı.${L.multi ? " Her kol ayrı bir çizgi parçasıdır." : ""}</p></section>
+    <section><h2>Debiye göre sıcaklık payı</h2><div class="chart" id="ch2"></div>
+      <p class="note">En kritik komponentin payı. Sıfırın altı sınır aşımı demek. Debi arttıkça pay artar ama radyatör kapasitesi bir noktadan sonra sınırlar.${L.multi ? " Yatay eksen ana hat debisi; tüm pompalar aynı oranda değişir, kol payları sabit kalır." : ""}</p></section>
+    <section><div><button class="btn" type="button" id="bCsv">Sonuçları CSV olarak indir</button></div></section>`;
+  drawProfile($("#ch1"), L, R);
+  drawSweep($("#ch2"), L, R, S);
+  $("#bCsv").onclick = () => exportCsv(L, R, S);
+}
+
+/* ---------- Grafikler (SVG) ---------- */
+function niceTicks(min, max, n = 4) {
+  if (!(max > min)) { max = min + 1; }
+  const step0 = (max - min) / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(v => v >= step0);
+  const out = []; for (let v = Math.floor(min / st) * st; v <= Math.ceil(max / st) * st + st / 1e6; v += st) out.push(+v.toFixed(10));
+  return out;
+}
+function chart(el, o) {
+  // o: {pts:[{x,y,tip}], xDom:[a,b], yDom:[a,b], xTicks:[{v,l}], yTicks:[v], xTitle, yTitle, refs:[{x0,x1,y}], vlines:[{x,l}], badBelow:number|null}
+  const Wd = 300, Ht = 196, ml = 34, mr = 10, mt = 22, mb = 34;
+  const X = v => ml + (v - o.xDom[0]) / (o.xDom[1] - o.xDom[0]) * (Wd - ml - mr);
+  const Y = v => mt + (1 - (v - o.yDom[0]) / (o.yDom[1] - o.yDom[0])) * (Ht - mt - mb);
+  const cy = v => Math.max(o.yDom[0], Math.min(o.yDom[1], v));
+  let g = "";
+  if (o.badBelow != null && o.badBelow > o.yDom[0]) g += `<rect class="ch-badzone" x="${ml}" y="${Y(Math.min(o.badBelow, o.yDom[1]))}" width="${Wd - ml - mr}" height="${Y(o.yDom[0]) - Y(Math.min(o.badBelow, o.yDom[1]))}"/>`;
+  o.yTicks.forEach(v => (g += `<line class="ch-grid" x1="${ml}" x2="${Wd - mr}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ch-axis" x="${ml - 5}" y="${Y(v) + 3}" text-anchor="end">${fmt(v)}</text>`));
+  o.xTicks.forEach(t => (g += `<text class="ch-axis" x="${X(t.v)}" y="${Ht - mb + 13}" text-anchor="middle">${t.l}</text>`));
+  g += `<text class="ch-axt" x="${(ml + Wd - mr) / 2}" y="${Ht - 4}" text-anchor="middle">${o.xTitle}</text>`;
+  g += `<text class="ch-axt" x="2" y="10">${o.yTitle}</text>`;
+  (o.refs || []).forEach(r => (g += `<line class="ch-ref" x1="${X(r.x0)}" x2="${X(r.x1)}" y1="${Y(cy(r.y))}" y2="${Y(cy(r.y))}"/>`));
+  (o.vlines || []).forEach((v, i) => (g += `<line class="ch-v" x1="${X(v.x)}" x2="${X(v.x)}" y1="${mt}" y2="${Ht - mb}"/><text class="ch-vl" x="${X(v.x) + 3}" y="${mt + 8 + i * 11}">${v.l}</text>`));
+  g += `<path class="ch-line" d="${o.pts.map((p, i) => (i && !p.m ? "L" : "M") + X(p.x).toFixed(1) + " " + Y(cy(p.y)).toFixed(1)).join(" ")}"/>`;
+  (o.dots || []).forEach(p => (g += `<circle class="ch-dot" cx="${X(p.x)}" cy="${Y(cy(p.y))}" r="3.5"/>`));
+  g += `<line class="ch-cross" id="${el.id}x" x1="0" x2="0" y1="${mt}" y2="${Ht - mb}" visibility="hidden"/><circle class="ch-dot" id="${el.id}d" r="4.5" visibility="hidden"/>`;
+  g += `<rect class="ch-hit" x="${ml}" y="0" width="${Wd - ml - mr}" height="${Ht}"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="${esc(o.aria)}">${g}</svg><div class="ch-tip" hidden></div>`;
+  const sv = el.querySelector("svg"), tip = el.querySelector(".ch-tip"), cx = el.querySelector(`#${el.id}x`), cd = el.querySelector(`#${el.id}d`);
+  const move = ev => {
+    const r = sv.getBoundingClientRect(), vx = (ev.clientX - r.left) / r.width * Wd;
+    let best = null, bd = Infinity;
+    o.pts.forEach(p => { if (!p.tip) return; const d = Math.abs(X(p.x) - vx); if (d < bd) { bd = d; best = p; } });
+    if (!best) return;
+    const px = X(best.x), py = Y(cy(best.y));
+    cx.setAttribute("x1", px); cx.setAttribute("x2", px); cx.setAttribute("visibility", "visible");
+    cd.setAttribute("cx", px); cd.setAttribute("cy", py); cd.setAttribute("visibility", "visible");
+    tip.textContent = best.tip; tip.hidden = false;
+    tip.style.left = Math.min(Math.max(px / Wd * r.width, 70), r.width - 70) + "px"; tip.style.top = py / Ht * r.height + "px";
+  };
+  const leave = () => { tip.hidden = true; cx.setAttribute("visibility", "hidden"); cd.setAttribute("visibility", "hidden"); };
+  sv.addEventListener("pointermove", move); sv.addEventListener("pointerdown", move); sv.addEventListener("pointerleave", leave);
+}
+function drawProfile(el, L, R) {
+  const pts = [], dots = [], refs = [], ticks = [];
+  let i = 0, brk = false;
+  L.seq.forEach(e => {
+    if (e.type === "chain") { brk = true; return; }
+    const c = comp(e.id), r = R.comps[e.id];
+    if (e.type === "node") {
+      pts.push({ x: i, y: r.tin, m: brk, tip: `${i + 1}. ${c.name}: ${fmt(r.tin)} °C` });
+      dots.push({ x: i, y: r.tin }); ticks.push({ v: i, l: i + 1 });
+    } else {
+      pts.push({ x: i, y: r.tin, m: brk, tip: `${i + 1}. ${c.name} giriş: ${fmt(r.tin)} °C` });
+      pts.push({ x: i + 0.5, y: r.tout, tip: `${i + 1}. ${c.name} çıkış: ${fmt(r.tout)} °C` });
+      dots.push({ x: i, y: r.tin }); ticks.push({ v: i + 0.25, l: i + 1 });
+      if (TYPES[c.type].role === "load") refs.push({ x0: i - 0.15, x1: i + 0.15, y: +c.props.maxInletC });
+    }
+    brk = false; i++;
+  });
+  const n = L.multi ? i - 0.4 : i;
+  if (!L.multi) pts.push({ x: i, y: R.comps[L.order[0]].tin, tip: "" });
+  const ys = pts.map(p => p.y).concat(refs.map(r => r.y));
+  const yt = niceTicks(Math.min(...ys) - 1, Math.max(...ys) + 1);
+  chart(el, { pts, dots, refs, xDom: [-0.3, n + 0.1], yDom: [yt[0], yt[yt.length - 1]], yTicks: yt,
+    xTicks: ticks, xTitle: "Akış sırası", yTitle: "°C", aria: "Döngü boyunca su sıcaklığı" });
+}
+function drawSweep(el, L, R, S) {
+  const pts = S.pts.filter(p => Number.isFinite(p.m)).map(p => ({ x: p.f, y: p.m, tip: `${fmt(p.f, 0)} L/dk: pay ${fmt(p.m)} °C (${comp(p.crit).name})` }));
+  if (!pts.length) { el.innerHTML = `<p class="note">Isı yükü olan komponent yok.</p>`; return; }
+  const ys = pts.map(p => p.y), lo = Math.max(Math.min(...ys, 0), -40), hi = Math.max(...ys, 5);
+  const yt = niceTicks(lo, hi);
+  const vlines = [{ x: R.flow, l: L.multi ? "şu an" : "pompa" }];
+  if (S.req != null && S.req <= S.Fmax) vlines.push({ x: S.req, l: "gereken" });
+  chart(el, { pts, xDom: [0, S.Fmax], yDom: [yt[0], yt[yt.length - 1]], yTicks: yt, badBelow: 0, vlines,
+    refs: [{ x0: 0, x1: S.Fmax, y: 0 }], xTicks: niceTicks(0, S.Fmax, 4).filter(v => v <= S.Fmax).map(v => ({ v, l: fmt(v, 0) })),
+    xTitle: L.multi ? "Ana hat debisi (L/dk)" : "Debi (L/dk)", yTitle: "Pay °C", aria: "Debiye göre en kritik komponentin sıcaklık payı" });
+}
+function exportCsv(L, R, S) {
+  const n = v => (Number.isFinite(+v) ? (+v).toFixed(2).replace(".", ",") : "");
+  const q = t => `"${String(t).replace(/"/g, '""')}"`;
+  const lines = [
+    ["Devre", q(state.settings.name || "")].join(";"),
+    ["Dış hava °C", n(state.settings.ambientC)].join(";"),
+    ["Glikol %", n(state.settings.glycolPct)].join(";"),
+    [L.multi ? "Ana hat debisi L/dk" : "Pompa debisi L/dk", n(R.flow)].join(";"),
+    [L.multi ? "Gereken en az ana hat debisi L/dk" : "Gereken en az debi L/dk", S.req != null ? n(S.req) : "yetmiyor"].join(";"),
+    ["Bu debide max dış hava °C", n(R.maxAmbient)].join(";"),
+    ["Sonuç", R.ok ? "Pompa yeterli" : "Pompa yetersiz"].join(";"),
+    "",
+    ["Sıra", "Komponent", "Tip", "Kol", "Debi L/dk", "Giriş °C", "Çıkış °C", "Suya verilen ısı kW", "Max giriş °C", "Pay °C", "Min debi L/dk", "Durum"].join(";"),
+  ];
+  let num = 0;
+  L.seq.forEach(e => {
+    if (e.type === "chain") return;
+    const id = e.id, c = comp(id), r = R.comps[id], k = R.checks.find(x => x.id === id);
+    const kol = e.type === "node" ? (c.type === "mixer" ? "karışım" : "ayrılma") : (L.multi ? L.chains[e.chain].label : "");
+    lines.push([++num, q(c.name), q(TYPES[c.type].label), q(kol), n(r.flow), n(r.tin), n(r.tout), n(r.q), k ? n(c.props.maxInletC) : "", k ? n(k.margin) : "", k ? n(k.minF) : "", k ? (k.tempOk && k.flowOk ? "uygun" : "uygun değil") : ""].join(";"));
+  });
+  if (L.multi) {
+    lines.push("", ["Kol", "Başlangıç", "Bitiş", "Debi L/dk"].join(";"));
+    L.seq.filter(e => e.type === "chain").forEach(e => { const ch = L.chains[e.chain]; lines.push([q(ch.label), q(comp(ch.start).name), q(comp(ch.end).name), n(R.flows[e.chain])].join(";")); });
+  }
+  lines.push("", [L.multi ? "Ana hat debisi L/dk" : "Debi L/dk", "En düşük pay °C", "Kritik komponent"].join(";"));
+  S.pts.forEach(p => lines.push([n(p.f), n(p.m), q(p.crit ? comp(p.crit).name : "")].join(";")));
+  saveText(fileName().replace(/\.json$/, "-sonuc.csv"), "﻿" + lines.join("\r\n"), "text/csv");
+}
+// pay giriş şekli değişince mevcut hesaplanan debiler yeni birime çevrilir
+function switchShareMode(c, mode) {
+  const R = simCache, L = loopCache, outsP = state.pipes.filter(p => p.from.comp === c.id);
+  const free = outsP.filter(p => !(L && L.ok && L.chains[L.pipeChain[p.id]].pumps.length));
+  const fl = free.map(p => (R && R.pipes && R.pipes[p.id] ? R.pipes[p.id].flow : null));
+  if (fl.every(f => f != null)) {
+    const tot = fl.reduce((a, b) => a + b, 0);
+    free.forEach((p, i) => (c.props.shares[p.id] = +(mode === "lpm" ? fl[i] : (tot > 0 ? fl[i] / tot * 100 : 0)).toFixed(mode === "lpm" ? 2 : 1)));
+  }
+  c.props.shareMode = mode;
+}
+function setPath(obj, path, val) {
+  const ks = path.split("."); let o = obj;
+  for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]];
+  o[ks[ks.length - 1]] = val;
+}
+function targetObj(path) { return (!sel || path.startsWith("settings.")) ? state : (sel.kind === "comp" ? comp(sel.id) : pipe(sel.id)); }
+$("#panel").addEventListener("input", e => {
+  const el = e.target, path = el.dataset.path; if (!path) return;
+  let v = el.type === "checkbox" ? el.checked : el.type === "number" ? (el.value === "" ? 0 : parseFloat(el.value)) : el.value;
+  if (el.type === "number" && !Number.isFinite(v)) return;
+  if (path === "props.shareMode") { switchShareMode(comp(sel.id), v); renderAll(); return; }
+  setPath(targetObj(path), path, v);
+  renderWorld(); fillFluidReadout(); fillPipeReadout(); fillCompReadout(); renderResBody();
+  const m = path.match(/^props\.table\.(\d+)\./);
+  if (m) { const r = comp(sel.id).props.table[+m[1]]; $("#t" + m[1] + "k").textContent = r.itdC ? fmt(r.qKw / r.itdC, 3) : "–"; }
+});
+$("#panel").addEventListener("change", e => { commit(); if (!sel && panelTab === "props") renderPanel(); });
+$("#panel").addEventListener("click", e => {
+  const tb = e.target.closest("[data-tab]");
+  if (tb) { panelTab = tb.dataset.tab; renderPanel(); return; }
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const a = b.dataset.act;
+  if (a === "del") deleteSel();
+  if (a === "dup") { const c = comp(sel.id), n = JSON.parse(JSON.stringify(c)); n.id = uid("c"); n.x += 30; n.y += 30; n.name = c.name + " (kopya)"; state.components.push(n); sel = { kind: "comp", id: n.id }; commit(); renderAll(); }
+  if (a === "rowadd") { const t = comp(sel.id).props.table, last = t[t.length - 1] || { flowLpm: 0, qKw: 0, itdC: 50 }; t.push({ ...last }); commit(); renderAll(); }
+  if (a === "rowdel") { comp(sel.id).props.table.splice(+b.dataset.i, 1); commit(); renderAll(); }
+});
+
+function renderAll() { renderWorld(); renderPanel(); }
+
+/* ---------- Düzenleme işlemleri ---------- */
+function addComp(type, x, y) {
+  const c = newComp(type, x - W / 2, y - H / 2);
+  state.components.push(c); sel = { kind: "comp", id: c.id }; panelTab = "props"; commit(); renderAll();
+}
+function connect(from, to) {
+  if (from === to) return;
+  const A = comp(from), jf = TYPES[A.type].junction, jt = TYPES[comp(to).type].junction;
+  // ayırıcının çıkışına ve birleştiricinin girişine birden çok boru bağlanabilir
+  state.pipes = state.pipes.filter(p => !(p.from.comp === from && p.to.comp === to) && !(jf !== "split" && p.from.comp === from) && !(jt !== "mix" && p.to.comp === to));
+  const p = { id: uid("p"), from: { comp: from, port: "out" }, to: { comp: to, port: "in" }, lengthM: 2, diameterMm: 25, insulated: false, lossWPerMK: 0 };
+  state.pipes.push(p);
+  if (jf === "split") {
+    const o = state.pipes.filter(q => q.from.comp === from), sh = A.props.shares;
+    if (A.props.shareMode === "lpm") { const v = o.map(q => +sh[q.id]).filter(x => x > 0); sh[p.id] = v.length ? +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2) : 10; }
+    else o.forEach(q => (sh[q.id] = +(100 / o.length).toFixed(1)));
+  } sel = { kind: "pipe", id: p.id }; panelTab = "props"; commit(); renderAll();
+}
+function deleteSel() {
+  if (!sel) return;
+  if (sel.kind === "comp") { state.components = state.components.filter(c => c.id !== sel.id); state.pipes = state.pipes.filter(p => p.from.comp !== sel.id && p.to.comp !== sel.id); }
+  else state.pipes = state.pipes.filter(p => p.id !== sel.id);
+  sel = null; commit(); renderAll();
+}
+
+/* ---------- İşaretçi etkileşimi ---------- */
+function toWorld(ev) { const r = svg.getBoundingClientRect(); return { x: (ev.clientX - r.left - view.tx) / view.k, y: (ev.clientY - r.top - view.ty) / view.k }; }
+svg.addEventListener("pointerdown", ev => {
+  if (ev.button !== 0) return;
+  const w = toWorld(ev);
+  const portEl = ev.target.closest("[data-port]"), compEl = ev.target.closest("[data-comp]"), pipeEl = ev.target.closest("[data-pipe]");
+  if (portEl && compEl) {
+    const id = compEl.dataset.comp;
+    if (portEl.dataset.port === "out") { act = { type: "connect", from: id, start: w, cur: null }; }
+    else if (pendingFrom) { const f = pendingFrom; pendingFrom = null; connect(f, id); }
+    ev.preventDefault(); return;
+  }
+  if (pendingFrom) { pendingFrom = null; }
+  if (compEl) {
+    const c = comp(compEl.dataset.comp);
+    sel = { kind: "comp", id: c.id }; panelTab = "props";
+    act = { type: "drag", id: c.id, dx: w.x - c.x, dy: w.y - c.y, moved: false };
+    renderAll();
+  } else if (pipeEl) {
+    sel = { kind: "pipe", id: pipeEl.dataset.pipe }; panelTab = "props"; renderAll();
+  } else {
+    act = { type: "pan", sx: ev.clientX, sy: ev.clientY, tx: view.tx, ty: view.ty, moved: false };
+  }
+  ev.preventDefault();
+});
+window.addEventListener("pointermove", ev => {
+  if (!act) return;
+  if (act.type === "drag") {
+    const w = toWorld(ev), c = comp(act.id);
+    const nx = snap(w.x - act.dx), ny = snap(w.y - act.dy);
+    if (nx !== c.x || ny !== c.y) { c.x = nx; c.y = ny; act.moved = true; renderWorld(); }
+  } else if (act.type === "connect") {
+    act.cur = toWorld(ev); renderWorld();
+  } else if (act.type === "pan") {
+    view.tx = act.tx + ev.clientX - act.sx; view.ty = act.ty + ev.clientY - act.sy;
+    if (Math.abs(ev.clientX - act.sx) + Math.abs(ev.clientY - act.sy) > 3) act.moved = true;
+    world.setAttribute("transform", `translate(${view.tx} ${view.ty}) scale(${view.k})`);
+  }
+});
+window.addEventListener("pointerup", ev => {
+  if (!act) return;
+  const a = act; act = null;
+  if (a.type === "drag") { if (a.moved) commit(); renderWorld(); }
+  else if (a.type === "connect") {
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    const portEl = el && el.closest && el.closest("[data-port]"), compEl = el && el.closest && el.closest("[data-comp]");
+    const w = toWorld(ev), dist = Math.hypot(w.x - a.start.x, w.y - a.start.y);
+    if (compEl && compEl.dataset.comp !== a.from && (portEl ? portEl.dataset.port === "in" : true) && dist > 8) connect(a.from, compEl.dataset.comp);
+    else if (dist <= 8) { pendingFrom = a.from; renderWorld(); toast("Şimdi bağlanacak komponentin girişine tıkla (Esc ile vazgeç)."); }
+    else renderWorld();
+  } else if (a.type === "pan" && !a.moved) {
+    if (sel) { sel = null; panelTab = "results"; renderAll(); }
+  }
+});
+svg.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  zoomAt(ev.clientX, ev.clientY, Math.exp(-ev.deltaY * 0.0015));
+}, { passive: false });
+function zoomAt(cx, cy, f) {
+  const r = svg.getBoundingClientRect(), px = cx - r.left, py = cy - r.top;
+  const k = Math.max(0.25, Math.min(3, view.k * f)); f = k / view.k;
+  view.tx = px - (px - view.tx) * f; view.ty = py - (py - view.ty) * f; view.k = k;
+  renderWorld();
+}
+function fit() {
+  const C = state.components; if (!C.length) { view = { tx: 40, ty: 40, k: 1 }; renderWorld(); return; }
+  const x0 = Math.min(...C.map(c => c.x)) - 40, y0 = Math.min(...C.map(c => c.y)) - 40;
+  const x1 = Math.max(...C.map(c => c.x + W)) + 40, y1 = Math.max(...C.map(c => c.y + H)) + 100;
+  const r = svg.getBoundingClientRect();
+  const k = Math.max(0.25, Math.min(1.4, Math.min(r.width / (x1 - x0), (r.height - 40) / (y1 - y0))));
+  view = { k, tx: (r.width - (x1 - x0) * k) / 2 - x0 * k, ty: (r.height - 40 - (y1 - y0) * k) / 2 - y0 * k };
+  renderWorld();
+}
+$("#zIn").onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.2); };
+$("#zOut").onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1 / 1.2); };
+$("#zFit").onclick = fit;
+
+window.addEventListener("keydown", ev => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName);
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z" && !typing) { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "y" && !typing) { ev.preventDefault(); redo(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); saveFile(); return; }
+  if (typing) return;
+  if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); deleteSel(); }
+  if (ev.key === "Escape") { if (!$("#modal").hidden) { $("#modal").hidden = true; return; } pendingFrom = null; sel = null; renderAll(); }
+});
+
+/* ---------- Palet ---------- */
+const pal = $("#palette");
+Object.entries(TYPES).forEach(([type, T]) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "pal-item"; b.draggable = true; b.dataset.type = type;
+  b.innerHTML = `<svg viewBox="-6 -6 ${W + 12} ${H + 12}" aria-hidden="true">${symbol({ type, props: {} })}</svg><span>${T.label}</span>`;
+  b.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", type); e.dataTransfer.effectAllowed = "copy"; });
+  b.addEventListener("click", () => {
+    const r = svg.getBoundingClientRect();
+    const n = state.components.length;
+    addComp(type, (r.width / 2 - view.tx) / view.k + (n % 5) * 20, (r.height / 2 - view.ty) / view.k + (n % 5) * 20);
+  });
+  pal.appendChild(b);
+});
+const hint = document.createElement("p"); hint.className = "hint";
+hint.textContent = "Tıkla veya şemaya sürükle. Her komponentin bir girişi ve bir çıkışı var. Paralel kollar için Kol ayırıcı ile ayır, Kol birleştirici ile birleştir.";
+pal.appendChild(hint);
+svg.addEventListener("dragover", e => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
+svg.addEventListener("drop", e => {
+  e.preventDefault(); const type = e.dataTransfer.getData("text/plain");
+  if (TYPES[type]) { const w = toWorld(e); addComp(type, w.x, w.y); }
+});
+
+/* ---------- Dosya: kaydet / aç ---------- */
+function fileName() { return ((state.settings.name || "sogutma-devresi").replace(/[^\wçğıöşüÇĞİÖŞÜ\- ]+/g, "").trim().replace(/\s+/g, "-") || "sogutma-devresi") + ".json"; }
+function exportText() { return JSON.stringify({ ...state, savedAt: new Date().toISOString() }, null, 2); }
+async function saveText(name, text, mime, onFail) {
+  try {
+    const blob = new Blob([text], { type: mime });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast(`${name} indirildi.`);
+  } catch (e) { onFail ? onFail() : toast("Dosya kaydedilemedi."); }
+}
+function saveFile() { saveText(fileName(), exportText(), "application/json", openModal); }
+function loadObject(o, msg) {
+  try { state = normalize(o); sel = null; afterLoad(); fit(); toast(msg); }
+  catch (e) { toast("Dosya okunamadı: " + e.message); }
+}
+$("#bSave").onclick = saveFile;
+$("#bOpen").onclick = () => $("#fileIn").click();
+$("#fileIn").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { try { loadObject(JSON.parse(r.result), `${f.name} açıldı.`); } catch (err) { toast("Bu dosya geçerli bir JSON değil."); } };
+  r.readAsText(f); e.target.value = "";
+});
+function openModal() { $("#mText").value = exportText(); $("#modal").hidden = false; $("#mText").focus(); $("#mText").select(); }
+$("#bJson").onclick = openModal;
+$("#mClose").onclick = () => ($("#modal").hidden = true);
+$("#modal").addEventListener("click", e => { if (e.target.id === "modal") $("#modal").hidden = true; });
+$("#mCopy").onclick = () => {
+  const t = $("#mText");
+  const done = () => toast("JSON panoya kopyalandı.");
+  const fallback = () => { t.focus(); t.select(); toast("Metin seçildi, Ctrl+C ile kopyala."); };
+  try { navigator.clipboard.writeText(t.value).then(done, fallback); } catch (e) { fallback(); }
+};
+$("#mLoad").onclick = () => {
+  try { const o = JSON.parse($("#mText").value); $("#modal").hidden = true; loadObject(o, "Devre metinden yüklendi."); }
+  catch (e) { toast("Metin geçerli bir JSON değil."); }
+};
+$("#bNew").onclick = () => { state = emptyState(); sel = null; afterLoad(); view = { tx: 40, ty: 40, k: 1 }; renderWorld(); toast("Yeni devre açıldı. Önceki devreye Geri al ile dönebilirsin."); };
+$("#bUndo").onclick = undo; $("#bRedo").onclick = redo;
+$("#bSample").onclick = () => loadObject(sample(), "Örnek devre yüklendi. Değerler örnektir, kendi verilerinle değiştir.");
+$("#bSample2").onclick = () => loadObject(sampleParallel(), "Paralel kollu örnek yüklendi. Değerler örnektir, kendi verilerinle değiştir.");
+
+let toastT;
+function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3800); }
+
+/* ---------- Örnek devre ---------- */
+function sample() {
+  const s = emptyState();
+  s.settings.name = "Örnek devre (örnek değerler)";
+  const mk = (id, type, name, x, y, props) => { const c = newComp(type, x, y); c.id = id; c.name = name; Object.assign(c.props, props || {}); return c; };
+  s.components = [
+    mk("tank", "tank", "Genleşme tankı", 40, 200, { volumeL: 40 }),
+    mk("pump", "pump", "Ana pompa", 220, 200, { flowLpm: 60 }),
+    mk("inv", "inverter", "İnverter", 400, 80, { heatLoadKw: 3, maxInletC: 55, minFlowLpm: 8 }),
+    mk("pu", "powerunit", "Güç ünitesi", 580, 80, { heatLoadKw: 12, maxInletC: 50, minFlowLpm: 20 }),
+    mk("mot", "motor", "Motor", 760, 200, { heatLoadKw: 6, maxInletC: 65, minFlowLpm: 10 }),
+    mk("rad", "radiator", "Radyatör", 400, 360),
+  ];
+  const P = (from, to, l, d) => ({ id: uid("p"), from: { comp: from, port: "out" }, to: { comp: to, port: "in" }, lengthM: l, diameterMm: d, insulated: false, lossWPerMK: 0 });
+  s.pipes = [P("tank", "pump", 1, 32), P("pump", "inv", 3, 25), P("inv", "pu", 2, 25), P("pu", "mot", 4, 25), P("mot", "rad", 6, 25), P("rad", "tank", 3, 32)];
+  return s;
+}
+
+function sampleParallel() {
+  const s = emptyState();
+  s.settings.name = "Paralel kollu örnek (örnek değerler)";
+  const mk = (id, type, name, x, y, props) => { const c = newComp(type, x, y); c.id = id; c.name = name; Object.assign(c.props, props || {}); return c; };
+  s.components = [
+    mk("tank", "tank", "Genleşme tankı", 40, 520, { volumeL: 40 }),
+    mk("spA", "splitter", "Pompa kolektörü", 200, 220),
+    mk("p1", "pump", "Pompa 1", 360, 120, { flowLpm: 35 }),
+    mk("p2", "pump", "Pompa 2", 360, 320, { flowLpm: 35 }),
+    mk("mxA", "mixer", "Pompa çıkışı", 520, 220),
+    mk("spB", "splitter", "Dağıtıcı", 680, 220),
+    mk("inv", "inverter", "İnverter", 840, 100, { heatLoadKw: 3, maxInletC: 55, minFlowLpm: 8 }),
+    mk("pu", "powerunit", "Güç ünitesi", 1000, 100, { heatLoadKw: 12, maxInletC: 50, minFlowLpm: 20 }),
+    mk("mot", "motor", "Motor", 920, 340, { heatLoadKw: 6, maxInletC: 65, minFlowLpm: 10 }),
+    mk("mxB", "mixer", "Toplayıcı", 1160, 220),
+    mk("rad", "radiator", "Radyatör", 1320, 520),
+  ];
+  const P = (id, from, to, l, d) => ({ id, from: { comp: from, port: "out" }, to: { comp: to, port: "in" }, lengthM: l, diameterMm: d, insulated: false, lossWPerMK: 0 });
+  s.pipes = [P("pt0", "tank", "spA", 1, 40), P("pa1", "spA", "p1", 1, 32), P("pa2", "spA", "p2", 1, 32), P("pb1", "p1", "mxA", 1, 32), P("pb2", "p2", "mxA", 1, 32),
+    P("pm", "mxA", "spB", 2, 40), P("pc1", "spB", "inv", 3, 25), P("pc2", "inv", "pu", 2, 25), P("pc3", "pu", "mxB", 3, 25),
+    P("pd1", "spB", "mot", 4, 32), P("pd2", "mot", "mxB", 4, 32), P("pr", "mxB", "rad", 6, 40), P("prt", "rad", "tank", 3, 40)];
+  s.components.find(c => c.id === "spA").props.shares = { pa1: 50, pa2: 50 };
+  s.components.find(c => c.id === "spB").props.shares = { pc1: 40, pd1: 60 };
+  return s;
+}
+
+/* ---------- Başlangıç ---------- */
+(function init() {
+  let saved = null;
+  try { saved = localStorage.getItem("sogutma-devresi"); } catch (e) {}
+  try { state = saved ? normalize(JSON.parse(saved)) : sample(); } catch (e) { state = sample(); }
+  lastSnap = snapshot();
+  renderAll();
+  requestAnimationFrame(fit);
+  window.addEventListener("resize", () => renderWorld());
+})();
+</script>
+</body>
+</html>

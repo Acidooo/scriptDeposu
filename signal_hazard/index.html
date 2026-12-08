@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sinyal ve İkaz Şeması</title>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: teknik pafta — üstte mod seçici + şema, altında bağlantı ve ölçüm tabloları */
+:root{
+  --bg:#eef1f4; --paper:#ffffff; --ink:#18212b; --muted:#5a6673; --rule:#cfd6de;
+  --plus:#c4362b; --ign:#d4730f; --flash:#f0a800; --gnd:#4b5663; --idle:#8b97a4; --lampoff:#e4e8ec;
+  --fill:#f6f8fa; --accent:#1f5f9e;
+  --f-head:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12171d; --paper:#1a2129; --ink:#e3e8ee; --muted:#9aa6b3; --rule:#2e3843;
+  --plus:#ef5a4c; --ign:#f0913a; --flash:#ffc21a; --gnd:#a7b2be; --idle:#5f6c79; --lampoff:#26303a;
+  --fill:#151b22; --accent:#6aaef0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12171d; --paper:#1a2129; --ink:#e3e8ee; --muted:#9aa6b3; --rule:#2e3843;
+  --plus:#ef5a4c; --ign:#f0913a; --flash:#ffc21a; --gnd:#a7b2be; --idle:#5f6c79; --lampoff:#26303a;
+  --fill:#151b22; --accent:#6aaef0; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-head);font-size:17px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:22px}
+h1{font-size:30px;font-weight:600;margin:0;text-wrap:balance;letter-spacing:.01em}
+h2{font-size:21px;font-weight:600;margin:0 0 10px}
+.sub{color:var(--muted);margin:4px 0 0;max-width:70ch}
+.sheet{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:16px;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar span{color:var(--muted);font-size:14px;text-transform:uppercase;letter-spacing:.08em;margin-right:6px}
+button{font:inherit;font-size:16px;font-weight:500;padding:6px 14px;border-radius:4px;border:1px solid var(--rule);background:var(--fill);color:var(--ink);cursor:pointer}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.scroll{overflow-x:auto}
+svg{display:block;min-width:900px;width:100%;height:auto}
+svg text{font-family:var(--f-head);fill:var(--ink);font-size:15px}
+svg .pin{font-family:var(--f-mono);font-size:12px;fill:var(--muted)}
+svg .ttl{font-weight:600;font-size:16px}
+svg .note{fill:var(--muted);font-size:13px}
+.w{fill:none;stroke:var(--idle);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.w.plus{stroke:var(--plus)} .w.ign{stroke:var(--ign)} .w.gnd{stroke:var(--gnd)}
+.w.live{stroke:var(--flash);stroke-width:4}
+.box{fill:var(--fill);stroke:var(--ink);stroke-width:1.4}
+.inner{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round}
+.dash{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 4}
+.dot{fill:var(--ink)} .ct{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}
+.lamp{fill:var(--lampoff);stroke:var(--ink);stroke-width:1.4}
+.lamp.live{fill:var(--flash)}
+.coil{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;color:var(--muted);font-size:15px}
+.legend i{display:inline-block;width:22px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:22px}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500}
+td code{font-family:var(--f-mono);font-size:13.5px;background:var(--fill);border:1px solid var(--rule);border-radius:3px;padding:0 4px;white-space:nowrap}
+.tbl{overflow-x:auto}
+ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.warn{color:var(--plus);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Sinyal ve İkaz Şeması</h1>
+    <p class="sub">Tek LED flaşör hem sinyal kolunu hem ikaz anahtarını besler; kol ve ikaz anahtarı sol/sağ röle bobinlerini sürer, röleler LED lambaları yakar. Modu seçerek hangi hattın yanıp söndüğünü görebilirsin.</p>
+  </header>
+
+  <section class="sheet">
+    <div class="bar" role="group" aria-label="Çalışma modu">
+      <span>Mod</span>
+      <button id="m-off" data-m="off" aria-pressed="false">Kapalı</button>
+      <button id="m-L" data-m="L" aria-pressed="false">Sol sinyal</button>
+      <button id="m-R" data-m="R" aria-pressed="true">Sağ sinyal</button>
+      <button id="m-H" data-m="H" aria-pressed="false">Dörtlü ikaz</button>
+    </div>
+    <div class="scroll">
+<svg id="sch" viewBox="0 0 1100 700" role="img" aria-label="Akü, sigortalar, kontak, ikaz anahtarı, LED flaşör, sinyal kolu, iki röle ve LED lambaların bağlantı şeması">
+  <!-- + bus -->
+  <path class="w plus" d="M40 50 H1085"/>
+  <text x="560" y="40" class="note">+12 V sabit (akü)</text>
+  <!-- Battery -->
+  <path class="w plus" d="M40 50 V568"/>
+  <line x1="22" y1="570" x2="58" y2="570" class="inner"/><line x1="31" y1="580" x2="49" y2="580" class="inner"/>
+  <line x1="22" y1="590" x2="58" y2="590" class="inner"/><line x1="31" y1="600" x2="49" y2="600" class="inner"/>
+  <text x="66" y="590">Akü 12 V</text>
+  <path class="w gnd" d="M40 602 V622 M28 622 H52 M33 627 H47 M38 632 H42"/>
+
+  <!-- F2 akü -> switch 11/14 -->
+  <path class="w plus" d="M110 50 V80 M110 104 V240 H230"/>
+  <rect x="104" y="80" width="12" height="24" rx="2" class="coil"/>
+  <text x="122" y="97" class="note">F2 · 5 A</text>
+  <text x="122" y="234" class="note">akü +</text>
+
+  <!-- F1 + kontak -> switch 13 -->
+  <path class="w plus" d="M160 50 V80 M160 104 V120"/>
+  <rect x="154" y="80" width="12" height="24" rx="2" class="coil"/>
+  <text x="172" y="97" class="note">F1 · 5 A</text>
+  <circle cx="160" cy="123" r="3" class="ct"/><line x1="160" y1="126" x2="172" y2="146" class="inner"/><circle cx="160" cy="150" r="3" class="ct"/>
+  <text x="176" y="140" class="note">Kontak</text>
+  <path class="w ign" d="M160 153 V190 H230"/>
+
+  <!-- switch box -->
+  <rect x="230" y="150" width="240" height="280" rx="4" class="box"/>
+  <text x="350" y="170" text-anchor="middle" class="ttl">İkaz anahtarı</text>
+  <text x="236" y="184" class="pin">14</text><text x="236" y="234" class="pin">11</text>
+  <text x="236" y="344" class="pin">8</text><text x="236" y="394" class="pin">10</text>
+  <text x="464" y="184" class="pin" text-anchor="end">3</text><text x="464" y="234" class="pin" text-anchor="end">13</text><text x="464" y="294" class="pin" text-anchor="end">5</text>
+  <text x="464" y="334" class="pin" text-anchor="end">18</text><text x="464" y="374" class="pin" text-anchor="end">17</text>
+  <!-- left pole: 14-3 NC, 11-13 NO -->
+  <path class="w ign" d="M230 190 H300"/>
+  <path class="w plus" d="M230 240 H300"/>
+  <circle cx="303" cy="190" r="3.5" class="ct"/><circle cx="397" cy="190" r="3.5" class="ct"/>
+  <circle cx="303" cy="240" r="3.5" class="ct"/><circle cx="397" cy="240" r="3.5" class="ct"/>
+  <line class="inner" data-sw="n" x1="306" y1="189" x2="394" y2="189"/>
+  <line class="inner" data-sw="h" x1="306" y1="188" x2="382" y2="176"/>
+  <line class="inner" data-sw="n" x1="306" y1="238" x2="382" y2="226"/>
+  <line class="inner" data-sw="h" x1="306" y1="239" x2="394" y2="239"/>
+  <path class="w ign" d="M400 190 H470"/>
+  <path class="w plus" d="M400 240 H470"/>
+  <text x="350" y="212" text-anchor="middle" class="note">NC</text>
+  <text x="350" y="262" text-anchor="middle" class="note">NO</text>
+  <line class="dash" x1="345" y1="268" x2="336" y2="294"/>
+  <!-- right pole -->
+  <path class="w" data-act="L R H" data-fl="1" d="M470 300 H334"/>
+  <circle cx="330" cy="300" r="3.5" class="ct"/>
+  <circle cx="440" cy="340" r="3.5" class="ct"/><circle cx="440" cy="380" r="3.5" class="ct"/>
+  <path class="w" data-act="L H" data-fl="1" d="M444 340 H470"/>
+  <path class="w" data-act="R H" data-fl="1" d="M444 380 H470"/>
+  <line class="inner" data-sw="n" x1="333" y1="302" x2="415" y2="332"/>
+  <line class="inner" data-sw="h" x1="333" y1="302" x2="436" y2="339"/>
+  <line class="inner" data-sw="h" x1="332" y1="303" x2="436" y2="378"/>
+  <line class="inner" data-sw="h" x1="330" y1="304" x2="330" y2="396"/>
+  <circle cx="330" cy="400" r="3.5" class="ct"/>
+  <!-- indicator lamp ① + pin 8 / 10 -->
+  <path class="w" data-act="H" data-fl="1" d="M326 400 H297"/>
+  <circle cx="285" cy="400" r="11" class="lamp" data-act="H" data-fl="1"/>
+  <path d="M277 392 L293 408 M293 392 L277 408" class="inner" style="stroke-width:1.2"/>
+  <path class="w gnd" d="M274 400 H230"/>
+  <path class="w" d="M230 350 H246 M266 350 H284 M294 350 H305 V400"/>
+  <rect x="246" y="344" width="20" height="12" rx="1" class="coil"/>
+  <path d="M284 344 V356 L294 350 Z M294 344 V356" class="inner" style="stroke-width:1.2;fill:var(--ink)"/>
+  <circle cx="305" cy="400" r="3" class="dot"/>
+  <!-- outside of pin 8 & 10 -->
+  <path class="w" d="M230 350 H200"/>
+  <text x="195" y="354" text-anchor="end" class="note">Park lambası + (ops.)</text>
+  <path class="w gnd" d="M230 400 H200 V412 M188 412 H212 M193 417 H207 M198 422 H202"/>
+  <text x="240" y="424" class="note">① ikaz lambası</text>
+
+  <!-- switch 3 -> flasher 49 -->
+  <path class="w plus" d="M470 190 H530 M470 240 H500 V190"/><circle cx="500" cy="190" r="4" class="dot"/>
+  <!-- Flasher -->
+  <rect x="530" y="150" width="140" height="110" rx="4" class="box"/>
+  <text x="600" y="198" text-anchor="middle" class="ttl">LED flaşör</text>
+  <text x="600" y="216" text-anchor="middle" class="note">yükten bağımsız</text>
+  <text x="537" y="184" class="pin">49 (B)</text>
+  <text x="664" y="244" class="pin" text-anchor="end">49a (L)</text>
+  <text x="600" y="254" class="pin" text-anchor="middle">31 (E)</text>
+  <path class="w gnd" d="M600 260 V274 M588 274 H612 M593 279 H607 M598 284 H602"/>
+
+  <!-- 49a -> stalk & switch 5 -->
+  <path class="w" data-act="L R H" data-fl="1" d="M670 230 H760"/>
+  <path class="w" data-act="L R H" data-fl="1" d="M710 230 V300 H470"/>
+  <circle cx="710" cy="230" r="4" class="dot"/>
+
+  <!-- Stalk -->
+  <rect x="760" y="150" width="240" height="110" rx="4" class="box"/>
+  <text x="880" y="198" text-anchor="middle" class="ttl">Sinyal kolu</text>
+  <text x="768" y="224" class="pin">giriş</text>
+  <text x="790" y="252" class="pin" text-anchor="middle">Sol</text>
+  <text x="960" y="252" class="pin" text-anchor="middle">Sağ</text>
+  <circle cx="880" cy="232" r="3" class="ct"/>
+  <line x1="880" y1="232" data-st="L" x2="806" y2="252" class="inner"/>
+  <line x1="880" y1="232" data-st="R" x2="944" y2="252" class="inner"/>
+  <line x1="880" y1="232" data-st="0" x2="880" y2="252" class="inner"/>
+
+  <!-- Left line -->
+  <path class="w" data-act="L H" data-fl="1" d="M790 260 V480"/>
+  <path class="w" data-act="L H" data-fl="1" d="M470 340 H790"/>
+  <circle cx="790" cy="340" r="4" class="dot"/>
+  <!-- Right line (hop over left) -->
+  <path class="w" data-act="R H" data-fl="1" d="M960 260 V480"/>
+  <path class="w" data-act="R H" data-fl="1" d="M470 380 H782 A8 8 0 0 1 798 380 H960"/>
+  <circle cx="960" cy="380" r="4" class="dot"/>
+
+  <!-- Relay supply F3 -->
+  <path class="w plus" d="M1085 50 V80 M1085 104 V450 H968 A8 8 0 0 0 952 450 H870 V480 M1040 450 V480"/>
+  <rect x="1079" y="80" width="12" height="24" rx="2" class="coil"/>
+  <text x="1073" y="97" text-anchor="end" class="note">F3 · 7,5 A</text>
+  <circle cx="1040" cy="450" r="4" class="dot"/>
+  <text x="1000" y="440" text-anchor="middle" class="note">röle 30</text>
+
+  <!-- Left relay -->
+  <rect x="760" y="480" width="140" height="80" rx="4" class="box"/>
+  <rect x="780" y="500" width="20" height="40" rx="1" class="coil"/>
+  <path class="w" data-act="L H" data-fl="1" d="M790 480 V500"/>
+  <path class="w gnd" d="M790 540 V572 M778 572 H802 M783 577 H797 M788 582 H792"/>
+  <path class="w plus" d="M870 480 V502"/>
+  <circle cx="870" cy="505" r="3" class="ct"/><circle cx="870" cy="535" r="3" class="ct"/>
+  <line class="inner" data-rel="L" data-on="0" x1="870" y1="535" x2="884" y2="510"/>
+  <line class="inner" data-rel="L" data-on="1" x1="870" y1="532" x2="870" y2="508"/>
+  <path class="w" data-act="L H" data-fl="1" d="M870 538 V600 M840 600 H900 V613 M840 600 V613"/>
+  <text x="830" y="498" text-anchor="middle" class="note">Sol röle</text>
+  <text x="783" y="494" class="pin" text-anchor="end">86</text><text x="783" y="556" class="pin" text-anchor="end">85</text>
+  <text x="877" y="494" class="pin">30</text><text x="877" y="556" class="pin">87</text>
+
+  <!-- Right relay -->
+  <rect x="930" y="480" width="140" height="80" rx="4" class="box"/>
+  <rect x="950" y="500" width="20" height="40" rx="1" class="coil"/>
+  <path class="w" data-act="R H" data-fl="1" d="M960 480 V500"/>
+  <path class="w gnd" d="M960 540 V572 M948 572 H972 M953 577 H967 M958 582 H962"/>
+  <path class="w plus" d="M1040 480 V502"/>
+  <circle cx="1040" cy="505" r="3" class="ct"/><circle cx="1040" cy="535" r="3" class="ct"/>
+  <line class="inner" data-rel="R" data-on="0" x1="1040" y1="535" x2="1054" y2="510"/>
+  <line class="inner" data-rel="R" data-on="1" x1="1040" y1="532" x2="1040" y2="508"/>
+  <path class="w" data-act="R H" data-fl="1" d="M1040 538 V600 M1010 600 H1070 V613 M1010 600 V613"/>
+  <text x="1000" y="498" text-anchor="middle" class="note">Sağ röle</text>
+  <text x="953" y="494" class="pin" text-anchor="end">86</text><text x="953" y="556" class="pin" text-anchor="end">85</text>
+  <text x="1047" y="494" class="pin">30</text><text x="1047" y="556" class="pin">87</text>
+
+  <!-- Lamps -->
+  <g>
+    <circle cx="840" cy="625" r="12" class="lamp" data-act="L H" data-fl="1"/>
+    <circle cx="900" cy="625" r="12" class="lamp" data-act="L H" data-fl="1"/>
+    <circle cx="1010" cy="625" r="12" class="lamp" data-act="R H" data-fl="1"/>
+    <circle cx="1070" cy="625" r="12" class="lamp" data-act="R H" data-fl="1"/>
+    <path class="inner" style="stroke-width:1.2" d="M832 617 L848 633 M848 617 L832 633 M892 617 L908 633 M908 617 L892 633 M1002 617 L1018 633 M1018 617 L1002 633 M1062 617 L1078 633 M1078 617 L1062 633"/>
+    <path class="w gnd" d="M840 637 V650 M830 650 H850 M835 655 H845 M900 637 V650 M890 650 H910 M895 655 H905 M1010 637 V650 M1000 650 H1020 M1005 655 H1015 M1070 637 V650 M1060 650 H1080 M1065 655 H1075"/>
+    <text x="870" y="684" text-anchor="middle" class="note">Sol ön · sol arka LED</text>
+    <text x="1040" y="684" text-anchor="middle" class="note">Sağ ön · sağ arka LED</text>
+  </g>
+</svg>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--plus)"></i>Sabit +12 V</span>
+      <span><i style="background:var(--ign)"></i>Kontak +</span>
+      <span><i style="background:var(--flash)"></i>Yanıp sönen hat (aktif)</span>
+      <span><i style="background:var(--idle)"></i>Sinyal hattı (pasif)</span>
+      <span><i style="background:var(--gnd)"></i>Şase</span>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="sheet">
+      <h2>Bağlantı listesi</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Nereden</th><th>Nereye</th><th>Not</th></tr></thead>
+        <tbody>
+          <tr><td>Akü + → F1 → kontak</td><td>Anahtar <code>14</code></td><td>14–3 normalde kapalı (NC): normal konumda flaşör beslemesi</td></tr>
+          <tr><td>Akü + → F2</td><td>Anahtar <code>11</code></td><td>11–13 normalde açık (NO): ikazda kapanır, kontak kapalıyken de çalışır</td></tr>
+          <tr><td>Anahtar <code>3</code> + Anahtar <code>13</code></td><td>Flaşör <code>49 (B)</code></td><td>3 ile 13 dışarıda birleştirilir</td></tr>
+          <tr><td>Flaşör <code>31 (E)</code></td><td>Şase</td><td></td></tr>
+          <tr><td>Flaşör <code>49a (L)</code></td><td>Kol girişi + Anahtar <code>5</code></td><td>Aynı hat ikiye ayrılır</td></tr>
+          <tr><td>Kol sol çıkışı</td><td>Sol röle <code>86</code> + Anahtar <code>18</code></td><td></td></tr>
+          <tr><td>Kol sağ çıkışı</td><td>Sağ röle <code>86</code> + Anahtar <code>17</code></td><td>17/18 yer değiştirse de çalışır</td></tr>
+          <tr><td>Röle <code>85</code> (×2)</td><td>Şase</td><td>Diyotlu rölede kutup önemli</td></tr>
+          <tr><td>Akü + → F3</td><td>Röle <code>30</code> (×2)</td><td>Sabit +, kontaktan değil</td></tr>
+          <tr><td>Röle <code>87</code></td><td>LED lambalar</td><td>Ön + arka paralel</td></tr>
+          <tr><td>Anahtar <code>10</code></td><td>Şase</td><td>① ikaz lambası dönüşü</td></tr>
+          <tr><td>Anahtar <code>8</code></td><td>Park lambası +</td><td>Opsiyonel gece aydınlatması</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="sheet">
+      <h2>Bağlamadan önce ölç</h2>
+      <p class="sub" style="margin:0 0 10px">Multimetre buzzer modunda, anahtarın iki konumunda kontrol et.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Uç çifti</th><th>Kapalı</th><th>İkaz açık</th></tr></thead>
+        <tbody>
+          <tr><td><code>3–14</code></td><td>Kısa</td><td>Açık</td></tr>
+          <tr><td><code>11–13</code></td><td>Açık</td><td>Kısa</td></tr>
+          <tr><td><code>5–17</code></td><td>Açık</td><td>Kısa</td></tr>
+          <tr><td><code>5–18</code></td><td>Açık</td><td>Kısa</td></tr>
+          <tr><td><code>17–18</code></td><td>Açık (şart)</td><td>Kısa</td></tr>
+        </tbody>
+      </table></div>
+      <h2 style="margin-top:18px">Dikkat</h2>
+      <ul>
+        <li><span class="warn">Diyotlu röle:</span> <code>86</code> + (koldan), <code>85</code> şase. Ters bağlanırsa diyot flaşörü kısa devre eder.</li>
+        <li>Flaşör uçları gövdede <code>B</code> / <code>L</code> / <code>E</code> yazabilir: B = 49, L = 49a, E = 31.</li>
+        <li>Normalde 17–18 anahtar içinde ayrık olduğu için ek diyot gerekmez; sağ sinyal sol tarafı beslemez.</li>
+        <li>F3 değerini LED toplam akımına göre seç; şemadaki sigorta değerleri örnektir.</li>
+        <li>İkazda kol hangi konumda olursa olsun iki röle de yanıp söner.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+(function(){
+  var svg=document.getElementById('sch');
+  var mode='R', phase=true;
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function has(el){var a=(el.getAttribute('data-act')||'').split(' ');return a.indexOf(mode)>-1;}
+  function render(){
+    svg.querySelectorAll('[data-act]').forEach(function(el){
+      var on=has(el)&&(el.hasAttribute('data-fl')?phase:true);
+      el.classList.toggle('live',on);
+    });
+    svg.querySelectorAll('[data-sw]').forEach(function(el){
+      el.style.display=((mode==='H')===(el.getAttribute('data-sw')==='h'))?'':'none';
+    });
+    svg.querySelectorAll('[data-st]').forEach(function(el){
+      var s=el.getAttribute('data-st');var want=(mode==='L'||mode==='R')?mode:'0';
+      el.style.display=s===want?'':'none';
+    });
+    svg.querySelectorAll('[data-rel]').forEach(function(el){
+      var side=el.getAttribute('data-rel');
+      var act=(mode===side||mode==='H')&&phase;
+      el.style.display=(el.getAttribute('data-on')==='1')===act?'':'none';
+    });
+  }
+  document.querySelectorAll('[data-m]').forEach(function(b){
+    b.addEventListener('click',function(){
+      mode=b.getAttribute('data-m');
+      document.querySelectorAll('[data-m]').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});
+      phase=true;render();
+    });
+  });
+  render();
+  if(!reduce) setInterval(function(){phase=!phase;render();},333);
+})();
+</script>
+</body>
+</html>
