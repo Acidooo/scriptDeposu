@@ -89,6 +89,17 @@ input.v.invalid{border:2px solid var(--bad);background:var(--bad-soft);padding:3
 .src-k{color:var(--c-k-fg);background:var(--c-k)}
 .src-h{color:var(--c-h-fg);background:var(--c-h)}
 .src-o{color:var(--c-o-fg);background:var(--c-o)}
+.slrow{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:2px 0 8px}
+input.sl{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;cursor:pointer}
+input.sl::-webkit-slider-runnable-track{height:8px;background:linear-gradient(90deg,var(--in-fg) var(--fill,50%),var(--rule) var(--fill,50%));border:1px solid var(--line)}
+input.sl::-moz-range-track{height:8px;background:var(--rule);border:1px solid var(--line)}
+input.sl::-moz-range-progress{height:8px;background:var(--in-fg)}
+input.sl::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:22px;margin-top:-8px;background:var(--in);border:2px solid var(--in-fg);border-radius:0}
+input.sl::-moz-range-thumb{width:10px;height:20px;background:var(--in);border:2px solid var(--in-fg);border-radius:0}
+input.sl:focus-visible{outline:2px solid var(--hv);outline-offset:2px}
+.sl-info{font:500 12px/1 var(--f-mono);color:var(--muted);white-space:nowrap}
+.sl-info b{color:var(--in-fg)}
+.sl-scale{grid-column:1;display:flex;justify-content:space-between;font:500 10.5px/1 var(--f-mono);color:var(--muted);margin-top:1px}
 .legend{display:flex;flex-wrap:wrap;gap:7px 14px;align-items:center;font-size:11.5px;color:var(--muted)}
 .legend .sw{display:inline-block;width:22px;height:14px;border-radius:0;vertical-align:-2px;margin-right:4px}
 
@@ -328,7 +339,7 @@ header button:focus-visible,header a:focus-visible{outline-color:var(--head-fg)}
    tür: pos >0 · nn >=0 · eff 0.3–1 · pct yüzde girilir (0–100), oran saklanır · pctp yüzde (>0–100) · opt boş ya da >0 */
 const GROUPS = [
  {col:1, name:"Makine", items:[
-  ["m_y","Makine yüklü ağırlık (4 t yük ile)",16500,"kg","p","",0,"pos"],
+  ["m_y","Makine yüklü ağırlık",16500,"kg","p","Kaydırıcı 500 kg adımlı; kutuya serbest değer de yazılabilir",0,"pos"],
   ["m_b","Makine boş ağırlık",12500,"kg","p","",0,"pos"]]},
  {col:1, name:"Aktarma organları", items:[
   ["ia","Aks oranı",20.14,"–","p","Diferansiyel + planet göbek toplam",2,"pos"],
@@ -728,6 +739,18 @@ function rl(rows){
 }
 
 /* ------------------------------------------------------------------ girdi formu */
+/* Kaydırıcılı girdiler */
+const SLIDERS = {m_y: {min: 10000, max: 25000, step: 500}};
+function syncSliders(X){
+  for (const k in SLIDERS){
+    const sl = document.getElementById("sl-" + k); if (!sl) continue;
+    const v = parseNum(state.inputs[k]), lo = SLIDERS[k].min, hi = SLIDERS[k].max;
+    const cv = Math.min(hi, Math.max(lo, isFinite(v) ? v : lo));
+    if (document.activeElement !== sl) sl.value = cv;
+    sl.style.setProperty("--fill", ((cv - lo) / (hi - lo) * 100) + "%");
+    if (k === "m_y") document.getElementById("sli-m_y").innerHTML = `Yük <b>${f(X.m_y - X.m_b, 0)}</b> kg`;
+  }
+}
 function buildInputs(){
   const cols = {1: document.getElementById("col1"), 2: document.getElementById("col2")};
   GROUPS.forEach(g => {
@@ -736,7 +759,7 @@ function buildInputs(){
     card.innerHTML = `<h2>${g.name}</h2>` + g.items.map(([k, label, , unit, src, desc]) =>
       `<div class="irow"><label for="in-${k}" title="${esc(label + (desc ? " — " + desc : ""))}">${label}</label>
        <input class="v" id="in-${k}" data-k="${k}" inputmode="decimal" autocomplete="off" spellcheck="false"${desc ? ` aria-describedby="d-${k}"` : ""} value="${esc(state.inputs[k])}">
-       <span class="u">${unit}</span>${src === "p" || src === "o" ? "<span></span>" : `<span class="chip ${SRC[src][1]}" title="Kaynak: ${SRC[src][0]}">${SRC[src][0]}</span>`}<button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${esc(String(DEF[k][2]).replace(".", ","))}" aria-label="${esc(label)} varsayılana dön">↺</button>${desc ? `<small class="desc" id="d-${k}">${esc(desc)}</small>` : ""}</div>`).join("");
+       <span class="u">${unit}</span>${src === "p" || src === "o" ? "<span></span>" : `<span class="chip ${SRC[src][1]}" title="Kaynak: ${SRC[src][0]}">${SRC[src][0]}</span>`}<button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${esc(String(DEF[k][2]).replace(".", ","))}" aria-label="${esc(label)} varsayılana dön">↺</button>${desc ? `<small class="desc" id="d-${k}">${esc(desc)}</small>` : ""}</div>${SLIDERS[k] ? `<div class="slrow"><input type="range" class="sl" id="sl-${k}" data-k="${k}" min="${SLIDERS[k].min}" max="${SLIDERS[k].max}" step="${SLIDERS[k].step}" aria-label="${esc(label)} (kaydırıcı)"><span class="sl-info" id="sli-${k}"></span><span class="sl-scale"><span>${f(SLIDERS[k].min / 1000, 0)} t</span><span>${f(SLIDERS[k].max / 1000, 0)} t</span></span></div>` : ""}`).join("");
     cols[g.col].appendChild(card);
   });
   document.querySelectorAll("#p-girdiler .rst").forEach(b => b.addEventListener("click", () => {
@@ -746,7 +769,11 @@ function buildInputs(){
   document.querySelectorAll("#p-girdiler input.v").forEach(el => el.addEventListener("input", () => {
     state.inputs[el.dataset.k] = el.value; saveState(); schedule();
   }));
-  document.querySelectorAll("#p-girdiler input.v").forEach(el => el.addEventListener("keydown", e => stepKey(e, el, DEF[el.dataset.k][6], v => { state.inputs[el.dataset.k] = v; })));
+  document.querySelectorAll("#p-girdiler input.v").forEach(el => el.addEventListener("keydown", e => stepKey(e, el, SLIDERS[el.dataset.k] ? -Math.log10(SLIDERS[el.dataset.k].step) : DEF[el.dataset.k][6], v => { state.inputs[el.dataset.k] = v; })));
+  document.querySelectorAll("#p-girdiler input.sl").forEach(sl => sl.addEventListener("input", () => {
+    const k = sl.dataset.k; state.inputs[k] = String(sl.value);
+    document.getElementById("in-" + k).value = sl.value; saveState(); schedule();
+  }));
 }
 
 /* ------------------------------------------------------------------ iş döngüsü tablosu */
@@ -856,6 +883,7 @@ function update(){
 function render(){
   const {X, bad, warn} = getInputs();
   document.querySelectorAll("#p-girdiler input.v").forEach(el => el.classList.toggle("invalid", !!bad[el.dataset.k]));
+  syncSliders(X);
   let nChanged = 0;
   document.querySelectorAll("#p-girdiler input.v").forEach(el => {
     const k = el.dataset.k, d = DEF[k][2], raw = String(state.inputs[k] ?? "").trim();
