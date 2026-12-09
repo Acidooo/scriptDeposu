@@ -90,6 +90,11 @@ input.v.invalid{border:2px solid var(--bad);background:var(--bad-soft);padding:3
 .src-k{color:var(--c-k-fg);background:var(--c-k)}
 .src-h{color:var(--c-h-fg);background:var(--c-h)}
 .src-o{color:var(--c-o-fg);background:var(--c-o)}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 300px;align-items:center;gap:6px;padding:2px 0 4px}
+.mrow select.v{font:600 13px/1 var(--f-body);text-align:left;padding:4px 6px}
+.mnote{margin:0 0 6px;font-size:11.5px;color:var(--muted);line-height:1.4}
+.mnote b{color:var(--fg);font-weight:600}
+input.v:disabled{background:var(--surface2);color:var(--fg);border-color:var(--rule);border-style:dashed;cursor:not-allowed}
 .slider-block{border-top:1px solid var(--rule);padding:4px 0 6px}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) 210px 86px 18px;align-items:center;gap:6px 10px}
 .srow label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
@@ -396,11 +401,11 @@ const GROUPS = [
   ["tdec","Rampa inişinde durma süresi",3,"s","h","İnişte v_ramp → 0 yavaşlama süresi (motorla frenleme)",1,"pos"]]},
  {col:2, name:"Aday çekiş motoru (katalog)", items:[
   ["cTp","Tepe tork",500,"Nm","o","",0,"pos"],
-  ["cPp","Tepe güç",100,"kW","o","",1,"pos"],
-  ["cTc","Sürekli (S1) tork",250,"Nm","o","",0,"pos"],
-  ["cPc","Sürekli (S1) güç",55,"kW","o","",1,"pos"],
-  ["cn","Max devir",4500,"rpm","o","",0,"pos"],
-  ["cTdur","Tepe değer izin süresi (S2)",60,"s","o","Katalogda tepe tork/güç için izin verilen süre",0,"pos"],
+  ["cPp","Tepe güç",197,"kW","o","",1,"pos"],
+  ["cTc","Sürekli (S1) tork",200,"Nm","o","",0,"pos"],
+  ["cPc","Sürekli (S1) güç",92,"kW","o","",1,"pos"],
+  ["cn","Max devir",8000,"rpm","o","Katalog eğrisi 8000 rpm'e kadar; mekanik max 8800",0,"pos"],
+  ["cTdur","Tepe değer izin süresi (S2)",60,"s","k","Katalogda yok – Danfoss'tan 500 Nm için izin süresi istenmeli",0,"pos"],
   ["Jm","Rotor ataleti",0.08,"kg·m²","v","30–60 kW PMSM tipik 0.04–0.12",3,"pos"]]},
  {col:2, name:"Hidrolik pompa", items:[
   ["p","Sistem basıncı",260,"bar","p","",0,"pos"],
@@ -448,12 +453,24 @@ const DEFAULT_CYCLE = [
 const KEY = "scriptDeposu.telehandler_traction.v1";
 const DEF = {};
 GROUPS.forEach(g => g.items.forEach(it => DEF[it[0]] = it));
+/* Katalog motorları: tork–devir eğrileri [rpm, Nm]. Danfoss EM-PMI240-T180-4400, 700 VDC, soğutma 40 °C;
+   tepe = 350 A inverter eğrisi, sürekli = "Continuous". Fotoğraftan okunmuş, katalog tablosuyla (200 Nm / 92 kW @ 4400 rpm,
+   tepe 500 Nm) hizalanmıştır; ±%5 okuma hatası olabilir. */
+const MOTORS = {
+  t180_4400: {name: "Danfoss EM-PMI240-T180-4400", note: "700 VDC · soğutma 40 °C · 350 A inverter · mekanik max 8800 rpm",
+    pk: [[0,500],[1000,499],[2000,498],[3000,497],[3800,495],[4000,460],[4200,425],[4400,395],[4600,370],[5000,330],[5500,295],[6000,262],[6500,236],[7000,213],[7500,193],[8000,176]],
+    s1: [[0,235],[500,232],[1000,228],[1500,224],[2000,220],[2500,216],[3000,212],[3500,208],[4000,204],[4400,200],[5000,172],[5500,150],[6000,128],[6500,104],[7000,80],[7500,52],[8000,10]]}
+};
+const curveAt = (pts, n) => { if (n < 0) n = 0; if (n > pts[pts.length - 1][0] + 1e-6) return 0;
+  for (let i = 1; i < pts.length; i++){ const [n0, t0] = pts[i - 1], [n1, t1] = pts[i]; if (n <= n1) return t0 + (t1 - t0) * (n - n0) / (n1 - n0); }
+  return pts[pts.length - 1][1]; };
+const curveMaxP = pts => { let best = [0, 0]; for (let n = 0; n <= pts[pts.length - 1][0]; n += 20){ const P = curveAt(pts, n) * n / 9550; if (P > best[1]) best = [n, P]; } return best; };
 let state = loadState();
 
 function defaultState(){
   const inputs = {};
   for (const k in DEF) inputs[k] = DEF[k][2] === "" ? "" : String(DEF[k][2]).replace(".", ",");
-  return {inputs, cycle: DEFAULT_CYCLE.map(r => r.map(x => typeof x === "number" ? String(x).replace(".", ",") : x)), tab:"girdiler"};
+  return {motor: "t180_4400", inputs, cycle: DEFAULT_CYCLE.map(r => r.map(x => typeof x === "number" ? String(x).replace(".", ",") : x)), tab:"girdiler"};
 }
 /* Dışarıdan gelen (localStorage / JSON) veriyi şekle sok: bilinmeyen anahtarlar atılır, değerler metne çevrilir,
    bozuk döngü satırları elenir. Şekil değişirse sürüm alanı ile burada taşınır (şu an v1). */
@@ -470,6 +487,7 @@ function sanitize(src, d){
     if (cy.length) d.cycle = cy;
   }
   if (typeof src.tab === "string") d.tab = src.tab;
+  if (typeof src.motor === "string" && (src.motor === "manual" || MOTORS[src.motor])) d.motor = src.motor;
   return d;
 }
 function loadState(){
@@ -507,6 +525,8 @@ function getInputs(){
     X[k] = v;
   }
   X.m_y = X.m_b + X.yuk;   /* yüklü ağırlık = boş + yük */
+  const M = motorOf();
+  if (M){ const mp = curveMaxP(M.pk); X.cTp = M.pk[0][1]; X.cPp = mp[1]; X.cTc = 200; X.cPc = 92; X.cn = M.pk[M.pk.length - 1][0]; }
   /* alanlar arası tutarlılık (hesap yapılır, uyarı gösterilir) */
   const warn = [];
   if (X.v1 <= X.v0) warn.push("hızlanma bitiş hızı başlangıçtan büyük olmalı (kalkış ivmesi ≤ 0)");
@@ -518,8 +538,9 @@ function getInputs(){
 
 /* ------------------------------------------------------------------ hesap motoru */
 /* tork–devir zarfı (motor ve jeneratör modunda simetrik kabul): n ≤ n_taban → T sabit, üstü P sabit, n > n max → 0 */
-const envPk = X => n => n > X.cn * 1.0001 ? 0 : Math.min(X.cTp, n > 0 ? X.cPp * 9550 / n : Infinity);
-const envS1 = X => n => n > X.cn * 1.0001 ? 0 : Math.min(X.cTc, n > 0 ? X.cPc * 9550 / n : Infinity);
+const motorOf = () => MOTORS[state.motor] || null;
+const envPk = X => { const M = motorOf(); if (M) return n => n > X.cn * 1.0001 ? 0 : curveAt(M.pk, n); return n => n > X.cn * 1.0001 ? 0 : Math.min(X.cTp, n > 0 ? X.cPp * 9550 / n : Infinity); };
+const envS1 = X => { const M = motorOf(); if (M) return n => n > X.cn * 1.0001 ? 0 : curveAt(M.s1, n); return n => n > X.cn * 1.0001 ? 0 : Math.min(X.cTc, n > 0 ? X.cPc * 9550 / n : Infinity); };
 const n2v = (n, it, r) => 2 * Math.PI * r * n / it * 60 / 1000;
 function calc(X){
   const R = {};
@@ -550,7 +571,9 @@ function calc(X){
   ];
   /* Aday motorun tork–devir zarfı: taban devire kadar sabit tork, üstünde sabit güç, max devirde biter */
   R.envPk = envPk(X); R.envS1 = envS1(X);
-  R.nbPk = X.cPp * 9550 / X.cTp; R.nbS1 = X.cPc * 9550 / X.cTc;
+  { const M = motorOf();
+    if (M){ R.nbPk = curveMaxP(M.pk)[0]; R.nbS1 = curveMaxP(M.s1)[0]; }
+    else { R.nbPk = X.cPp * 9550 / X.cTp; R.nbS1 = X.cPc * 9550 / X.cTc; } }
   R.sc = SC.map(([name, m, gear, eg, crr, v, a]) => {
     const it = gear === 1 ? it1 : it2, th = Math.atan(eg);
     const Fe = m * G * Math.sin(th), Fr = m * G * Math.cos(th) * crr;
@@ -597,14 +620,17 @@ function calc(X){
   /* Sabit hızda (aerodinamik ihmal → gerekli kuvvet hıza bağlı değil) zarfın izin verdiği en yüksek hız.
      Gerekli motor torku zarfın sabit-tork kısmını aşıyorsa o hızda hiç ilerlenemez → 0. */
   const nLim = Math.min(X.cn, X.nmax);
-  const vEnv = (sc, Tmax, Pmax) => {
-    if (sc.Tm <= 0) return n2v(nLim, sc.gear === 1 ? it1 : it2, X.r);
-    if (sc.Tm > Tmax * (1 + 1e-9)) return 0;
-    return n2v(Math.min(nLim, Pmax * 9550 / sc.Tm), sc.gear === 1 ? it1 : it2, X.r);
+  /* motor eğrisi n arttıkça azalan kabul edilir: gereken torku verebildiği en yüksek devir */
+  const vEnv = (sc, env) => {
+    const it = sc.gear === 1 ? it1 : it2;
+    if (sc.Tm <= 0) return n2v(nLim, it, X.r);
+    if (env(0) < sc.Tm * (1 - 1e-9)) return 0;
+    let nOk = 0; for (let i = 0; i <= 800; i++){ const n = nLim * i / 800; if (env(n) >= sc.Tm * (1 - 1e-9)) nOk = n; else break; }
+    return n2v(nOk, it, X.r);
   };
-  R.cVramp = vEnv(s(2), X.cTp, X.cPp);
-  R.cVrampC = vEnv(s(2), X.cTc, X.cPc);
-  R.cVroad = vEnv(s(7), X.cTp, X.cPp);
+  R.cVramp = vEnv(s(2), R.envPk);
+  R.cVrampC = vEnv(s(2), R.envS1);
+  R.cVroad = vEnv(s(7), R.envPk);
   const ck = (cond, bad) => cond ? ["OK", "ok"] : [bad || "YETERSİZ", "bad"];
   R.cChkT = ck(X.cTp >= R.Treq);
   R.cChkP = ck(X.cPp >= R.Preq);
@@ -813,8 +839,16 @@ function buildInputs(){
       `<div class="irow"><label for="in-${k}" title="${esc(label + (desc ? " — " + desc : ""))}">${label}</label>
        <input class="v" id="in-${k}" data-k="${k}" inputmode="decimal" autocomplete="off" spellcheck="false"${desc ? ` aria-describedby="d-${k}"` : ""} value="${esc(state.inputs[k])}">
        <span class="u">${unit}</span>${src === "p" || src === "o" ? "<span></span>" : `<span class="chip ${SRC[src][1]}" title="Kaynak: ${SRC[src][0]}">${SRC[src][0]}</span>`}<button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${esc(String(DEF[k][2]).replace(".", ","))}" aria-label="${esc(label)} varsayılana dön">↺</button>${desc ? `<small class="desc" id="d-${k}">${esc(desc)}</small>` : ""}</div>`).join("");
+    if (g.name.startsWith("Aday çekiş motoru")){
+      const h2 = card.querySelector("h2");
+      h2.textContent = "Aday motor · çekiş ve pompa (aynı model, 2 adet)";
+      h2.insertAdjacentHTML("afterend", `<div class="mrow"><label for="motorSel">Motor</label>
+        <select class="v" id="motorSel">${Object.entries(MOTORS).map(([id, M]) => `<option value="${id}"${state.motor === id ? " selected" : ""}>${esc(M.name)}</option>`).join("")}<option value="manual"${state.motor === "manual" ? " selected" : ""}>Elle girilen (basit model)</option></select></div>
+        <p class="mnote" id="motorNote"></p>`);
+    }
     cols[g.col].appendChild(card);
   });
+  document.getElementById("motorSel").addEventListener("change", e => { state.motor = e.target.value; saveState(); schedule(); });
   document.querySelectorAll("#p-girdiler .rst").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.k, v = DEF[k][2] === "" ? "" : String(DEF[k][2]).replace(".", ",");
     state.inputs[k] = v; document.getElementById("in-" + k).value = v; saveState(); schedule();
@@ -995,10 +1029,17 @@ function render(){
   const {X, bad, warn} = getInputs();
   document.querySelectorAll("#p-girdiler input.v").forEach(el => el.classList.toggle("invalid", !!bad[el.dataset.k]));
   syncSliders(X);
+  { const M = motorOf(), keys = ["cTp", "cPp", "cTc", "cPc", "cn"], dec = {cTp: 0, cPp: 1, cTc: 0, cPc: 1, cn: 0};
+    keys.forEach(k => { const el = document.getElementById("in-" + k); if (!el) return;
+      if (M){ el.disabled = true; el.value = String(+X[k].toFixed(dec[k])).replace(".", ","); el.title = "Katalog eğrisinden – değiştirmek için motoru 'Elle girilen' yapın"; }
+      else if (el.disabled){ el.disabled = false; el.value = state.inputs[k]; el.title = ""; } });
+    const note = document.getElementById("motorNote");
+    if (note) note.innerHTML = M ? `${esc(M.note)}. Tork–devir eğrisi katalogdan; tüm kontroller ve Hız–Güç bölgeleri bu eğriyle. <b>Paket 538–701 V</b> olduğundan yüksek devirde tepe tork katalogdakinden erken düşebilir.`
+      : "Basit model: tepe/sürekli tork taban devre kadar sabit, üstünde güç sabit."; }
   let nChanged = 0;
   document.querySelectorAll("#p-girdiler input.v, #p-girdiler input.sl").forEach(el => {
     const k = el.dataset.k, d = DEF[k][2], raw = String(state.inputs[k] ?? "").trim();
-    const ch = d === "" ? raw !== "" : (raw === "" || parseNum(raw) !== d);
+    const ch = !el.disabled && (d === "" ? raw !== "" : (raw === "" || parseNum(raw) !== d));
     el.classList.toggle("changed", ch);
     (el.closest(".irow") || el.closest(".slider-block")).querySelector(".rst").classList.toggle("on", ch);
     if (ch) nChanged++;
@@ -1276,7 +1317,7 @@ document.getElementById("tabs").addEventListener("keydown", e => {
 });
 /* Dışa / içe aktar, yazdır */
 document.getElementById("btnExport").addEventListener("click", () => {
-  const data = {format: "telehandler_traction", version: 1, saved: new Date().toISOString(), inputs: state.inputs, cycle: state.cycle};
+  const data = {format: "telehandler_traction", version: 1, saved: new Date().toISOString(), motor: state.motor, inputs: state.inputs, cycle: state.cycle};
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: "application/json"}));
   a.download = "telehandler_traction_" + new Date().toISOString().slice(0, 10) + ".json";
@@ -1289,7 +1330,7 @@ document.getElementById("fileImport").addEventListener("change", async e => {
     const d = JSON.parse(await file.text());
     if (!d || d.format !== "telehandler_traction" || !d.inputs || typeof d.inputs !== "object" || !Array.isArray(d.cycle)) throw new Error("Bu sayfanın dışa aktardığı bir dosya değil.");
     if (!d.cycle.some(r => Array.isArray(r) && r.length >= 10)) throw new Error("Döngü adımı bulunamadı.");
-    const base = sanitize({inputs: d.inputs, cycle: d.cycle}, defaultState());
+    const base = sanitize({inputs: d.inputs, cycle: d.cycle, motor: d.motor}, defaultState());
     base.tab = state.tab; state = base; saveState();
     document.getElementById("col1").innerHTML = ""; document.getElementById("col2").innerHTML = "";
     buildInputs(); buildCycle(); update();
