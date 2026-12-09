@@ -372,7 +372,7 @@ header button:focus-visible,header a:focus-visible{outline-color:var(--head-fg)}
 "use strict";
 /* ------------------------------------------------------------------ girdi tanımları
    [anahtar, etiket, varsayılan, birim, kaynak(p/v/k/h/o), açıklama, ondalık, tür]
-   tür: slider = kaydırıcı (SLIDERS'taki aralık) · pos >0 · nn >=0 · eff 0.3–1 · pct yüzde girilir (0–100), oran saklanır · pctp yüzde (>0–100) · opt boş ya da >0 */
+   tür: fixed = veri sayfası değeri, değiştirilemez · slider = kaydırıcı (SLIDERS'taki aralık) · pos >0 · nn >=0 · eff 0.3–1 · pct yüzde girilir (0–100), oran saklanır · pctp yüzde (>0–100) · opt boş ya da >0 */
 const GROUPS = [
  {col:1, name:"Makine", items:[
   ["m_b","Makine boş ağırlık",12500,"kg","p","",0,"pos"],
@@ -414,16 +414,16 @@ const GROUPS = [
   ["V","Pompa deplasmanı",60,"cc/dev","p","",1,"pos"],
   ["etav","Pompa hacimsel verimi (ηv)",0.95,"–","v","Pompa kataloğundan (260 bar)",2,"eff"],
   ["etahm","Pompa hidromekanik verimi (ηhm)",0.93,"–","v","Pompa kataloğundan",2,"eff"]]},
- {col:2, name:"Batarya (LFP 1P192S, 233,5 Ah)", items:[
-  ["Ebat","Batarya enerjisi (nominal)",143.5,"kWh","p","143,5 kWh @0,33C · 138,2 kWh @1C (veri sayfası)",1,"pos"],
-  ["ns","Seri hücre sayısı",192,"adet","p","4 modül × 1P48S = 1P192S",0,"pos"],
-  ["Vc","Hücre nominal gerilimi",3.2,"V","p","Paket 614,4 V nominal (0,33C), 601 V (1C)",2,"pos"],
-  ["Vcmin","Hücre min gerilimi (deşarj sonu)",2.5,"V","p","Paket alt sınırı 480 V; tepe akım bu gerilimde (en kötü durum)",2,"pos"],
-  ["Vcmax","Hücre max gerilimi (tam dolu)",3.65,"V","p","Paket üst sınırı 700,8 V",2,"pos"],
+ {col:2, name:"Batarya · veri sayfası (sabit)", items:[
+  ["Ebat","Batarya enerjisi (nominal)",143.5,"kWh","p","143,5 kWh @0,33C · 138,2 kWh @1C (veri sayfası)",1,"fixed"],
+  ["ns","Seri hücre sayısı",192,"adet","p","4 modül × 1P48S = 1P192S",0,"fixed"],
+  ["Vc","Hücre nominal gerilimi",3.2,"V","p","Paket 614,4 V nominal (0,33C), 601 V (1C)",2,"fixed"],
+  ["Vcmin","Hücre min gerilimi (deşarj sonu)",2.5,"V","p","Paket alt sınırı 480 V; tepe akım bu gerilimde (en kötü durum)",2,"fixed"],
+  ["Vcmax","Hücre max gerilimi (tam dolu)",3.65,"V","p","Paket üst sınırı 700,8 V",2,"fixed"],
   ["soc","Kullanılabilir SOC penceresi",90,"%","v","ör. %10–100 → %90",0,"pctp"],
-  ["Cdc","Sürekli deşarj C-oranı",1.0,"C","p","1C ≈ 233 A (0–45 °C, SOC ≥ %20)",1,"pos"],
-  ["Cdpk","Tepe deşarj C-oranı (60 s)",1.5,"C","p","1,5C ≈ 350 A (5–40 °C, SOC ≥ %30); 0 °C'de 1,09C",1,"pos"],
-  ["Cchg","İzin verilen şarj (rejen) C-oranı",1.0,"C","p","Max 230 A (1C), 15–50 °C, SOC ≤ %70–80; soğukta ve yüksek SOC'de çok düşer (tablo A.8)",2,"pos"],
+  ["Cdc","Sürekli deşarj C-oranı",1.0,"C","p","1C ≈ 233 A (0–45 °C, SOC ≥ %20)",1,"fixed"],
+  ["Cdpk","Tepe deşarj C-oranı (60 s)",1.5,"C","p","1,5C ≈ 350 A (5–40 °C, SOC ≥ %30); 0 °C'de 1,09C",1,"fixed"],
+  ["Cchg","İzin verilen şarj (rejen) C-oranı",1.0,"C","p","Max 230 A (1C), 15–50 °C, SOC ≤ %70–80; soğukta ve yüksek SOC'de çok düşer (tablo A.8)",2,"fixed"],
   ["aux","Yardımcı yükler (soğutma, DC-DC, kabin)",2.0,"kW","v","Sıvı soğutma pompası/fan dahil",1,"nn"]]},
  {col:2, name:"Vardiya", items:[
   ["shift","Vardiya süresi",8,"h","h","",1,"pos"],
@@ -518,6 +518,7 @@ function validInput(k, v){
 function getInputs(){
   const X = {}, bad = {};
   for (const k in DEF){
+    if (DEF[k][7] === "fixed"){ X[k] = DEF[k][2]; continue; }
     const raw = state.inputs[k];
     let v = parseNum(raw);
     if (DEF[k][7] === "opt" && String(raw).trim() === ""){ X[k] = null; continue; }
@@ -843,7 +844,7 @@ function buildInputs(){
     card.className = "card";
     card.innerHTML = `<h2>${g.name}</h2>` + g.items.map(([k, label, , unit, src, desc, , typ]) => typ === "slider" ? sliderBlock(k, label, desc) :
       `<div class="irow"><label for="in-${k}" title="${esc(label + (desc ? " — " + desc : ""))}">${label}</label>
-       <input class="v" id="in-${k}" data-k="${k}" inputmode="decimal" autocomplete="off" spellcheck="false"${desc ? ` aria-describedby="d-${k}"` : ""} value="${esc(state.inputs[k])}">
+       <input class="v" id="in-${k}" data-k="${k}" inputmode="decimal" autocomplete="off" spellcheck="false"${desc ? ` aria-describedby="d-${k}"` : ""} value="${esc(typ === "fixed" ? String(DEF[k][2]).replace(".", ",") : state.inputs[k])}"${typ === "fixed" ? ' disabled title="Batarya veri sayfası değeri – değiştirilemez"' : ""}>
        <span class="u">${unit}</span>${src === "p" || src === "o" ? "<span></span>" : `<span class="chip ${SRC[src][1]}" title="Kaynak: ${SRC[src][0]}">${SRC[src][0]}</span>`}<button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${esc(String(DEF[k][2]).replace(".", ","))}" aria-label="${esc(label)} varsayılana dön">↺</button>${desc ? `<small class="desc" id="d-${k}">${esc(desc)}</small>` : ""}</div>`).join("");
     if (g.name.startsWith("Aday çekiş motoru")){
       const h2 = card.querySelector("h2");
