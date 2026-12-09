@@ -85,121 +85,93 @@ const toolDescriptions = {
 };
 
 
+const CATEGORIES = [
+    { id: "all", label: "Tümü" },
+    { id: "engineering", label: "Mühendislik" },
+    { id: "data", label: "Veri İşleme" },
+    { id: "file", label: "Dosya İşleme" },
+    { id: "utility", label: "Diğer" }
+];
+
 const list = document.getElementById("site-list");
-const loader = document.getElementById("loader");
+const catBox = document.getElementById("categories");
+const searchInput = document.getElementById("toolSearch");
+const countEl = document.getElementById("resultCount");
+const emptyEl = document.getElementById("emptyState");
+let activeCat = "all";
 
-// Simplified function to get tool directories - no API calls
-async function detectDirectories() {
-    // Simply return the predefined list of tools
-    return Object.keys(toolDescriptions);
-}
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = s => String(s).toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+const catLabel = id => (CATEGORIES.find(c => c.id === id) || CATEGORIES[CATEGORIES.length - 1]).label;
 
-// Function to create a card for each directory
-function createCard(folder) {
-    const tool = toolDescriptions[folder] || { 
-        title: folder.charAt(0).toUpperCase() + folder.slice(1).replace(/_/g, ' '),
-        description: "Tool directory",
-        category: "utility"
-    };
-    
-    const a = document.createElement("a");
-    a.href = `./${folder}/`;
-    a.className = "card";
-    a.dataset.category = tool.category || "utility";
-    a.innerHTML = `
-        ${tool.title}
-        <span class="tool-description">${tool.description}</span>
-    `;
-    list.appendChild(a);
-}
-
-// Initialize search and filters
-function initializeFilters() {
-    const searchInput = document.getElementById('toolSearch');
-    const categoryButtons = document.querySelectorAll('.category-btn');
-    const cards = document.querySelectorAll('.card');
-    
-    // Search functionality
-    searchInput.addEventListener('input', function() {
-        const searchTerm = this.value.toLowerCase();
-        
-        cards.forEach(card => {
-            const title = card.textContent.toLowerCase();
-            const isVisible = title.includes(searchTerm);
-            card.style.display = isVisible ? 'flex' : 'none';
-        });
-    });
-    
-    // Category filter functionality
-    categoryButtons.forEach(button => {
-        button.addEventListener('click', function() {
-            const category = this.dataset.category;
-            
-            // Toggle active class
-            categoryButtons.forEach(btn => btn.classList.remove('active'));
-            this.classList.add('active');
-            
-            // Filter cards
-            cards.forEach(card => {
-                if (category === 'all' || card.dataset.category === category) {
-                    card.style.display = 'flex';
-                } else {
-                    card.style.display = 'none';
-                }
-            });
-        });
+function toolList() {
+    return Object.keys(toolDescriptions).map(folder => {
+        const t = toolDescriptions[folder];
+        return {
+            folder,
+            title: t.title || folder.replace(/_/g, " "),
+            description: t.description || "",
+            category: CATEGORIES.some(c => c.id === t.category) ? t.category : "utility"
+        };
     });
 }
 
-// Theme toggle functionality
-function initializeThemeToggle() {
-    const themeToggle = document.getElementById('themeToggle');
-    const body = document.body;
-    
-    // Check for saved theme preference
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'light') {
-        body.classList.add('light-mode');
-        themeToggle.classList.add('light-mode');
-    }
-    
-    // Toggle theme on click
-    themeToggle.addEventListener('click', function() {
-        body.classList.toggle('light-mode');
-        themeToggle.classList.toggle('light-mode');
-        
-        // Save preference
-        const currentTheme = body.classList.contains('light-mode') ? 'light' : 'dark';
-        localStorage.setItem('theme', currentTheme);
+function highlight(text, q) {
+    if (!q) return escapeHtml(text);
+    const n = norm(text), i = n.indexOf(q);
+    if (i < 0) return escapeHtml(text);
+    return escapeHtml(text.slice(0, i)) + "<mark>" + escapeHtml(text.slice(i, i + q.length)) + "</mark>" + escapeHtml(text.slice(i + q.length));
+}
+
+function render() {
+    const q = norm(searchInput.value.trim());
+    const tools = toolList();
+    const matchesQ = t => !q || norm(t.title + " " + t.description + " " + t.folder).includes(q);
+
+    // kategori düğmeleri (sayılar aramaya göre)
+    catBox.innerHTML = CATEGORIES.map(c => {
+        const n = tools.filter(t => (c.id === "all" || t.category === c.id) && matchesQ(t)).length;
+        const dot = c.id === "all" ? "" : `<span class="dot" style="background:var(--c-${c.id})"></span>`;
+        return `<button class="cat" type="button" role="tab" data-cat="${c.id}" aria-selected="${c.id === activeCat}">${dot}${c.label}<span class="n">${n}</span></button>`;
+    }).join("");
+
+    const shown = tools.filter(t => (activeCat === "all" || t.category === activeCat) && matchesQ(t));
+    list.innerHTML = shown.map(t => `
+        <a class="tool" href="./${encodeURIComponent(t.folder)}/" style="--cat:var(--c-${t.category})">
+            <span class="tool-cat">${catLabel(t.category)}</span>
+            <h2 class="tool-title">${highlight(t.title, q)}</h2>
+            <p class="tool-desc">${highlight(t.description, q)}</p>
+            <span class="tool-foot"><span class="tool-path">/${escapeHtml(t.folder)}</span><span class="tool-go">Aç →</span></span>
+        </a>`).join("");
+    emptyEl.hidden = shown.length > 0;
+    countEl.textContent = `${shown.length} / ${tools.length} araç`;
+}
+
+function setCategory(id) {
+    activeCat = id;
+    try { sessionStorage.setItem("sd-cat", id); } catch (e) {}
+    render();
+}
+
+function initTheme() {
+    document.getElementById("themeToggle").addEventListener("click", () => {
+        const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = t;
+        try { localStorage.setItem("theme", t); } catch (e) {}
     });
 }
 
-// Load directories and generate cards
-async function loadDirectories() {
-    try {
-        const directories = await detectDirectories();
-        
-        if (directories.length === 0) {
-            throw new Error("No directories found");
-        }
-        
-        // Create cards for each directory
-        directories.forEach(folder => createCard(folder));
-        
-        // Initialize search and filters after cards are created
-        initializeFilters();
-        initializeThemeToggle();
-        
-    } catch (error) {
-        const errorDiv = document.createElement("div");
-        errorDiv.className = "error";
-        errorDiv.textContent = `Error loading directories: ${error.message}`;
-        list.appendChild(errorDiv);
-    } finally {
-        // Hide the loader
-        loader.style.display = "none";
-    }
-}
-
-// Start loading when page is ready
-document.addEventListener('DOMContentLoaded', loadDirectories);
+document.addEventListener("DOMContentLoaded", () => {
+    try { const c = sessionStorage.getItem("sd-cat"); if (CATEGORIES.some(x => x.id === c)) activeCat = c; } catch (e) {}
+    catBox.addEventListener("click", e => { const b = e.target.closest(".cat"); if (b) setCategory(b.dataset.cat); });
+    searchInput.addEventListener("input", render);
+    searchInput.addEventListener("keydown", e => {
+        if (e.key === "Escape") { searchInput.value = ""; render(); searchInput.blur(); }
+        if (e.key === "Enter") { const first = list.querySelector(".tool"); if (first) location.href = first.href; }
+    });
+    document.addEventListener("keydown", e => {
+        if (e.key === "/" && document.activeElement !== searchInput) { e.preventDefault(); searchInput.focus(); }
+    });
+    initTheme();
+    render();
+});
