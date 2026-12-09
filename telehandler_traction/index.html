@@ -44,7 +44,7 @@ a{color:var(--hv)}
 header{flex:none;display:flex;align-items:flex-end;gap:22px;padding:8px 16px 0;background:var(--head);color:var(--head-fg)}
 .brand{display:flex;flex-direction:column;min-width:0;padding-bottom:9px}
 .brand .eyebrow{font:600 10px/1 var(--f-mono);letter-spacing:.04em;color:var(--head-mute)}
-.brand h1{margin:4px 0 0;font:700 18px/1.1 var(--f-display);white-space:nowrap;letter-spacing:.01em}
+.brand h1{margin:0;font:700 18px/1.1 var(--f-display);white-space:nowrap;letter-spacing:.01em}
 nav.tabs{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;align-self:flex-end;padding-left:8px}
 nav.tabs button{position:relative;min-width:170px;font:600 14px/1 var(--f-display);letter-spacing:.03em;color:var(--head-fg);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:0;padding:14px 24px 13px;cursor:pointer;white-space:nowrap;opacity:.78;transition:background .12s,opacity .12s}
 nav.tabs button:hover{opacity:1;background:rgba(255,255,255,.16)}
@@ -241,7 +241,6 @@ header button:focus-visible,header a:focus-visible{outline-color:var(--head-fg)}
 <body>
 <header>
   <div class="brand">
-    <span class="eyebrow">PT2400 / 1840 · Elektrikli</span>
     <h1>Telehandler Çekiş Motoru Hesabı</h1>
   </div>
   <nav class="tabs" role="tablist" id="tabs" aria-label="Hesap bölümleri">
