@@ -89,17 +89,27 @@ input.v.invalid{border:2px solid var(--bad);background:var(--bad-soft);padding:3
 .src-k{color:var(--c-k-fg);background:var(--c-k)}
 .src-h{color:var(--c-h-fg);background:var(--c-h)}
 .src-o{color:var(--c-o-fg);background:var(--c-o)}
-.slrow{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:2px 0 8px}
-input.sl{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;cursor:pointer}
-input.sl::-webkit-slider-runnable-track{height:8px;background:linear-gradient(90deg,var(--in-fg) var(--fill,50%),var(--rule) var(--fill,50%));border:1px solid var(--line)}
-input.sl::-moz-range-track{height:8px;background:var(--rule);border:1px solid var(--line)}
-input.sl::-moz-range-progress{height:8px;background:var(--in-fg)}
-input.sl::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:22px;margin-top:-8px;background:var(--in);border:2px solid var(--in-fg);border-radius:0}
-input.sl::-moz-range-thumb{width:10px;height:20px;background:var(--in);border:2px solid var(--in-fg);border-radius:0}
-input.sl:focus-visible{outline:2px solid var(--hv);outline-offset:2px}
-.sl-info{font:500 12px/1 var(--f-mono);color:var(--muted);white-space:nowrap}
-.sl-info b{color:var(--in-fg)}
-.sl-scale{grid-column:1;display:flex;justify-content:space-between;font:500 10.5px/1 var(--f-mono);color:var(--muted);margin-top:1px}
+.slider-block{padding:4px 0 10px}
+.sb-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+.sb-head label{flex:1}
+.sb-val{font:700 22px/1 var(--f-display);color:var(--in-fg)}
+.sb-val small{font:500 12px var(--f-mono);color:var(--muted);margin-left:4px}
+.sb-head .rst{align-self:center}
+input.sl{-webkit-appearance:none;appearance:none;display:block;width:100%;height:28px;background:transparent;margin:0;cursor:pointer}
+input.sl::-webkit-slider-runnable-track{height:10px;background:linear-gradient(90deg,var(--in-fg) var(--fill,50%),var(--rule) var(--fill,50%));border:1px solid var(--line)}
+input.sl::-moz-range-track{height:10px;background:var(--rule);border:1px solid var(--line)}
+input.sl::-moz-range-progress{height:10px;background:var(--in-fg)}
+input.sl::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:28px;margin-top:-10px;border:2px solid var(--in-fg);border-radius:0;background:linear-gradient(90deg,transparent 6px,var(--in-fg) 6px 7px,transparent 7px 9px,var(--in-fg) 9px 10px,transparent 10px),var(--in)}
+input.sl::-moz-range-thumb{width:14px;height:24px;border:2px solid var(--in-fg);border-radius:0;background:var(--in)}
+input.sl:hover::-webkit-slider-thumb{background-color:var(--in-ch)}
+input.sl:focus-visible{outline:2px solid var(--hv);outline-offset:3px}
+input.sl.changed::-webkit-slider-thumb{border-width:3px}
+.sb-ticks{position:relative;height:22px;margin:0 9px}
+.sb-ticks .tk{position:absolute;top:0;transform:translateX(-50%);font:500 11px/1 var(--f-mono);color:var(--muted);padding-top:9px;white-space:nowrap}
+.sb-ticks .tk::before{content:"";position:absolute;left:50%;top:0;width:1px;height:5px;background:var(--line)}
+.sb-ticks .tk.mj::before{height:8px;width:2px;margin-left:-.5px;background:var(--fg)}
+.sb-foot{font-size:12px;color:var(--muted)}
+.sb-foot b{font:600 12.5px var(--f-mono);color:var(--fg)}
 .legend{display:flex;flex-wrap:wrap;gap:7px 14px;align-items:center;font-size:11.5px;color:var(--muted)}
 .legend .sw{display:inline-block;width:22px;height:14px;border-radius:0;vertical-align:-2px;margin-right:4px}
 
@@ -237,7 +247,7 @@ header button:focus-visible,header a:focus-visible{outline-color:var(--head-fg)}
     <button role="tab" id="tab-dongu" aria-controls="p-dongu" data-tab="dongu" tabindex="-1">İş Döngüsü &amp; Batarya</button>
     <button role="tab" id="tab-hizguc" aria-controls="p-hizguc" data-tab="hizguc" tabindex="-1">Hız–Güç</button>
     <button role="tab" id="tab-temel" aria-controls="p-temel" data-tab="temel" tabindex="-1" hidden>Temel Hesap</button>
-    <button role="tab" id="tab-notlar" aria-controls="p-notlar" data-tab="notlar" tabindex="-1">Notlar</button>
+    <button role="tab" id="tab-notlar" aria-controls="p-notlar" data-tab="notlar" tabindex="-1" hidden>Notlar</button>
   </nav>
   <div class="tools">
     <details class="menu" id="fileMenu">
@@ -355,11 +365,11 @@ header button:focus-visible,header a:focus-visible{outline-color:var(--head-fg)}
 "use strict";
 /* ------------------------------------------------------------------ girdi tanımları
    [anahtar, etiket, varsayılan, birim, kaynak(p/v/k/h/o), açıklama, ondalık, tür]
-   tür: pos >0 · nn >=0 · eff 0.3–1 · pct yüzde girilir (0–100), oran saklanır · pctp yüzde (>0–100) · opt boş ya da >0 */
+   tür: slider = kaydırıcı (SLIDERS'taki aralık) · pos >0 · nn >=0 · eff 0.3–1 · pct yüzde girilir (0–100), oran saklanır · pctp yüzde (>0–100) · opt boş ya da >0 */
 const GROUPS = [
  {col:1, name:"Makine", items:[
-  ["m_y","Makine yüklü ağırlık",16500,"kg","p","Kaydırıcı 500 kg adımlı; kutuya serbest değer de yazılabilir",0,"pos"],
-  ["m_b","Makine boş ağırlık",12500,"kg","p","",0,"pos"]]},
+  ["m_b","Makine boş ağırlık",12500,"kg","p","",0,"pos"],
+  ["yuk","Yük (çatal üzerinde)",4000,"kg","p","Makine yüklü ağırlığı = boş ağırlık + yük",0,"slider"]]},
  {col:1, name:"Aktarma organları", items:[
   ["ia","Aks oranı",20.14,"–","p","Diferansiyel + planet göbek toplam",2,"pos"],
   ["i1","Şanzıman 1. vites oranı",4.43,"–","p","THE260 SY Electric",2,"pos"],
@@ -449,6 +459,10 @@ function sanitize(src, d){
   if (!src || typeof src !== "object") return d;
   if (src.inputs && typeof src.inputs === "object")
     for (const k in d.inputs) if (k in src.inputs && src.inputs[k] !== null && typeof src.inputs[k] !== "object") d.inputs[k] = String(src.inputs[k]);
+  if (src.inputs && typeof src.inputs === "object" && src.inputs.m_y !== undefined && src.inputs.yuk === undefined){
+    const my = parseNum(src.inputs.m_y), mb = parseNum(src.inputs.m_b ?? d.inputs.m_b);
+    if (isFinite(my) && isFinite(mb)) d.inputs.yuk = String(Math.min(4000, Math.max(0, Math.round((my - mb) / 500) * 500)));
+  }
   if (Array.isArray(src.cycle)){
     const cy = src.cycle.filter(r => Array.isArray(r) && r.length >= 10).map(r => r.slice(0, 10).map(x => x === null || x === undefined ? "" : String(x)));
     if (cy.length) d.cycle = cy;
@@ -477,6 +491,7 @@ function validInput(k, v){
   if (t === "eff") return v >= 0.3 && v <= 1;
   if (t === "pct") return v >= 0 && v <= 100;
   if (t === "pctp") return v > 0 && v <= 100;
+  if (t === "slider") return v >= SLIDERS[k].min && v <= SLIDERS[k].max;
   return true;
 }
 function getInputs(){
@@ -489,9 +504,9 @@ function getInputs(){
     if (DEF[k][7] === "pct" || DEF[k][7] === "pctp") v = v / 100;
     X[k] = v;
   }
+  X.m_y = X.m_b + X.yuk;   /* yüklü ağırlık = boş + yük */
   /* alanlar arası tutarlılık (hesap yapılır, uyarı gösterilir) */
   const warn = [];
-  if (X.m_b > X.m_y) warn.push("boş ağırlık yüklüden büyük");
   if (X.v1 <= X.v0) warn.push("hızlanma bitiş hızı başlangıçtan büyük olmalı (kalkış ivmesi ≤ 0)");
   if (!(X.Vcmin < X.Vc && X.Vc < X.Vcmax)) warn.push("hücre gerilimleri min < nominal < max olmalı");
   if (X.cTc > X.cTp || X.cPc > X.cPp) warn.push("aday motor S1 değerleri tepe değerlerden büyük");
@@ -759,26 +774,37 @@ function rl(rows){
 
 /* ------------------------------------------------------------------ girdi formu */
 /* Kaydırıcılı girdiler */
-const SLIDERS = {m_y: {min: 10000, max: 25000, step: 500}};
+const SLIDERS = {yuk: {min: 0, max: 4000, step: 500}};
 function syncSliders(X){
-  for (const k in SLIDERS){
-    const sl = document.getElementById("sl-" + k); if (!sl) continue;
-    const v = parseNum(state.inputs[k]), lo = SLIDERS[k].min, hi = SLIDERS[k].max;
-    const cv = Math.min(hi, Math.max(lo, isFinite(v) ? v : lo));
-    if (document.activeElement !== sl) sl.value = cv;
-    sl.style.setProperty("--fill", ((cv - lo) / (hi - lo) * 100) + "%");
-    if (k === "m_y") document.getElementById("sli-m_y").innerHTML = `Yük <b>${f(X.m_y - X.m_b, 0)}</b> kg`;
-  }
+  const sl = document.getElementById("in-yuk"); if (!sl) return;
+  const v = X.yuk, lo = SLIDERS.yuk.min, hi = SLIDERS.yuk.max;
+  if (document.activeElement !== sl) sl.value = v;
+  sl.style.setProperty("--fill", ((v - lo) / (hi - lo) * 100) + "%");
+  sl.setAttribute("aria-valuetext", f(v, 0) + " kg yük");
+  document.getElementById("out-yuk").innerHTML = `${f(v, 0)}<small>kg</small>`;
+  document.getElementById("out-my").textContent = f(X.m_y, 0) + " kg";
+}
+function sliderBlock(k, label, desc){
+  const c = SLIDERS[k], n = Math.round((c.max - c.min) / c.step);
+  let ticks = "";
+  for (let i = 0; i <= n; i++){ const v = c.min + i * c.step, major = v % 1000 === 0;
+    ticks += `<span class="tk${major ? " mj" : ""}" style="left:${i / n * 100}%">${major ? f(v / 1000, 0) + (i === n ? " t" : "") : ""}</span>`; }
+  return `<div class="slider-block">
+    <div class="sb-head"><label for="in-${k}">${label}</label><output class="sb-val" id="out-${k}" for="in-${k}"></output><button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${f(DEF[k][2], 0)} kg" aria-label="${esc(label)} varsayılana dön">↺</button></div>
+    <input type="range" class="sl" id="in-${k}" data-k="${k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${esc(state.inputs[k])}">
+    <div class="sb-ticks" aria-hidden="true">${ticks}</div>
+    <div class="sb-foot">Makine yüklü ağırlık <b id="out-my"></b> <span>(boş + yük)</span></div>
+  </div>`;
 }
 function buildInputs(){
   const cols = {1: document.getElementById("col1"), 2: document.getElementById("col2")};
   GROUPS.forEach(g => {
     const card = document.createElement("div");
     card.className = "card";
-    card.innerHTML = `<h2>${g.name}</h2>` + g.items.map(([k, label, , unit, src, desc]) =>
+    card.innerHTML = `<h2>${g.name}</h2>` + g.items.map(([k, label, , unit, src, desc, , typ]) => typ === "slider" ? sliderBlock(k, label, desc) :
       `<div class="irow"><label for="in-${k}" title="${esc(label + (desc ? " — " + desc : ""))}">${label}</label>
        <input class="v" id="in-${k}" data-k="${k}" inputmode="decimal" autocomplete="off" spellcheck="false"${desc ? ` aria-describedby="d-${k}"` : ""} value="${esc(state.inputs[k])}">
-       <span class="u">${unit}</span>${src === "p" || src === "o" ? "<span></span>" : `<span class="chip ${SRC[src][1]}" title="Kaynak: ${SRC[src][0]}">${SRC[src][0]}</span>`}<button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${esc(String(DEF[k][2]).replace(".", ","))}" aria-label="${esc(label)} varsayılana dön">↺</button>${desc ? `<small class="desc" id="d-${k}">${esc(desc)}</small>` : ""}</div>${SLIDERS[k] ? `<div class="slrow"><input type="range" class="sl" id="sl-${k}" data-k="${k}" min="${SLIDERS[k].min}" max="${SLIDERS[k].max}" step="${SLIDERS[k].step}" aria-label="${esc(label)} (kaydırıcı)"><span class="sl-info" id="sli-${k}"></span><span class="sl-scale"><span>${f(SLIDERS[k].min / 1000, 0)} t</span><span>${f(SLIDERS[k].max / 1000, 0)} t</span></span></div>` : ""}`).join("");
+       <span class="u">${unit}</span>${src === "p" || src === "o" ? "<span></span>" : `<span class="chip ${SRC[src][1]}" title="Kaynak: ${SRC[src][0]}">${SRC[src][0]}</span>`}<button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${esc(String(DEF[k][2]).replace(".", ","))}" aria-label="${esc(label)} varsayılana dön">↺</button>${desc ? `<small class="desc" id="d-${k}">${esc(desc)}</small>` : ""}</div>`).join("");
     cols[g.col].appendChild(card);
   });
   document.querySelectorAll("#p-girdiler .rst").forEach(b => b.addEventListener("click", () => {
@@ -788,10 +814,9 @@ function buildInputs(){
   document.querySelectorAll("#p-girdiler input.v").forEach(el => el.addEventListener("input", () => {
     state.inputs[el.dataset.k] = el.value; saveState(); schedule();
   }));
-  document.querySelectorAll("#p-girdiler input.v").forEach(el => el.addEventListener("keydown", e => stepKey(e, el, SLIDERS[el.dataset.k] ? -Math.log10(SLIDERS[el.dataset.k].step) : DEF[el.dataset.k][6], v => { state.inputs[el.dataset.k] = v; })));
+  document.querySelectorAll("#p-girdiler input.v").forEach(el => el.addEventListener("keydown", e => stepKey(e, el, DEF[el.dataset.k][6], v => { state.inputs[el.dataset.k] = v; })));
   document.querySelectorAll("#p-girdiler input.sl").forEach(sl => sl.addEventListener("input", () => {
-    const k = sl.dataset.k; state.inputs[k] = String(sl.value);
-    document.getElementById("in-" + k).value = sl.value; saveState(); schedule();
+    state.inputs[sl.dataset.k] = String(sl.value); saveState(); schedule();
   }));
 }
 
@@ -963,11 +988,11 @@ function render(){
   document.querySelectorAll("#p-girdiler input.v").forEach(el => el.classList.toggle("invalid", !!bad[el.dataset.k]));
   syncSliders(X);
   let nChanged = 0;
-  document.querySelectorAll("#p-girdiler input.v").forEach(el => {
+  document.querySelectorAll("#p-girdiler input.v, #p-girdiler input.sl").forEach(el => {
     const k = el.dataset.k, d = DEF[k][2], raw = String(state.inputs[k] ?? "").trim();
     const ch = d === "" ? raw !== "" : (raw === "" || parseNum(raw) !== d);
     el.classList.toggle("changed", ch);
-    el.closest(".irow").querySelector(".rst").classList.toggle("on", ch);
+    (el.closest(".irow") || el.closest(".slider-block")).querySelector(".rst").classList.toggle("on", ch);
     if (ch) nChanged++;
   });
   const cn = document.getElementById("changedNote");
