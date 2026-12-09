@@ -405,7 +405,8 @@ const GROUPS = [
   ["cTc","Sürekli (S1) tork",200,"Nm","o","",0,"pos"],
   ["cPc","Sürekli (S1) güç",92,"kW","o","",1,"pos"],
   ["cn","Max devir",8000,"rpm","o","Katalog eğrisi 8000 rpm'e kadar; mekanik max 8800",0,"pos"],
-  ["cTdur","Tepe değer izin süresi (S2)",60,"s","k","Katalogda yok – Danfoss'tan 500 Nm için izin süresi istenmeli",0,"pos"],
+  ["Vmot","Eğri gerilimi (motor DC)",600,"V","h","Katalog eğrisi 700 V; devir ekseni V/700 oranında ölçeklenir (Danfoss yüzdesel yöntemi). Paket 538–701 V",0,"pos"],
+  ["cTdur","Tepe değer izin süresi (S2)",60,"s","h","500 Nm tepe tork süresi sıcaklığa bağlı; 60 s kabul edildi",0,"pos"],
   ["Jm","Rotor ataleti",0.08,"kg·m²","v","30–60 kW PMSM tipik 0.04–0.12",3,"pos"]]},
  {col:2, name:"Hidrolik pompa", items:[
   ["p","Sistem basıncı",260,"bar","p","",0,"pos"],
@@ -413,16 +414,16 @@ const GROUPS = [
   ["V","Pompa deplasmanı",60,"cc/dev","p","",1,"pos"],
   ["etav","Pompa hacimsel verimi (ηv)",0.95,"–","v","Pompa kataloğundan (260 bar)",2,"eff"],
   ["etahm","Pompa hidromekanik verimi (ηhm)",0.93,"–","v","Pompa kataloğundan",2,"eff"]]},
- {col:2, name:"Batarya (LFP, sıvı soğutmalı)", items:[
-  ["Ebat","Batarya enerjisi (nominal)",140,"kWh","p","",1,"pos"],
-  ["ns","Seri hücre sayısı",192,"adet","p","192s",0,"pos"],
-  ["Vc","Hücre nominal gerilimi",3.2,"V","p","LFP",2,"pos"],
-  ["Vcmin","Hücre min gerilimi (yük altında)",2.8,"V","v","LFP 2.5–2.9 V; tepe akım bu gerilimde",2,"pos"],
-  ["Vcmax","Hücre max gerilimi (tam dolu)",3.65,"V","v","LFP şarj sonu",2,"pos"],
-  ["soc","Kullanılabilir SOC penceresi",90,"%","v","ör. %5–95 → %90",0,"pctp"],
-  ["Cdc","Sürekli deşarj C-oranı",1.0,"C","v","Hücre/paket kataloğundan",1,"pos"],
-  ["Cdpk","Tepe deşarj C-oranı (10–30 s)",2.0,"C","v","Hücre/paket kataloğundan",1,"pos"],
-  ["Cchg","İzin verilen şarj (rejen) C-oranı",0.5,"C","v","Sıcaklığa bağlı; BMS sınırı",2,"pos"],
+ {col:2, name:"Batarya (LFP 1P192S, 233,5 Ah)", items:[
+  ["Ebat","Batarya enerjisi (nominal)",143.5,"kWh","p","143,5 kWh @0,33C · 138,2 kWh @1C (veri sayfası)",1,"pos"],
+  ["ns","Seri hücre sayısı",192,"adet","p","4 modül × 1P48S = 1P192S",0,"pos"],
+  ["Vc","Hücre nominal gerilimi",3.2,"V","p","Paket 614,4 V nominal (0,33C), 601 V (1C)",2,"pos"],
+  ["Vcmin","Hücre min gerilimi (deşarj sonu)",2.5,"V","p","Paket alt sınırı 480 V; tepe akım bu gerilimde (en kötü durum)",2,"pos"],
+  ["Vcmax","Hücre max gerilimi (tam dolu)",3.65,"V","p","Paket üst sınırı 700,8 V",2,"pos"],
+  ["soc","Kullanılabilir SOC penceresi",90,"%","v","ör. %10–100 → %90",0,"pctp"],
+  ["Cdc","Sürekli deşarj C-oranı",1.0,"C","p","1C ≈ 233 A (0–45 °C, SOC ≥ %20)",1,"pos"],
+  ["Cdpk","Tepe deşarj C-oranı (60 s)",1.5,"C","p","1,5C ≈ 350 A (5–40 °C, SOC ≥ %30); 0 °C'de 1,09C",1,"pos"],
+  ["Cchg","İzin verilen şarj (rejen) C-oranı",1.0,"C","p","Max 230 A (1C), 15–50 °C, SOC ≤ %70–80; soğukta ve yüksek SOC'de çok düşer (tablo A.8)",2,"pos"],
   ["aux","Yardımcı yükler (soğutma, DC-DC, kabin)",2.0,"kW","v","Sıvı soğutma pompası/fan dahil",1,"nn"]]},
  {col:2, name:"Vardiya", items:[
   ["shift","Vardiya süresi",8,"h","h","",1,"pos"],
@@ -525,8 +526,8 @@ function getInputs(){
     X[k] = v;
   }
   X.m_y = X.m_b + X.yuk;   /* yüklü ağırlık = boş + yük */
-  const M = motorOf();
-  if (M){ const mp = curveMaxP(M.pk); X.cTp = M.pk[0][1]; X.cPp = mp[1]; X.cTc = 200; X.cPc = 92; X.cn = M.pk[M.pk.length - 1][0]; }
+  const M = motorScaled(X);
+  if (M){ const mp = curveMaxP(M.pk); X.cTp = M.pk[0][1]; X.cPp = mp[1]; X.cTc = 200; X.cPc = 92 * M.k; X.cn = M.pk[M.pk.length - 1][0]; }
   /* alanlar arası tutarlılık (hesap yapılır, uyarı gösterilir) */
   const warn = [];
   if (X.v1 <= X.v0) warn.push("hızlanma bitiş hızı başlangıçtan büyük olmalı (kalkış ivmesi ≤ 0)");
@@ -539,8 +540,13 @@ function getInputs(){
 /* ------------------------------------------------------------------ hesap motoru */
 /* tork–devir zarfı (motor ve jeneratör modunda simetrik kabul): n ≤ n_taban → T sabit, üstü P sabit, n > n max → 0 */
 const motorOf = () => MOTORS[state.motor] || null;
-const envPk = X => { const M = motorOf(); if (M) return n => n > X.cn * 1.0001 ? 0 : curveAt(M.pk, n); return n => n > X.cn * 1.0001 ? 0 : Math.min(X.cTp, n > 0 ? X.cPp * 9550 / n : Infinity); };
-const envS1 = X => { const M = motorOf(); if (M) return n => n > X.cn * 1.0001 ? 0 : curveAt(M.s1, n); return n => n > X.cn * 1.0001 ? 0 : Math.min(X.cTc, n > 0 ? X.cPc * 9550 / n : Infinity); };
+/* Gerilime göre ölçek (Danfoss yöntemi): katalog 700 V eğrisinin devir ekseni V/700 oranında ölçeklenir, tork aynı kalır */
+const MOTOR_VREF = 700;
+const motorScaled = X => { const M = motorOf(); if (!M) return null;
+  const k = (X && X.Vmot > 0 ? X.Vmot : MOTOR_VREF) / MOTOR_VREF, sc = pts => pts.map(([n, t]) => [n * k, t]);
+  return {...M, k, pk: sc(M.pk), s1: sc(M.s1)}; };
+const envPk = X => { const M = motorScaled(X); if (M) return n => n > X.cn * 1.0001 ? 0 : curveAt(M.pk, n); return n => n > X.cn * 1.0001 ? 0 : Math.min(X.cTp, n > 0 ? X.cPp * 9550 / n : Infinity); };
+const envS1 = X => { const M = motorScaled(X); if (M) return n => n > X.cn * 1.0001 ? 0 : curveAt(M.s1, n); return n => n > X.cn * 1.0001 ? 0 : Math.min(X.cTc, n > 0 ? X.cPc * 9550 / n : Infinity); };
 const n2v = (n, it, r) => 2 * Math.PI * r * n / it * 60 / 1000;
 function calc(X){
   const R = {};
@@ -571,7 +577,7 @@ function calc(X){
   ];
   /* Aday motorun tork–devir zarfı: taban devire kadar sabit tork, üstünde sabit güç, max devirde biter */
   R.envPk = envPk(X); R.envS1 = envS1(X);
-  { const M = motorOf();
+  { const M = motorScaled(X);
     if (M){ R.nbPk = curveMaxP(M.pk)[0]; R.nbS1 = curveMaxP(M.s1)[0]; }
     else { R.nbPk = X.cPp * 9550 / X.cTp; R.nbS1 = X.cPc * 9550 / X.cTc; } }
   R.sc = SC.map(([name, m, gear, eg, crr, v, a]) => {
@@ -1034,7 +1040,7 @@ function render(){
       if (M){ el.disabled = true; el.value = String(+X[k].toFixed(dec[k])).replace(".", ","); el.title = "Katalog eğrisinden – değiştirmek için motoru 'Elle girilen' yapın"; }
       else if (el.disabled){ el.disabled = false; el.value = state.inputs[k]; el.title = ""; } });
     const note = document.getElementById("motorNote");
-    if (note) note.innerHTML = M ? `${esc(M.note)}. Tork–devir eğrisi katalogdan; tüm kontroller ve Hız–Güç bölgeleri bu eğriyle. <b>Paket 538–701 V</b> olduğundan yüksek devirde tepe tork katalogdakinden erken düşebilir.`
+    if (note) note.innerHTML = M ? `${esc(M.note)}. Eğri ${f(X.Vmot, 0)} V'a ölçeklendi (devir ×${f(X.Vmot / 700, 3)}): tepe tork ~${f(curveMaxP(motorScaled(X).pk)[0], 0)} rpm'e kadar, tepe güç ${f(X.cPp, 0)} kW. Tüm kontroller ve Hız–Güç bölgeleri bu eğriyle.`
       : "Basit model: tepe/sürekli tork taban devre kadar sabit, üstünde güç sabit."; }
   let nChanged = 0;
   document.querySelectorAll("#p-girdiler input.v, #p-girdiler input.sl").forEach(el => {
