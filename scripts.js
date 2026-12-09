@@ -37,6 +37,11 @@ const toolDescriptions = {
         description: "Elektrikli telehandler için batarya, motor ve görev çevrimi hesaplayıcısı (v11)",
         category: "engineering"
     },
+    "telehandler_traction": {
+        title: "Telehandler Çekiş Motoru Hesabı",
+        description: "1840 elektrikli telehandler: çekiş/pompa motoru tork-güç, senaryolar, iş döngüsü ve batarya kontrolü",
+        category: "engineering"
+    },
     "cooling_circuit": {
         title: "Soğutma Devresi Editörü",
         description: "Sıvı soğutma devresini çizip debi, basınç kaybı ve ısı yükünü hesaplayan editör",
