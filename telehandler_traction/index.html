@@ -6,36 +6,36 @@
 <title>Telehandler Çekiş Motoru Hesabı</title>
 <link rel="icon" href="../favicon.ico" type="image/x-icon">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <script>
 /* Ana sayfadaki tema seçimiyle aynı anahtar ('theme'): seçim yoksa koyu tema */
 (function(){try{var t=localStorage.getItem('theme');document.documentElement.dataset.theme=(t==='light')?'light':'dark';}catch(e){document.documentElement.dataset.theme='dark';}})();
 </script>
 <style>
 :root{
-  --bg:#f6f7f8; --surface:#ffffff; --fg:#1b2228; --muted:#5b6670; --line:#9aa3ab; --rule:#dde1e5;
-  --hv:#e8620c; --hv-soft:#fdf0e7; --tint:#eef1f3;
-  --ok:#1f7a4d; --ok-soft:#e5f3eb; --warn:#a86400; --warn-soft:#fbf0dc; --bad:#c0352b; --bad-soft:#fbe6e4;
-  --in:#fff7e0; --in-line:#d9a520; --in-fg:#1d4ed8;
-  --s1:#e8620c; --s2:#2f6f9f; --s3:#8a6d00;
-  --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --bg:#f3f4f6; --surface:#ffffff; --fg:#111827; --muted:#4b5563; --line:#9ca3af; --rule:#e2e5ea;
+  --hv:#1f4e8c; --hv-soft:#e8eef7; --tint:#f1f3f6;
+  --ok:#166534; --ok-soft:#e5f3ea; --warn:#854d0e; --warn-soft:#fbf1d6; --bad:#b91c1c; --bad-soft:#fbe9e9;
+  --in:#f8fafd; --in-line:#a9b7cc; --in-fg:#0b3d91;
+  --s1:#1f4e8c; --s2:#0f766e; --s3:#a16207;
+  --f-display:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
 }
 :root[data-theme="dark"]{
-  --bg:#12171b; --surface:#1a2026; --fg:#e6eaed; --muted:#9aa5ae; --line:#6c7780; --rule:#2c343b;
-  --hv:#ff8a3d; --hv-soft:#2e1f14; --tint:#20272d;
-  --ok:#5cc58e; --ok-soft:#16291f; --warn:#f0b045; --warn-soft:#2d2412; --bad:#ff7b6e; --bad-soft:#33191a;
-  --in:#2a2416; --in-line:#8a6d1c; --in-fg:#8ab4ff;
-  --s1:#ff8a3d; --s2:#5fa8e0; --s3:#d9b440; color-scheme:dark}
+  --bg:#0e1217; --surface:#161b22; --fg:#e6e8eb; --muted:#a3abb6; --line:#5c6672; --rule:#29303a;
+  --hv:#8fb8e8; --hv-soft:#1b2a3d; --tint:#1d232b;
+  --ok:#6cc895; --ok-soft:#13271c; --warn:#e3b35c; --warn-soft:#2a2313; --bad:#f08a80; --bad-soft:#321b1a;
+  --in:#111a26; --in-line:#3d5675; --in-fg:#d3e3f6;
+  --s1:#8fb8e8; --s2:#5cc2b5; --s3:#d9b45a; color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.4 var(--f-body);display:flex;flex-direction:column;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--fg);font:13.5px/1.45 var(--f-body);display:flex;flex-direction:column;overflow:hidden}
 a{color:var(--hv)}
 .num,.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 
 /* üst bar */
 header{flex:none;display:flex;align-items:center;gap:18px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--rule)}
 .brand{display:flex;flex-direction:column;min-width:0}
-.brand .eyebrow{font:500 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--hv)}
+.brand .eyebrow{font:600 10.5px/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .brand h1{margin:3px 0 0;font:700 17px/1.1 var(--f-display);white-space:nowrap}
 nav.tabs{display:flex;gap:2px;flex:1;min-width:0;overflow-x:auto}
 nav.tabs button{font:600 13px/1 var(--f-body);color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;cursor:pointer;white-space:nowrap}
@@ -50,26 +50,34 @@ section.panel{position:absolute;inset:0;overflow:auto;padding:12px 16px 16px;dis
 section.panel.active{display:block}
 
 .card{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;min-width:0}
-.card h2{margin:0 0 8px;font:600 12px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.card h2 b{color:var(--hv);font-weight:600}
+.card h2{margin:0 0 8px;font:700 11.5px/1.2 var(--f-body);letter-spacing:.05em;text-transform:uppercase;color:var(--fg)}
+.card h2 b{color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0}
 .hint{color:var(--muted);font-size:11.5px}
 
 /* Girdiler */
 .in-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 410px;gap:12px;height:100%}
 .col{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto;padding-right:2px}
-.irow{display:grid;grid-template-columns:minmax(0,1fr) 86px 46px 64px;align-items:center;gap:6px;min-height:25px;border-top:1px solid var(--rule)}
+.irow{display:grid;grid-template-columns:minmax(0,1fr) 86px 46px 68px 18px;align-items:center;gap:6px;min-height:25px;border-top:1px solid var(--rule)}
 .irow:first-of-type{border-top:0}
 .irow label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
 .irow .u{color:var(--muted);font-size:11.5px}
 input.v,select.v{width:100%;font:500 12.5px/1 var(--f-mono);color:var(--in-fg);background:var(--in);border:1px solid var(--in-line);border-radius:4px;padding:4px 6px;text-align:right}
 select.v{text-align:left;padding:3px 4px}
 input.v:focus,select.v:focus{outline:2px solid var(--hv);outline-offset:0}
+input.v.changed{border-color:var(--hv);box-shadow:inset 3px 0 0 var(--hv);font-weight:700}
+.rst{visibility:hidden;width:18px;height:20px;padding:0;border:0;background:none;color:var(--muted);font-size:14px;line-height:1;cursor:pointer;border-radius:3px}
+.rst.on{visibility:visible}
+.rst:hover{color:var(--hv);background:var(--tint)}
+.changed-note{font-size:11.5px;color:var(--muted);margin:-2px 0 8px}
+.changed-note button{font:inherit;color:var(--hv);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+a.kpi{display:block;text-decoration:none;color:inherit;border:1px solid transparent}
+a.kpi:hover{border-color:var(--line)}
 input.v.invalid{border-color:var(--bad);background:var(--bad-soft)}
-.chip{font:500 10px/1 var(--f-mono);padding:3px 5px;border-radius:3px;text-align:center;white-space:nowrap}
+.chip{font:600 10.5px/1 var(--f-body);padding:3px 6px;border-radius:3px;text-align:center;white-space:nowrap;border:1px solid currentColor;background:none!important}
 .src-p{color:var(--muted);background:var(--tint)}
 .src-v{color:var(--warn);background:var(--warn-soft)}
 .src-k{color:var(--bad);background:var(--bad-soft)}
-.src-h{color:var(--s2);background:var(--tint)}
+.src-h{color:var(--hv);background:var(--tint)}
 .src-o{color:var(--warn);background:var(--warn-soft)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:11.5px;color:var(--muted)}
 .legend .sw{display:inline-block;width:22px;height:13px;border-radius:3px;vertical-align:-2px;margin-right:4px}
@@ -224,16 +232,16 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
           <span><span class="badge b-ok">OK</span></span><span><span class="badge b-bad">Başarısız</span></span><span><span class="badge b-warn">Veri eksik</span></span>
         </div>
         <div class="legend" style="margin-top:7px">
-          <span><span class="chip src-p">Proje</span> mevcut tasarım</span>
-          <span><span class="chip src-v">Varsayım</span> doğrulayın</span>
+                    <span><span class="chip src-v">Varsayım</span> doğrulayın</span>
           <span><span class="chip src-k">Katalog</span> girin</span>
           <span><span class="chip src-h">Hedef</span> ürün kararı</span>
           <span><span class="chip src-o">Örnek</span> aday motor</span>
         </div>
-        <p class="hint" style="margin:7px 0 0">Açıklama için parametre adının üstüne gelin. Girdiler bu tarayıcıda saklanır.</p>
+        <p class="hint" style="margin:7px 0 0">Kutucuk olmayan girdiler proje verisidir. Açıklama için parametre adının üstüne gelin; ↑/↓ ile değer adımlanır, ↺ varsayılana döndürür. Girdiler bu tarayıcıda saklanır.</p>
       </div>
       <div class="card" style="flex:1">
         <h2>Sonuç özeti <b>· canlı</b></h2>
+        <p class="changed-note" id="changedNote"></p>
         <div class="kpis" id="kpis"></div>
         <div class="rlist" id="summary"></div>
       </div>
@@ -253,7 +261,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
   <div class="card">
     <h2>Çalışma noktaları <b>· her satır bir senaryo</b></h2>
     <div class="tbl-wrap"><table class="t" id="scTable"></table></div>
-    <p class="hint" style="margin:8px 0 0">Negatif tork/güç = rejeneratif frenleme (verim çarpılır). İnişte yuvarlanma direnci frenlemeye yardım ettiğinden iniş senaryoları en kötü durum olan sert zemin Crr'si ile hesaplanır. Turuncu sütunlar motor seçiminde esastır.</p>
+    <p class="hint" style="margin:8px 0 0">Negatif tork/güç = rejeneratif frenleme (verim çarpılır). İnişte yuvarlanma direnci frenlemeye yardım ettiğinden iniş senaryoları en kötü durum olan sert zemin Crr'si ile hesaplanır. Mavi vurgulu sütunlar (motor torku ve gücü) motor seçiminde esastır.</p>
   </div>
 </section>
 
@@ -726,9 +734,13 @@ function buildInputs(){
     card.innerHTML = `<h2>${g.name}</h2>` + g.items.map(([k, label, , unit, src, desc]) =>
       `<div class="irow"><label for="in-${k}" title="${esc(label + (desc ? " — " + desc : ""))}">${label}</label>
        <input class="v" id="in-${k}" data-k="${k}" inputmode="decimal" autocomplete="off" spellcheck="false"${desc ? ` aria-describedby="d-${k}"` : ""} value="${esc(state.inputs[k])}">
-       <span class="u">${unit}</span><span class="chip ${SRC[src][1]}" title="Kaynak: ${SRC[src][0]}">${SRC[src][0]}</span>${desc ? `<small class="desc" id="d-${k}">${esc(desc)}</small>` : ""}</div>`).join("");
+       <span class="u">${unit}</span>${src === "p" ? "<span></span>" : `<span class="chip ${SRC[src][1]}" title="Kaynak: ${SRC[src][0]}">${SRC[src][0]}</span>`}<button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${esc(String(DEF[k][2]).replace(".", ","))}" aria-label="${esc(label)} varsayılana dön">↺</button>${desc ? `<small class="desc" id="d-${k}">${esc(desc)}</small>` : ""}</div>`).join("");
     cols[g.col].appendChild(card);
   });
+  document.querySelectorAll("#p-girdiler .rst").forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.k, v = DEF[k][2] === "" ? "" : String(DEF[k][2]).replace(".", ",");
+    state.inputs[k] = v; document.getElementById("in-" + k).value = v; saveState(); schedule();
+  }));
   document.querySelectorAll("#p-girdiler input.v").forEach(el => el.addEventListener("input", () => {
     state.inputs[el.dataset.k] = el.value; saveState(); schedule();
   }));
@@ -839,14 +851,24 @@ function update(){
 function render(){
   const {X, bad, warn} = getInputs();
   document.querySelectorAll("#p-girdiler input.v").forEach(el => el.classList.toggle("invalid", !!bad[el.dataset.k]));
+  let nChanged = 0;
+  document.querySelectorAll("#p-girdiler input.v").forEach(el => {
+    const k = el.dataset.k, d = DEF[k][2], raw = String(state.inputs[k] ?? "").trim();
+    const ch = d === "" ? raw !== "" : (raw === "" || parseNum(raw) !== d);
+    el.classList.toggle("changed", ch);
+    el.closest(".irow").querySelector(".rst").classList.toggle("on", ch);
+    if (ch) nChanged++;
+  });
+  const cn = document.getElementById("changedNote");
+  if (cn) cn.innerHTML = nChanged ? `${nChanged} girdi varsayılandan farklı (kalın, mavi kenarlı) · <button type="button" id="resetAllInputs">Girdileri sıfırla</button>` : "Tüm girdiler varsayılan değerde.";
   const R = calc(X), C = calcCycle(X, R);
   window.__R = R; window.__C = C;
 
   /* KPI + özet */
   document.getElementById("kpis").innerHTML = [
-    ["Gerekli tepe tork", f(R.Treq, 0), "Nm"], ["Gerekli tepe güç", f(R.Preq, 1), "kW"],
-    ["Önerilen taban devir", f(R.nbase, 0), "rpm"], ["Pompa motoru gücü", f(R.Ppump, 1), "kW"]
-  ].map(([k, v, u]) => `<div class="kpi"><div class="k">${k}</div><div class="v${prevKpi[k] !== undefined && prevKpi[k] !== v ? " flash" : ""}">${v}<small>${u}</small></div></div>`).join("");
+    ["Gerekli tepe tork", f(R.Treq, 0), "Nm", "senaryolar"], ["Gerekli tepe güç", f(R.Preq, 1), "kW", "senaryolar"],
+    ["Önerilen taban devir", f(R.nbase, 0), "rpm", "hizguc"], ["Pompa motoru gücü", f(R.Ppump, 1), "kW", "dongu"]
+  ].map(([k, v, u, tab]) => `<a class="kpi" href="#${tab}" title="Ayrıntı için tıklayın"><div class="k">${k}</div><div class="v${prevKpi[k] !== undefined && prevKpi[k] !== v ? " flash" : ""}">${v}<small>${u}</small></div></a>`).join("");
   document.querySelectorAll(".kpi").forEach(el => { prevKpi[el.querySelector(".k").textContent] = el.querySelector(".v").firstChild.textContent; });
   setTimeout(() => document.querySelectorAll(".kpi .v.flash").forEach(el => el.classList.remove("flash")), 450);
   document.getElementById("summary").innerHTML = rl([
@@ -1063,7 +1085,8 @@ const HIST = [
   "Rev.4 – 40 s tam hidrolikli iş döngüsü (aynı model iki motor, RMS ve S2 süre kontrolü) ve 140 kWh LFP batarya hesabı.",
   "Web sürümü – Excel'den bağımsız; tüm hesaplar tarayıcıda canlı yapılır, döngüye adım eklenip silinebilir.",
   "Web v1.1 – Klavyeyle erişilebilir sekmeler (ok tuşları), girdilerde ↑/↓ ile adım (Shift ×10), JSON dışa/içe aktarma, yazdırma/PDF, mobil düzen ve hata uyarısı.",
-  "Web v1.2 – Bağımsız inceleme: aday motorun tork–devir zarfı (sabit tork / sabit güç) tüm senaryo ve döngü kontrollerine eklendi; tırmanılabilir eğim rampadaki tutunma ile sınırlandı; S1 tork yetmiyorsa rampa hızı 0 gösterilir; çekiş için de S2 süre kontrolü, ardışık S1 üstü adımlar toplanır; rejen akımı nominal gerilimde; geçersiz süreli adım döngüden çıkarılır; girdi/uyumsuzluk uyarı şeridi."
+  "Web v1.2 – Bağımsız inceleme: aday motorun tork–devir zarfı (sabit tork / sabit güç) tüm senaryo ve döngü kontrollerine eklendi; tırmanılabilir eğim rampadaki tutunma ile sınırlandı; S1 tork yetmiyorsa rampa hızı 0 gösterilir; çekiş için de S2 süre kontrolü, ardışık S1 üstü adımlar toplanır; rejen akımı nominal gerilimde; geçersiz süreli adım döngüden çıkarılır; girdi/uyumsuzluk uyarı şeridi.",
+  "Web v1.3 – Resmi lacivert/gri renk paleti (açık ve koyu tema), 'Proje' kaynak kutucukları kaldırıldı, varsayılandan farklı girdiler işaretlenir ve ↺ ile tek tek ya da toplu sıfırlanır, özet kutuları ilgili sekmeye götürür."
 ];
 const RECS = [
   "Görev döngüsünü sahada ölçün: motorun sürekli (S1) değeri tepe değere değil, döngünün RMS torkuna göre seçilmeli.",
@@ -1142,6 +1165,12 @@ document.getElementById("btnReset").addEventListener("click", () => {
   const tab = state.tab; state = defaultState(); state.tab = tab; saveState();
   document.getElementById("col1").innerHTML = ""; document.getElementById("col2").innerHTML = "";
   buildInputs(); buildCycle(); update();
+});
+document.getElementById("changedNote").addEventListener("click", e => {
+  if (e.target.id !== "resetAllInputs") return;
+  const d = defaultState(); state.inputs = d.inputs; saveState();
+  document.getElementById("col1").innerHTML = ""; document.getElementById("col2").innerHTML = "";
+  buildInputs(); update();
 });
 document.getElementById("btnAddStep").addEventListener("click", () => {
   state.cycle.push(["Yeni adım", "Yüklü", 1, "0", "Arazi", "0", "0", "10", "0", "0"]); saveState(); buildCycle(); schedule();
