@@ -111,6 +111,8 @@ table.t th.grp{text-align:center;color:var(--fg);border-bottom:1px solid var(--r
 .cy-table td{padding:2px 4px}
 .cy-table input.v,.cy-table select.v{padding:2px 4px;height:22px}
 .cy-table td.name{min-width:250px}
+.cy-table select.v[data-j="1"]{min-width:70px}.cy-table select.v[data-j="2"]{min-width:42px}.cy-table select.v[data-j="4"]{min-width:64px}
+@media (max-width:1600px){.cy-table td.name{min-width:180px}#p-dongu .cy-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .cy-table td.name input{text-align:left;font-family:var(--f-body)}
 .cy-table .del{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;padding:0 4px}
 .cy-table .del:hover{color:var(--bad)}
@@ -122,7 +124,8 @@ svg.chart .grid{stroke:var(--rule);stroke-width:1}
 svg.chart .axis{stroke:var(--line);stroke-width:1}
 .chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:4px}
 .chart-legend i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:3px;margin-right:5px}
-.chart-legend i.dash{background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)!important;height:2px}
+.chart-legend i.dash{background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 8px)!important;height:2px}
+.chart-legend i.dot{background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 5px)!important;height:2px}
 
 .hp-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px}
 .base-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
@@ -141,6 +144,8 @@ ol.recs li{margin:0 0 7px}
 button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--hv);outline-offset:2px}
 .irow .desc{display:none;grid-column:1/-1;color:var(--muted);font-size:11px;margin:-3px 0 4px}
 .err-banner{flex:none;background:var(--bad-soft);color:var(--bad);padding:8px 16px;font-size:12.5px;border-bottom:1px solid var(--bad)}
+.err-banner.warn{background:var(--warn-soft);color:var(--warn);border-bottom-color:var(--warn);padding:5px 16px}
+.cy-table tr.skip td{opacity:.55}
 .kpi .v{transition:color .4s}
 .kpi .v.flash{color:var(--hv)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -167,6 +172,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
   main{flex:none}
   section.panel{position:static;overflow:visible}
   .in-grid,.sc-top,.cy-bottom,.hp-grid,.base-grid,.notes-grid{grid-template-columns:1fr;height:auto}
+  #p-dongu .cy-bottom{grid-template-columns:1fr}
   .col{overflow:visible}
   header{flex-wrap:wrap}
 }
@@ -258,7 +264,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
     <div class="tbl-wrap"><table class="t cy-table" id="cyTable"></table></div>
     <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
       <button class="btn" id="btnAddStep">+ Adım ekle</button>
-      <span class="hint">Duran adımlarda (iki hız 0) çekiş kuvveti 0 kabul edilir. Hızlanmada tork sabittir; tepe güç bitiş hızında, enerji ortalama hızda hesaplanır. Batarya gücüne yardımcı yükler dahildir. Eğim % olarak; iniş negatif.</span>
+      <span class="hint">Duran adımlarda (iki hız 0) çekiş 0 – eğimde park freni varsayılır. Hızlanmada tork sabit; tepe güç ve zarf kontrolü max devirde, enerji ortalama hızda. Zarf: OK = S1 içinde, S2 = S1 üstü (ardışık süre ≤ izin), AŞIM = tepe zarf/devir dışı. Batarya gücüne yardımcı yükler dahil. Eğim %; iniş negatif. Süresi geçersiz adım döngüden çıkarılır.</span>
     </div>
   </div>
   <div class="cy-bottom">
@@ -274,8 +280,9 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
 <section class="panel" id="p-hizguc" role="tabpanel" aria-labelledby="tab-hizguc" tabindex="0">
   <div class="hp-grid">
     <div class="card"><h2>Gerekli motor gücü – hız <b>· sabit hız, yüklü</b></h2>
-      <svg class="chart" id="hpChart" viewBox="0 0 820 440"></svg>
-      <div class="chart-legend"><span><i style="background:var(--s1)"></i>Rampa, 1. vites</span><span><i style="background:var(--s2)"></i>Düz yol (asfalt), 2. vites</span><span><i style="background:var(--s3)"></i>Düz arazi, 2. vites</span><span style="color:var(--bad)"><i class="dash"></i>Aday tepe güç</span><span style="color:var(--muted)"><i class="dash"></i>Aday S1 güç</span></div>
+      <svg class="chart" id="hpChart" viewBox="0 0 820 500"></svg>
+      <div class="chart-legend"><span><i style="background:var(--s1)"></i>Rampa, 1. vites</span><span><i style="background:var(--s2)"></i>Düz yol (asfalt), 2. vites</span><span><i style="background:var(--s3)"></i>Düz arazi, 2. vites</span><span><i class="dash" style="color:var(--s1)"></i>Aday tepe zarfı 1./2. vites <i class="dash" style="color:var(--s2)"></i></span><span><i class="dot" style="color:var(--s1)"></i>Aday S1 zarfı 1./2. vites <i class="dot" style="color:var(--s2)"></i></span></div>
+      <p class="hint" style="margin:4px 0 0">Zarf: taban devire kadar sabit tork (güç hızla doğrusal artar), üstünde sabit güç; motor max devrinde biter. Gerekli güç eğrisi aynı vitesin zarfının altında kalmalı.</p>
     </div>
     <div class="card"><h2>Tablo</h2><div class="tbl-wrap"><table class="t" id="hpTable"></table></div>
       <p class="hint" style="margin:8px 0 0">Hız adımları her vitesin max hızına (motor max devri) göre ölçeklenir.</p></div>
@@ -308,7 +315,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
 "use strict";
 /* ------------------------------------------------------------------ girdi tanımları
    [anahtar, etiket, varsayılan, birim, kaynak(p/v/k/h/o), açıklama, ondalık, tür]
-   tür: pos >0 · nn >=0 · eff 0.3–1 · pct yüzde girilir, oran saklanır · opt boş olabilir */
+   tür: pos >0 · nn >=0 · eff 0.3–1 · pct yüzde girilir (0–100), oran saklanır · pctp yüzde (>0–100) · opt boş ya da >0 */
 const GROUPS = [
  {col:1, name:"Makine", items:[
   ["m_y","Makine yüklü ağırlık (4 t yük ile)",16500,"kg","p","",0,"pos"],
@@ -355,7 +362,7 @@ const GROUPS = [
   ["Vc","Hücre nominal gerilimi",3.2,"V","p","LFP",2,"pos"],
   ["Vcmin","Hücre min gerilimi (yük altında)",2.8,"V","v","LFP 2.5–2.9 V; tepe akım bu gerilimde",2,"pos"],
   ["Vcmax","Hücre max gerilimi (tam dolu)",3.65,"V","v","LFP şarj sonu",2,"pos"],
-  ["soc","Kullanılabilir SOC penceresi",90,"%","v","ör. %5–95 → %90",0,"pct"],
+  ["soc","Kullanılabilir SOC penceresi",90,"%","v","ör. %5–95 → %90",0,"pctp"],
   ["Cdc","Sürekli deşarj C-oranı",1.0,"C","v","Hücre/paket kataloğundan",1,"pos"],
   ["Cdpk","Tepe deşarj C-oranı (10–30 s)",2.0,"C","v","Hücre/paket kataloğundan",1,"pos"],
   ["Cchg","İzin verilen şarj (rejen) C-oranı",0.5,"C","v","Sıcaklığa bağlı; BMS sınırı",2,"pos"],
@@ -396,13 +403,22 @@ function defaultState(){
   for (const k in DEF) inputs[k] = DEF[k][2] === "" ? "" : String(DEF[k][2]).replace(".", ",");
   return {inputs, cycle: DEFAULT_CYCLE.map(r => r.map(x => typeof x === "number" ? String(x).replace(".", ",") : x)), tab:"girdiler"};
 }
+/* Dışarıdan gelen (localStorage / JSON) veriyi şekle sok: bilinmeyen anahtarlar atılır, değerler metne çevrilir,
+   bozuk döngü satırları elenir. Şekil değişirse sürüm alanı ile burada taşınır (şu an v1). */
+function sanitize(src, d){
+  if (!src || typeof src !== "object") return d;
+  if (src.inputs && typeof src.inputs === "object")
+    for (const k in d.inputs) if (k in src.inputs && src.inputs[k] !== null && typeof src.inputs[k] !== "object") d.inputs[k] = String(src.inputs[k]);
+  if (Array.isArray(src.cycle)){
+    const cy = src.cycle.filter(r => Array.isArray(r) && r.length >= 10).map(r => r.slice(0, 10).map(x => x === null || x === undefined ? "" : String(x)));
+    if (cy.length) d.cycle = cy;
+  }
+  if (typeof src.tab === "string") d.tab = src.tab;
+  return d;
+}
 function loadState(){
   const d = defaultState();
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.inputs){ Object.assign(d.inputs, s.inputs); if (Array.isArray(s.cycle) && s.cycle.length) d.cycle = s.cycle; if (s.tab) d.tab = s.tab; }
-  } catch(e){}
-  return d;
+  try { return sanitize(JSON.parse(localStorage.getItem(KEY)), d); } catch(e){ return d; }
 }
 function saveState(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
 
@@ -414,12 +430,13 @@ function parseNum(s){
 }
 function validInput(k, v){
   const t = DEF[k][7];
-  if (t === "opt") return true;
   if (!isFinite(v)) return false;
+  if (t === "opt") return v > 0;
   if (t === "pos") return v > 0;
   if (t === "nn") return v >= 0;
   if (t === "eff") return v >= 0.3 && v <= 1;
   if (t === "pct") return v >= 0 && v <= 100;
+  if (t === "pctp") return v > 0 && v <= 100;
   return true;
 }
 function getInputs(){
@@ -428,14 +445,25 @@ function getInputs(){
     const raw = state.inputs[k];
     let v = parseNum(raw);
     if (DEF[k][7] === "opt" && String(raw).trim() === ""){ X[k] = null; continue; }
-    if (!validInput(k, v)){ bad[k] = true; v = DEF[k][2]; }
-    if (DEF[k][7] === "pct") v = v / 100;
+    if (!validInput(k, v)){ bad[k] = true; v = DEF[k][2]; if (v === ""){ X[k] = null; continue; } }
+    if (DEF[k][7] === "pct" || DEF[k][7] === "pctp") v = v / 100;
     X[k] = v;
   }
-  return {X, bad};
+  /* alanlar arası tutarlılık (hesap yapılır, uyarı gösterilir) */
+  const warn = [];
+  if (X.m_b > X.m_y) warn.push("boş ağırlık yüklüden büyük");
+  if (X.v1 <= X.v0) warn.push("hızlanma bitiş hızı başlangıçtan büyük olmalı (kalkış ivmesi ≤ 0)");
+  if (!(X.Vcmin < X.Vc && X.Vc < X.Vcmax)) warn.push("hücre gerilimleri min < nominal < max olmalı");
+  if (X.cTc > X.cTp || X.cPc > X.cPp) warn.push("aday motor S1 değerleri tepe değerlerden büyük");
+  if (X.crr_a >= X.mu) warn.push("arazi Crr ≥ tutunma katsayısı – hiçbir eğim tırmanılamaz");
+  return {X, bad, warn};
 }
 
 /* ------------------------------------------------------------------ hesap motoru */
+/* tork–devir zarfı (motor ve jeneratör modunda simetrik kabul): n ≤ n_taban → T sabit, üstü P sabit, n > n max → 0 */
+const envPk = X => n => n > X.cn * 1.0001 ? 0 : Math.min(X.cTp, n > 0 ? X.cPp * 9550 / n : Infinity);
+const envS1 = X => n => n > X.cn * 1.0001 ? 0 : Math.min(X.cTc, n > 0 ? X.cPc * 9550 / n : Infinity);
+const n2v = (n, it, r) => 2 * Math.PI * r * n / it * 60 / 1000;
 function calc(X){
   const R = {};
   const it1 = X.ia * X.i1, it2 = X.ia * X.i2;
@@ -463,6 +491,9 @@ function calc(X){
     ["Rampadan iniş – sabit hız (beton, yüklü)", X.m_y, 1, -X.egim, X.crr_y, X.v_ramp, 0],
     ["Rampadan inişte durma (beton, yüklü)", X.m_y, 1, -X.egim, X.crr_y, X.v_ramp, R.dec]
   ];
+  /* Aday motorun tork–devir zarfı: taban devire kadar sabit tork, üstünde sabit güç, max devirde biter */
+  R.envPk = envPk(X); R.envS1 = envS1(X);
+  R.nbPk = X.cPp * 9550 / X.cTp; R.nbS1 = X.cPc * 9550 / X.cTc;
   R.sc = SC.map(([name, m, gear, eg, crr, v, a]) => {
     const it = gear === 1 ? it1 : it2, th = Math.atan(eg);
     const Fe = m * G * Math.sin(th), Fr = m * G * Math.cos(th) * crr;
@@ -472,13 +503,15 @@ function calc(X){
     const Tm = Tw >= 0 ? Tw / it / X.eta : Tw / it * X.eta;
     const P = Tm * n / 9550;
     const Pb = P >= 0 ? P / X.eta_mi : P * X.eta_mi;
-    return {name, m, gear, eg, crr, v, a, Fe, Fr, Fa, F, Tw, n, Tm, P, Pb,
-      rpmOk: n <= X.nmax * 1.0001, slipOk: Math.abs(F) <= X.mu * m * G * Math.cos(th)};
+    const rpmOk = n <= X.nmax * 1.0001, Tenv = R.envPk(n);
+    return {name, info: /bilgi/.test(name), m, gear, eg, crr, v, a, Fe, Fr, Fa, F, Tw, n, Tm, P, Pb, Tenv,
+      rpmOk, envOk: Math.abs(Tm) <= Tenv + 1e-9, slipOk: Math.abs(F) <= X.mu * m * G * Math.cos(th)};
   });
   const s = i => R.sc[i - 1];
   const reach = R.sc.filter(x => x.rpmOk);
   R.Treq = Math.max(...reach.map(x => x.Tm));
-  R.Preq = Math.max(s(2).P, s(6).P, s(7).P);
+  /* yalnız ulaşılabilir senaryolar (ulaşılamayan hedef hız ayrıca "ulaşılamayan senaryo" olarak sayılır) */
+  R.Preq = Math.max(...[2, 6, 7].map(s).filter(x => x.rpmOk).map(x => x.P), 0);
   R.Tvmax = s(7).Tm;
   R.nbase = R.Preq * 9550 / R.Treq;
   R.Preq_ramp = s(2).P; R.Preq_road = s(7).P;
@@ -486,26 +519,47 @@ function calc(X){
   R.Tregen = Math.min(s(10).Tm, s(11).Tm); R.Tregen_c = s(10).Tm;
   R.Pregen = Math.min(s(10).Pb, s(11).Pb);
   R.nAsim = R.sc.filter(x => !x.rpmOk).length;
-  R.chk_tin = X.Tin === null ? ["Katalog değeri yok", "warn"] : (R.Treq <= X.Tin ? ["OK", "ok"] : ["AŞIM", "bad"]);
+  R.asimNames = R.sc.map((x, i) => x.rpmOk ? null : (i + 1) + ". " + x.name).filter(Boolean).join(" · ");
+  /* şanzıman girişi hem çekişte hem rejende yüklenir */
+  R.Tgb = Math.max(R.Treq, Math.abs(R.Tregen));
+  R.chk_tin = X.Tin === null ? ["Katalog değeri yok", "warn"]
+    : R.Tgb > X.Tin ? ["AŞIM", "bad"]
+    : X.cTp > X.Tin ? ["OK – aday tepe tork inverterde sınırlanmalı", "warn"] : ["OK", "ok"];
 
   R.etat = X.etav * X.etahm;
   R.Ppump = X.p * X.Q / (600 * R.etat);
   R.Tpump = X.p * X.V / (20 * Math.PI * X.etahm);
   R.npump = X.Q * 1000 / (X.V * X.etav);
 
+  /* Tırmanılabilir eğim: motor torku (tutunma ile sınırlı, düz zemin normal kuvveti) VE rampadaki tutunma
+     (μ·m·g·cosθ ≥ m·g·sinθ + Crr·m·g·cosθ → tanθ ≤ μ − Crr) koşullarının küçüğü */
   const k = Math.min(X.cTp, R.Tslip) * it1 * X.eta / X.r / (X.m_y * G), c = X.crr_a, h = Math.sqrt(1 + c * c);
-  R.cGrade = k >= h ? 1 : Math.tan(Math.asin(k / h) - Math.atan(c));
-  R.cVramp = Math.min(R.vmax1, X.cPp * 1000 * X.eta / s(2).F * 3.6);
-  R.cVrampC = Math.min(R.vmax1, X.cPc * 1000 * X.eta / s(2).F * 3.6);
-  R.cVroad = Math.min(2 * Math.PI * X.r * Math.min(X.cn, X.nmax) / it2 * 60 / 1000, X.cPp * 1000 * X.eta / s(7).F * 3.6);
+  const gMotor = k >= h ? Infinity : (k <= c ? 0 : Math.tan(Math.asin(k / h) - Math.atan(c)));
+  R.cGrade = Math.max(0, Math.min(gMotor, R.grade_slip));
+  R.cGradeLim = gMotor <= R.grade_slip ? "motor torku" : "tutunma";
+  /* Sabit hızda (aerodinamik ihmal → gerekli kuvvet hıza bağlı değil) zarfın izin verdiği en yüksek hız.
+     Gerekli motor torku zarfın sabit-tork kısmını aşıyorsa o hızda hiç ilerlenemez → 0. */
+  const nLim = Math.min(X.cn, X.nmax);
+  const vEnv = (sc, Tmax, Pmax) => {
+    if (sc.Tm <= 0) return n2v(nLim, sc.gear === 1 ? it1 : it2, X.r);
+    if (sc.Tm > Tmax * (1 + 1e-9)) return 0;
+    return n2v(Math.min(nLim, Pmax * 9550 / sc.Tm), sc.gear === 1 ? it1 : it2, X.r);
+  };
+  R.cVramp = vEnv(s(2), X.cTp, X.cPp);
+  R.cVrampC = vEnv(s(2), X.cTc, X.cPc);
+  R.cVroad = vEnv(s(7), X.cTp, X.cPp);
   const ck = (cond, bad) => cond ? ["OK", "ok"] : [bad || "YETERSİZ", "bad"];
   R.cChkT = ck(X.cTp >= R.Treq);
   R.cChkP = ck(X.cPp >= R.Preq);
-  R.cChkR = ck(X.cPc >= R.Preq_road);
+  /* yol max hızında sürekli çalışma: S1 zarfı (tork VE güç) */
+  R.cChkR = ck(s(7).rpmOk && s(7).Tm <= R.envS1(s(7).n) + 1e-9);
   R.cChkN = ck(X.cn >= X.nmax);
   R.cChkS = ck(X.cTp <= R.Tslip, "PATİNAJ – tork kullanılamaz");
-  R.cChkG = ck(X.cTp >= Math.abs(R.Tregen), "YETERSİZ – servis freni");
-  R.cChkGc = ck(X.cTc >= Math.abs(R.Tregen_c), "YETERSİZ – ısınma");
+  /* tüm ulaşılabilir senaryolar tepe zarfı içinde mi (her noktada T ≤ min(Tpk, Ppk·9550/n), n ≤ n max) */
+  const envBad = reach.filter(x => !x.envOk && !x.info);   /* "bilgi" senaryoları (4, 8) inverter güç sınırıyla korunur */
+  R.cChkE = envBad.length ? [envBad.length + " senaryo zarf dışı", "bad"] : ["OK", "ok"];
+  R.cChkG = ck(Math.abs(s(11).Tm) <= R.envPk(s(11).n) + 1e-9 && Math.abs(s(10).Tm) <= R.envPk(s(10).n) + 1e-9, "YETERSİZ – servis freni");
+  R.cChkGc = ck(Math.abs(R.Tregen_c) <= R.envS1(s(10).n) + 1e-9, "YETERSİZ – ısınma");
 
   /* hız–güç */
   R.hp = [];
@@ -513,6 +567,10 @@ function calc(X){
     const va = R.vmax1 * i / 12, vb = R.vmax2 * i / 12;
     R.hp.push({va, pr: s(2).F * va / 3.6 / X.eta / 1000, vb, py: s(7).F * vb / 3.6 / X.eta / 1000, pa: s(8).F * vb / 3.6 / X.eta / 1000});
   }
+  /* aday motorun hıza göre verebildiği güç (vites başına): P = T_zarf(n)·n/9550 */
+  const envCurve = (it, env) => { const pts = [], nEnd = Math.min(X.cn, X.nmax);
+    for (let j = 0; j <= 60; j++){ const n = nEnd * j / 60; pts.push([n2v(n, it, X.r), env(n) * n / 9550]); } return pts; };
+  R.hpEnv = {pk1: envCurve(it1, R.envPk), pk2: envCurve(it2, R.envPk), s11: envCurve(it1, R.envS1), s12: envCurve(it2, R.envS1)};
 
   /* temel hesap (Sheet1 düzeltilmiş) */
   const th = Math.atan(X.egim);
@@ -532,72 +590,109 @@ function calc(X){
   R.base = B;
   return R;
 }
+/* Ardışık (döngü başa sarar) adımların toplam süresi: S1 üstü çalışma bloklarının en uzunu */
+function maxRun(rows, pred){
+  const n = rows.length, flags = rows.map(pred);
+  if (flags.every(Boolean)) return rows.reduce((s, r) => s + r.t, 0);
+  let best = 0, start = flags.findIndex(x => !x);
+  let run = 0;
+  for (let j = 1; j <= n; j++){
+    const i = (start + j) % n;
+    if (flags[i]) { run += rows[i].t; best = Math.max(best, run); } else run = 0;
+  }
+  return best;
+}
 
 function calcCycle(X, R){
   const it1 = X.ia * X.i1, it2 = X.ia * X.i2, etat = X.etav * X.etahm;
+  const envPk = R.envPk, envS1 = R.envS1;
+  const ok = ["OK", "ok"], na = ["Veri yok", "warn"];
   const rows = state.cycle.map(c => {
     const [name, load, gearS, egS, gnd, vaS, vbS, tS, pS, qS] = c;
     const gear = parseNum(gearS) === 2 ? 2 : 1;
     let eg = parseNum(egS) / 100, va = parseNum(vaS), vb = parseNum(vbS), t = parseNum(tS), p = parseNum(pS), q = parseNum(qS);
-    const bad = {eg: !(isFinite(eg) && Math.abs(eg) <= 1), va: !(va >= 0), vb: !(vb >= 0), t: !(t > 0), p: !(p >= 0), q: !(q >= 0)};
-    if (bad.eg) eg = 0; if (bad.va) va = 0; if (bad.vb) vb = 0; if (bad.t) t = 0.1; if (bad.p) p = 0; if (bad.q) q = 0;
+    const bad = {eg: !(isFinite(eg) && Math.abs(eg) <= 1), va: !(va >= 0 && isFinite(va)), vb: !(vb >= 0 && isFinite(vb)), t: !(t > 0 && isFinite(t)), p: !(p >= 0 && isFinite(p)), q: !(q >= 0 && isFinite(q))};
+    if (bad.eg) eg = 0; if (bad.va) va = 0; if (bad.vb) vb = 0; if (bad.p) p = 0; if (bad.q) q = 0;
+    /* süresi geçersiz adım döngüden çıkarılır (önceden 0,1 s varsayılıyordu → sahte ivme/tepe değer) */
+    const skip = bad.t; if (skip) t = 0;
     const it = gear === 1 ? it1 : it2;
     const m = load === "Boş" ? X.m_b : X.m_y;
     const crr = gnd === "Yol" ? X.crr_y : X.crr_a;
-    const a = (vb - va) / 3.6 / t;
+    const a = skip ? 0 : (vb - va) / 3.6 / t;
     const th = Math.atan(eg);
     const meq = m + (X.Jm * it * it + X.nw * X.Jw) / (X.r * X.r);
+    /* duran araç (iki hız 0): çekiş 0 — eğimde park freniyle tutulduğu varsayılır */
     const F = (va === 0 && vb === 0) ? 0 : m * G * Math.sin(th) + m * G * Math.cos(th) * crr + meq * a;
     const Tm = F >= 0 ? F * X.r / it / X.eta : F * X.r / it * X.eta;
     const conv = 1 / 3.6 / X.r * 60 / (2 * Math.PI) * it;
     const navg = (va + vb) / 2 * conv, nmx = Math.max(va, vb) * conv;
     const Pavg = Tm * navg / 9550, Ppk = Tm * nmx / 9550;
+    /* sabit deplasmanlı pompa, devri ayarlı motor: debi 0 → motor durur (tork 0); basınç 0 → yüksüz dönüş (kayıplar ihmal) */
     const Tp = q > 0 ? p * X.V / (20 * Math.PI * X.etahm) : 0;
     const np = q > 0 ? q * 1000 / (X.V * X.etav) : 0;
     const Pp = p * q / (600 * etat);
     const dc = P => P >= 0 ? P / X.eta_mi : P * X.eta_mi;
     const Pb = dc(Pavg) + Pp / X.eta_mi + X.aux;
     const Pbpk = dc(Ppk) + Pp / X.eta_mi + X.aux;
-    return {gear, eg, va, vb, t, p, q, bad, m, crr, a, F, Tm, navg, nmx, Pavg, Ppk, rpmOk: nmx <= X.nmax * 1.0001, Tp, np, Pp, Pb, Pbpk, E: Pb * t / 3.6};
+    /* zarf: tork sabit, devir adım içinde değişir → en kötü nokta max devirdir */
+    const tEnv = envPk(nmx), tS1 = envS1(nmx), pEnv = envPk(np), pS1 = envS1(np);
+    const tSt = nmx > X.nmax * 1.0001 || Math.abs(Tm) > tEnv + 1e-9 ? "bad" : Math.abs(Tm) > tS1 + 1e-9 ? "s2" : "ok";
+    const pSt = Tp > pEnv + 1e-9 || (np > 0 && np > X.cn * 1.0001) ? "bad" : Tp > pS1 + 1e-9 ? "s2" : "ok";
+    return {gear, eg, va, vb, t, p, q, bad, skip, m, crr, a, F, Tm, navg, nmx, Pavg, Ppk, rpmOk: nmx <= X.nmax * 1.0001, tEnv, tSt, pEnv, pSt,
+      Tp, np, Pp, Pb, Pbpk, Ereg: skip ? 0 : -Math.min(dc(Pavg), 0) * t / 3.6, E: Pb * t / 3.6};
   });
   const C = {rows};
-  const sum = f => rows.reduce((s, r) => s + f(r), 0);
-  C.tc = sum(r => r.t); C.nc = 3600 / C.tc;
-  C.tTpk = Math.max(...rows.map(r => Math.abs(r.Tm)));
-  C.tTrms = Math.sqrt(sum(r => r.Tm * r.Tm * r.t) / C.tc);
-  C.tPpk = Math.max(...rows.map(r => r.Ppk));
-  C.tPavg = sum(r => r.Pavg * r.t) / C.tc;
-  const nOver = rows.filter(r => !r.rpmOk).length;
-  C.tChkT = X.cTp >= C.tTpk ? ["OK", "ok"] : ["AŞIM", "bad"];
-  C.tChkR = C.tTrms <= X.cTc ? ["OK", "ok"] : ["AŞIM – ısınma", "bad"];
-  C.tChkN = nOver === 0 ? ["OK", "ok"] : [nOver + " adım AŞIM", "bad"];
-  C.pTpk = Math.max(...rows.map(r => r.Tp));
-  C.pnpk = Math.max(...rows.map(r => r.np));
-  C.pPpk = Math.max(...rows.map(r => r.Pp));
-  const ipk = rows.findIndex(r => r.Pp === C.pPpk);
-  C.ptpk = rows[ipk].t;
-  C.pTrms = Math.sqrt(sum(r => r.Tp * r.Tp * r.t) / C.tc);
-  C.pTav = Math.min(X.cTp, X.cPp * 9550 / Math.max(C.pnpk, 1));
-  C.pChkN = C.pnpk <= X.cn ? ["OK", "ok"] : ["AŞIM", "bad"];
-  C.pChkT = C.pTpk <= C.pTav ? ["OK", "ok"] : ["AŞIM", "bad"];
-  const over = C.pTpk > X.cTc || C.pPpk > X.cPc;
-  C.pChk40 = !over ? ["OK – S1 içinde", "ok"] : (C.ptpk <= X.cTdur ? ["OK – S1 üstü, süre izin içinde", "ok"] : ["AŞIM – süre tepe izninden uzun", "bad"]);
-  C.pChkR = C.pTrms <= X.cTc ? ["OK", "ok"] : ["AŞIM – ısınma", "bad"];
+  const R2 = rows.filter(r => !r.skip);
+  C.nSkip = rows.length - R2.length;
+  const sum = f => R2.reduce((s, r) => s + f(r), 0);
+  const mx = f => R2.length ? Math.max(...R2.map(f)) : NaN;
+  C.tc = sum(r => r.t); C.valid = C.tc > 0;
+  C.nc = C.valid ? 3600 / C.tc : NaN;
+  C.tTpk = mx(r => Math.abs(r.Tm));
+  C.tTrms = C.valid ? Math.sqrt(sum(r => r.Tm * r.Tm * r.t) / C.tc) : NaN;
+  C.tPpk = mx(r => r.Ppk);
+  C.tPavg = C.valid ? sum(r => r.Pavg * r.t) / C.tc : NaN;
+  const nOver = R2.filter(r => !r.rpmOk).length, nEnv = R2.filter(r => r.tSt === "bad").length;
+  C.tChkT = !C.valid ? na : nEnv === 0 ? ok : [nEnv + " adım zarf dışı", "bad"];
+  C.tChkR = !C.valid ? na : C.tTrms <= X.cTc ? ok : ["AŞIM – ısınma", "bad"];
+  C.tChkN = !C.valid ? na : nOver === 0 ? ok : [nOver + " adım AŞIM", "bad"];
+  /* S1 üstü ardışık çalışma süresi ≤ katalog tepe süresi (S2) */
+  C.tS2 = maxRun(R2, r => r.tSt !== "ok");
+  C.tChkS2 = !C.valid ? na : C.tS2 === 0 ? ["OK – S1 içinde", "ok"] : C.tS2 <= X.cTdur ? ["OK – S1 üstü " + f(C.tS2, 0) + " s ≤ izin", "ok"] : ["AŞIM – S1 üstü " + f(C.tS2, 0) + " s", "bad"];
+  C.pTpk = mx(r => r.Tp);
+  C.pnpk = mx(r => r.np);
+  C.pPpk = mx(r => r.Pp);
+  C.pTrms = C.valid ? Math.sqrt(sum(r => r.Tp * r.Tp * r.t) / C.tc) : NaN;
+  const iT = R2.findIndex(r => r.Tp === C.pTpk);
+  C.pTav = iT >= 0 ? R2[iT].pEnv : NaN;   /* tepe pompa torku adımındaki devirde verilebilen tork */
+  C.pChkN = !C.valid ? na : C.pnpk <= X.cn ? ok : ["AŞIM", "bad"];
+  const pBad = R2.filter(r => r.pSt === "bad").length;
+  C.pChkT = !C.valid ? na : pBad === 0 ? ok : [pBad + " adım zarf dışı", "bad"];
+  C.pS2 = maxRun(R2, r => r.pSt !== "ok");
+  C.pChk40 = !C.valid ? na : C.pS2 === 0 ? ["OK – S1 içinde", "ok"] : (C.pS2 <= X.cTdur ? ["OK – S1 üstü " + f(C.pS2, 0) + " s ≤ izin", "ok"] : ["AŞIM – S1 üstü " + f(C.pS2, 0) + " s", "bad"]);
+  C.pChkR = !C.valid ? na : C.pTrms <= X.cTc ? ok : ["AŞIM – ısınma", "bad"];
   C.Vn = X.ns * X.Vc; C.Vlo = X.ns * X.Vcmin; C.Vhi = X.ns * X.Vcmax;
   C.Ah = X.Ebat * 1000 / C.Vn; C.Euse = X.Ebat * X.soc;
-  C.Ecyc = sum(r => r.E); C.Ereg = -sum(r => Math.min(r.E, 0));
-  C.Pavg = C.Ecyc * 3.6 / C.tc;
-  C.hrun = C.Euse / C.Pavg; C.ncyc = C.Euse * 1000 / C.Ecyc;
+  C.Ecyc = sum(r => r.E); C.Ereg = sum(r => r.Ereg);
+  C.Pavg = C.valid ? C.Ecyc * 3.6 / C.tc : NaN;
+  /* net enerji ≤ 0 olan döngü (ör. hep iniş) bataryayı boşaltmaz → süre sonsuz */
+  C.hrun = C.Pavg > 0 ? C.Euse / C.Pavg : (C.valid ? Infinity : NaN);
+  C.ncyc = C.Ecyc > 0 ? C.Euse * 1000 / C.Ecyc : (C.valid ? Infinity : NaN);
   C.Eshift = C.Pavg * X.shift * X.util + X.aux * X.shift * (1 - X.util);
-  C.chkShift = C.Eshift <= C.Euse ? ["OK – vardiya sonu SOC ≈ %" + Math.round((1 - C.Eshift / X.Ebat) * 100), "ok"] : ["YETERSİZ – ara şarj gerekir", "bad"];
-  C.Ppk = Math.max(...rows.map(r => r.Pbpk));
-  C.Ipk = C.Ppk * 1000 / C.Vlo; C.Cpk = C.Ipk / C.Ah;
-  C.Iavg = C.Pavg * 1000 / C.Vn;
-  C.chkCpk = C.Cpk <= X.Cdpk ? ["OK", "ok"] : ["AŞIM", "bad"];
-  C.chkCav = C.Iavg / C.Ah <= X.Cdc ? ["OK", "ok"] : ["AŞIM", "bad"];
-  C.Pchg = Math.max(-Math.min(...rows.map(r => r.Pbpk)), -R.Pregen);
-  C.Ichg = C.Pchg * 1000 / C.Vhi;
-  C.chkChg = C.Ichg / C.Ah <= X.Cchg ? ["OK", "ok"] : ["AŞIM – fazlası servis freni", "bad"];
+  C.chkShift = !C.valid ? na : C.Eshift <= C.Euse
+    ? ["OK – vardiyada SOC'nin %" + Math.round(Math.max(C.Eshift, 0) / X.Ebat * 100) + "'i kullanılır", "ok"]
+    : ["YETERSİZ – " + f(C.Eshift - C.Euse, 0) + " kWh ara şarj", "bad"];
+  C.Ppk = mx(r => r.Pbpk);
+  /* deşarj: en kötü durum min gerilimde (akım en büyük) */
+  C.Ipk = Math.max(C.Ppk, 0) * 1000 / C.Vlo; C.Cpk = C.Ipk / C.Ah;
+  C.Iavg = Math.max(C.Pavg, 0) * 1000 / C.Vn;
+  C.chkCpk = !C.valid ? na : C.Cpk <= X.Cdpk ? ok : ["AŞIM", "bad"];
+  C.chkCav = !C.valid ? na : C.Iavg / C.Ah <= X.Cdc ? ok : ["AŞIM", "bad"];
+  /* rejen: döngüdeki en büyük şarj gücü ile senaryo 11 (inişte durma) karşılaştırılır.
+     Akım nominal gerilimde hesaplanır: LFP platosunda şarj gerilimi ~3,2–3,4 V; şarj sonu 3,65 V ile hesaplamak akımı ~%14 küçük gösterir */
+  C.Pchg = Math.max(R2.length ? mx(r => -r.Pbpk) : 0, -R.Pregen, 0);
+  C.Ichg = C.Pchg * 1000 / C.Vn;
+  C.chkChg = C.Ichg / C.Ah <= X.Cchg ? ok : ["AŞIM – fazlası servis freni", "bad"];
   return C;
 }
 
@@ -610,6 +705,7 @@ function f(v, d = 1){
   return s === "-0" || /^-0[,]?0*$/.test(s) ? s.replace("-", "") : s;
 }
 const pct = (v, d = 0) => isFinite(v) ? (v < -1e-9 ? "-%" + f(-v * 100, d) : "%" + f(v * 100, d)) : "—";
+const vtxt = v => !isFinite(v) ? "—" : v > 0 ? f(v, 1) : '<span style="color:var(--bad)">0 · tork az</span>';
 const badge = st => `<span class="badge b-${st[1]}">${st[0]}</span>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function rl(rows){
@@ -617,7 +713,7 @@ function rl(rows){
     if (typeof r === "string") return `<div class="sub">${r}</div>`;
     const [label, val, unit, key, title] = r;
     const v = Array.isArray(val) ? badge(val) : `${val}${unit ? `<small>${unit}</small>` : ""}`;
-    return `<div class="l${key ? " key" : ""}"${title ? ` title="${esc(title)}"` : ""}>${label}</div><div class="r${key ? " key" : ""}">${v}</div>`;
+    return `<div class="l${key ? " key" : ""}" title="${esc(title ? label + " — " + title : label)}">${label}</div><div class="r${key ? " key" : ""}">${v}</div>`;
   }).join("");
 }
 
@@ -642,10 +738,10 @@ function buildInputs(){
 /* ------------------------------------------------------------------ iş döngüsü tablosu */
 function buildCycle(){
   const T = document.getElementById("cyTable");
-  const head = `<thead><tr><th colspan="11" class="grp" style="color:var(--in-fg)">Adımlar · düzenlenebilir</th><th colspan="6" class="grp" style="color:var(--s1)">Çekiş motoru</th><th colspan="3" class="grp" style="color:var(--s2)">Pompa motoru</th><th colspan="2" class="grp">Batarya</th><th></th></tr>
+  const head = `<thead><tr><th colspan="11" class="grp" style="color:var(--in-fg)">Adımlar · düzenlenebilir</th><th colspan="6" class="grp" style="color:var(--s1)">Çekiş motoru</th><th colspan="4" class="grp" style="color:var(--s2)">Pompa motoru</th><th colspan="2" class="grp">Batarya</th><th></th></tr>
   <tr><th>#</th><th>Adım</th><th>Yük</th><th>Vites</th><th>Eğim %</th><th>Zemin</th><th>v başl.<br>km/h</th><th>v bitiş<br>km/h</th><th>Süre<br>s</th><th>Basınç<br>bar</th><th>Debi<br>l/dk</th>
-  <th>Tork<br>Nm</th><th>Ort. devir<br>rpm</th><th>Max devir<br>rpm</th><th>Ort. güç<br>kW</th><th>Tepe güç<br>kW</th><th>Devir</th>
-  <th>Tork<br>Nm</th><th>Devir<br>rpm</th><th>Güç<br>kW</th><th>Ort. güç<br>kW</th><th>Enerji<br>Wh</th><th></th></tr></thead>`;
+  <th>Tork<br>Nm</th><th>Ort. devir<br>rpm</th><th>Max devir<br>rpm</th><th>Ort. güç<br>kW</th><th>Tepe güç<br>kW</th><th title="OK: S1 içinde · S2: S1 üstü, tepe zarf içinde (süre sınırlı) · AŞIM: tepe zarf veya devir aşımı">Zarf</th>
+  <th>Tork<br>Nm</th><th>Devir<br>rpm</th><th>Güç<br>kW</th><th title="OK: S1 içinde · S2: S1 üstü (süre sınırlı) · AŞIM: tepe zarf/devir aşımı">Zarf</th><th>Ort. güç<br>kW</th><th>Enerji<br>Wh</th><th></th></tr></thead>`;
   const COLN = ["ad", "yük", "vites", "eğim %", "zemin", "başlangıç hızı km/h", "bitiş hızı km/h", "süre s", "basınç bar", "debi l/dk"];
   const al = (i, j) => `aria-label="Adım ${i + 1} ${COLN[j]}"`;
   const sel = (i, j, opts, v) => `<select class="v" data-i="${i}" data-j="${j}" ${al(i, j)}>${opts.map(o => `<option${String(o) === String(v) ? " selected" : ""}>${o}</option>`).join("")}</select>`;
@@ -655,7 +751,7 @@ function buildCycle(){
     <td>${sel(i, 1, ["Yüklü", "Boş"], c[1])}</td><td>${sel(i, 2, [1, 2], c[2])}</td><td>${inp(i, 3, c[3], 54)}</td><td>${sel(i, 4, ["Arazi", "Yol"], c[4])}</td>
     <td>${inp(i, 5, c[5], 50)}</td><td>${inp(i, 6, c[6], 50)}</td><td>${inp(i, 7, c[7], 50)}</td><td>${inp(i, 8, c[8], 54)}</td><td>${inp(i, 9, c[9], 54)}</td>
     <td class="key" data-o="Tm"></td><td data-o="navg"></td><td data-o="nmx"></td><td data-o="Pavg"></td><td data-o="Ppk"></td><td class="c" data-o="rpm"></td>
-    <td class="key" data-o="Tp" style="color:var(--s2)"></td><td data-o="np"></td><td data-o="Pp"></td><td data-o="Pb"></td><td data-o="E"></td>
+    <td class="key" data-o="Tp" style="color:var(--s2)"></td><td data-o="np"></td><td data-o="Pp"></td><td class="c" data-o="pz"></td><td data-o="Pb"></td><td data-o="E"></td>
     <td><button class="del" data-del="${i}" title="Adımı sil" aria-label="Adım ${i + 1}'i sil">×</button></td></tr>`).join("");
   T.innerHTML = head + `<tbody>${body}</tbody>`;
   T.querySelectorAll(".v").forEach(el => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
@@ -682,18 +778,22 @@ function lineChart(svg, W, H, series, hlines, xmax, ymax, xl, yl){
   s += `<line class="axis" x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${m.t + h}"/><line class="axis" x1="${m.l}" x2="${m.l + w}" y1="${m.t + h}" y2="${m.t + h}"/>`;
   s += `<text x="${m.l + w / 2}" y="${H - 6}" text-anchor="middle">${xl}</text><text transform="translate(13 ${m.t + h / 2}) rotate(-90)" text-anchor="middle">${yl}</text>`;
   hlines.forEach(([y, col]) => { if (y <= ymax) s += `<line x1="${m.l}" x2="${m.l + w}" y1="${Y(y)}" y2="${Y(y)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="6 4"/>`; });
-  series.forEach(([pts, col]) => {
-    s += `<polyline fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(([x, y]) => `${X(x).toFixed(1)},${Y(Math.min(y, ymax * 1.02)).toFixed(1)}`).join(" ")}"/>`;
+  series.forEach(([pts, col, dash, sw]) => {
+    pts = pts.filter(([x, y]) => isFinite(x) && isFinite(y) && x <= xmax * 1.0001);
+    if (pts.length < 2) return;
+    s += `<polyline fill="none" stroke="${col}" stroke-width="${sw || 2.5}"${dash ? ` stroke-dasharray="${dash}"` : ""} stroke-linejoin="round" points="${pts.map(([x, y]) => `${X(x).toFixed(1)},${Y(Math.min(y, ymax * 1.02)).toFixed(1)}`).join(" ")}"/>`;
   });
   svg.innerHTML = s;
 }
 function barChart(svg, W, H, a, b, hline){
   const m = {l:46, r:8, t:10, b:30}, w = W - m.l - m.r, h = H - m.t - m.b;
-  const ymax = niceMax(Math.max(...a, ...b, hline, 1)), ymin = Math.min(0, ...a, ...b);
-  const ymn = ymin < 0 ? -niceMax(-ymin) : 0, span = ymax - ymn;
+  const fin = v => isFinite(v) ? v : 0;
+  a = a.map(fin); b = b.map(fin);
+  const hi = Math.max(...a, ...b, hline, 1), lo = Math.min(0, ...a, ...b);
+  const step = niceMax((hi - lo) / 5), ymax = Math.ceil(hi / step) * step, ymn = Math.floor(lo / step) * step, span = ymax - ymn;
   const Y = y => m.t + h - (y - ymn) / span * h;
   let s = "";
-  for (let i = 0; i <= 4; i++){ const yv = ymn + span * i / 4; s += `<line class="grid" x1="${m.l}" x2="${m.l + w}" y1="${Y(yv)}" y2="${Y(yv)}"/><text x="${m.l - 5}" y="${Y(yv) + 4}" text-anchor="end">${f(yv, 0)}</text>`; }
+  for (let yv = ymn; yv <= ymax + step / 2; yv += step){ s += `<line class="grid" x1="${m.l}" x2="${m.l + w}" y1="${Y(yv)}" y2="${Y(yv)}"/><text x="${m.l - 5}" y="${Y(yv) + 4}" text-anchor="end">${f(yv, 0)}</text>`; }
   const n = a.length, gw = w / n, bw = Math.min(14, gw * 0.36);
   a.forEach((v, i) => {
     const cx = m.l + gw * (i + 0.5);
@@ -724,15 +824,20 @@ function stepKey(e, el, dec, store){
 const prevKpi = {};
 function update(){
   const banner = document.getElementById("errBanner");
-  try { render(); banner.hidden = true; }
+  try {
+    const msgs = render();
+    banner.className = "err-banner warn"; banner.textContent = msgs.length ? "Uyarı: " + msgs.join(" · ") : "";
+    banner.hidden = !msgs.length;
+  }
   catch (err) {
+    banner.className = "err-banner";
     console.error(err);
     banner.textContent = "Hesap yapılamadı: " + err.message + " — girdileri kontrol edin veya 'Varsayılanlar' ile sıfırlayın.";
     banner.hidden = false;
   }
 }
 function render(){
-  const {X, bad} = getInputs();
+  const {X, bad, warn} = getInputs();
   document.querySelectorAll("#p-girdiler input.v").forEach(el => el.classList.toggle("invalid", !!bad[el.dataset.k]));
   const R = calc(X), C = calcCycle(X, R);
   window.__R = R; window.__C = C;
@@ -749,19 +854,21 @@ function render(){
     ["Max devirde gerekli tork", f(R.Tvmax, 0), "Nm"],
     ["Tutunma sınırı motor torku", f(R.Tslip, 0), "Nm"],
     ["Rejen fren torku (inişte durma)", f(R.Tregen, 0), "Nm"],
-    ["Ulaşılamayan senaryo", f(R.nAsim, 0), "adet"],
+    ["Ulaşılamayan senaryo", f(R.nAsim, 0), "adet", false, R.asimNames],
     ["Şanzıman giriş torku", R.chk_tin],
     "Aday motor",
-    ["Tırmanılabilir max eğim", pct(R.cGrade, 1), "", true],
-    ["Rampada hız – tepe / S1 güç", f(R.cVramp, 1) + " / " + f(R.cVrampC, 1), "km/h"],
+    ["Tırmanılabilir max eğim", pct(R.cGrade, 1), "", true, "Sınırlayan: " + R.cGradeLim],
+    ["Rampada hız – tepe / S1 zarf", vtxt(R.cVramp) + " / " + vtxt(R.cVrampC), "km/h", false, "0 = gereken tork bu zarfın torkunu aşıyor, hedef eğim bu modda tırmanılamaz"],
     ["Tepe tork / tepe güç", `${badge(R.cChkT)} ${badge(R.cChkP)}`, ""],
+    ["Tork–devir zarfı (senaryolar)", R.cChkE],
     ["Yol S1 güç · max devir", `${badge(R.cChkR)} ${badge(R.cChkN)}`, ""],
     ["Tutunma sınırı içinde mi?", R.cChkS],
     ["İniş: durma / uzun iniş S1", `${badge(R.cChkG)} ${badge(R.cChkGc)}`, ""],
     "İş döngüsü · batarya",
     ["Çekiş / pompa RMS tork", f(C.tTrms, 0) + " / " + f(C.pTrms, 0), "Nm"],
-    ["Pompa: tam hidrolik adım", C.pChk40],
-    ["Tek şarjla kesintisiz çalışma", f(C.hrun, 1), "h", true],
+    ["Çekiş: S1 üstü süre (S2)", C.tChkS2],
+    ["Pompa: S1 üstü süre (S2)", C.pChk40],
+    ["Tek şarjla kesintisiz çalışma", C.hrun === Infinity ? "∞" : f(C.hrun, 1), "h", true],
     ["Vardiya tek şarjla?", C.chkShift],
     ["Tepe deşarj / rejen akımı", f(C.Ipk, 0) + " / " + f(C.Ichg, 0), "A"]
   ]);
@@ -781,7 +888,7 @@ function render(){
   ]);
   document.getElementById("req").innerHTML = rl([
     ["Gerekli tepe tork", f(R.Treq, 0), "Nm", true, "Ulaşılabilir senaryoların en büyüğü"],
-    ["Gerekli tepe güç", f(R.Preq, 1), "kW", true, "Senaryo 2, 6, 7"],
+    ["Gerekli tepe güç", f(R.Preq, 1), "kW", true, "Senaryo 2, 6, 7 (yalnız ulaşılabilir olanlar)"],
     ["Max devirde gerekli tork", f(R.Tvmax, 0), "Nm", true, "Senaryo 7"],
     ["Önerilen taban devir", f(R.nbase, 0), "rpm", true, "Tepe güç / tepe tork"],
     ["Rampada sabit hız gücü", f(R.Preq_ramp, 1), "kW"],
@@ -790,17 +897,20 @@ function render(){
     ["Rejen fren torku (durma)", f(R.Tregen, 0), "Nm", true],
     ["Rampa inişi sabit hız torku", f(R.Tregen_c, 0), "Nm"],
     ["Rejen güç (bataryaya)", f(R.Pregen, 1), "kW"],
-    ["Ulaşılamayan senaryo", f(R.nAsim, 0), "adet"],
+    ["Ulaşılamayan senaryo", f(R.nAsim, 0), "adet", false, R.asimNames],
+    ["Şanzıman giriş torku (max çekiş/rejen)", f(R.Tgb, 0), "Nm"],
     ["Şanzıman giriş torku", R.chk_tin]
   ]);
   document.getElementById("cand").innerHTML = rl([
-    ["Tırmanılabilir max eğim", pct(R.cGrade, 1), "", true, "Sabit hız, arazi Crr, tutunma sınırı dahil"],
-    ["Rampada hız – tepe güç", f(R.cVramp, 1), "km/h", true],
-    ["Rampada hız – S1 güç", f(R.cVrampC, 1), "km/h", true],
-    ["Yolda max hız (yüklü)", f(R.cVroad, 1), "km/h", true],
+    ["Tırmanılabilir max eğim", pct(R.cGrade, 1), "", true, "Sabit hız, yüklü, arazi Crr; sınırlayan: " + R.cGradeLim],
+    ["Taban devir – tepe / S1", f(R.nbPk, 0) + " / " + f(R.nbS1, 0), "rpm", false, "Güç / tork: bu devrin altında tork sabit, üstünde güç sabit"],
+    ["Rampada hız – tepe zarf", vtxt(R.cVramp), "km/h", true, "Hedef eğimde, tepe tork/güç zarfıyla ulaşılabilen sabit hız (0 = tork yetersiz)"],
+    ["Rampada hız – S1 zarf", vtxt(R.cVrampC), "km/h", true, "Hedef eğimde sürekli (S1) çalışılabilen hız (0 = S1 tork yetersiz, yalnız S2 süresince)"],
+    ["Yolda max hız (yüklü)", vtxt(R.cVroad), "km/h", true],
     ["Tepe tork yeterli mi?", R.cChkT],
     ["Tepe güç yeterli mi?", R.cChkP],
-    ["Yol için S1 güç?", R.cChkR],
+    ["Tork–devir zarfı (tüm senaryolar)", R.cChkE, "", false, "Her ulaşılabilir senaryoda |T| ≤ min(T tepe, P tepe·9550/n)"],
+    ["Yol max hızı S1 zarfında?", R.cChkR],
     ["Max devir yeterli mi?", R.cChkN],
     ["Tutunma sınırı içinde mi?", R.cChkS],
     ["İnişte durma freni?", R.cChkG],
@@ -812,12 +922,12 @@ function render(){
     ["Pompa motoru torku", f(R.Tpump, 0), "Nm", true],
     ["Gerekli pompa devri", f(R.npump, 0), "rpm", true]
   ]);
-  const sh = ["#", "Senaryo", "Kütle kg", "Vites", "Eğim", "Crr", "Hız km/h", "İvme m/s²", "F eğim N", "F yuv. N", "F ivme N", "F toplam N", "Teker torku Nm", "Motor devri rpm", "Motor torku Nm", "Motor gücü kW", "Batarya gücü kW", "Devir", "Tutunma"];
+  const sh = ["#", "Senaryo", "Kütle kg", "Vites", "Eğim", "Crr", "Hız km/h", "İvme m/s²", "F eğim N", "F yuv. N", "F ivme N", "F toplam N", "Teker torku Nm", "Motor devri rpm", "Motor torku Nm", "Motor gücü kW", "Batarya gücü kW", "Aday zarf Nm", "Devir", "Zarf", "Tutunma"];
   document.getElementById("scTable").innerHTML = `<thead><tr>${sh.map((h, i) => `<th${i === 1 ? ' style="text-align:left"' : ""}>${h.replace(/ (N|Nm|rpm|kW|kg|km\/h|m\/s²)$/, "<br>$1")}</th>`).join("")}</tr></thead><tbody>` +
     R.sc.map((x, i) => `<tr><td class="c" style="color:var(--muted)">${i + 1}</td><td class="txt">${x.name}</td><td>${f(x.m, 0)}</td><td class="c">${x.gear}</td><td>${pct(x.eg)}</td><td>${f(x.crr, 3)}</td><td>${f(x.v, 1)}</td><td>${f(x.a, 3)}</td>
       <td>${f(x.Fe, 0)}</td><td>${f(x.Fr, 0)}</td><td>${f(x.Fa, 0)}</td><td>${f(x.F, 0)}</td><td>${f(x.Tw, 0)}</td><td>${f(x.n, 0)}</td>
-      <td class="key${x.Tm < 0 ? " neg" : ""}">${f(x.Tm, 0)}</td><td class="key${x.P < 0 ? " neg" : ""}">${f(x.P, 1)}</td><td>${f(x.Pb, 1)}</td>
-      <td class="c">${badge(x.rpmOk ? ["OK", "ok"] : ["AŞIM – ulaşılamaz", "bad"])}</td><td class="c">${badge(x.slipOk ? ["OK", "ok"] : ["PATİNAJ", "bad"])}</td></tr>`).join("") + "</tbody>";
+      <td class="key${x.Tm < 0 ? " neg" : ""}">${f(x.Tm, 0)}</td><td class="key${x.P < 0 ? " neg" : ""}">${f(x.P, 1)}</td><td>${f(x.Pb, 1)}</td><td>${f(x.Tenv, 0)}</td>
+      <td class="c">${badge(x.rpmOk ? ["OK", "ok"] : ["AŞIM – ulaşılamaz", "bad"])}</td><td class="c">${x.rpmOk ? badge(x.envOk ? ["OK", "ok"] : x.info ? ["Sınırlı (bilgi)", "warn"] : ["AŞIM", "bad"]) : "—"}</td><td class="c">${badge(x.slipOk ? ["OK", "ok"] : ["PATİNAJ", "bad"])}</td></tr>`).join("") + "</tbody>";
   document.getElementById("scTable").querySelectorAll("td:first-child").forEach(td => td.style.textAlign = "center");
   document.getElementById("scTable").querySelectorAll("td.txt").forEach(td => td.style.textAlign = "left");
 
@@ -827,8 +937,10 @@ function render(){
     const tr = T.querySelector(`tr[data-row="${i}"]`); if (!tr) return;
     const set = (o, v, cls) => { const td = tr.querySelector(`[data-o="${o}"]`); td.innerHTML = v; if (cls !== undefined) td.classList.toggle("neg", cls); };
     set("Tm", f(r.Tm, 0), r.Tm < 0); set("navg", f(r.navg, 0)); set("nmx", f(r.nmx, 0)); set("Pavg", f(r.Pavg, 1), r.Pavg < 0); set("Ppk", f(r.Ppk, 1), r.Ppk < 0);
-    set("rpm", badge(r.rpmOk ? ["OK", "ok"] : ["AŞIM", "bad"]));
-    set("Tp", f(r.Tp, 0)); set("np", f(r.np, 0)); set("Pp", f(r.Pp, 1)); set("Pb", f(r.Pb, 1), r.Pb < 0); set("E", f(r.E, 0), r.E < 0);
+    const zb = st => badge(st === "ok" ? ["OK", "ok"] : st === "s2" ? ["S2", "warn"] : ["AŞIM", "bad"]);
+    set("rpm", r.skip ? badge(["Geçersiz", "bad"]) : zb(r.tSt));
+    set("Tp", f(r.Tp, 0)); set("np", f(r.np, 0)); set("Pp", f(r.Pp, 1)); set("pz", r.skip ? "—" : (r.q > 0 ? zb(r.pSt) : "—"));
+    tr.classList.toggle("skip", r.skip); set("Pb", f(r.Pb, 1), r.Pb < 0); set("E", f(r.E, 0), r.E < 0);
     const map = {3: "eg", 5: "va", 6: "vb", 7: "t", 8: "p", 9: "q"};
     tr.querySelectorAll("input.v").forEach(el => { const k = map[el.dataset.j]; if (k) el.classList.toggle("invalid", !!r.bad[k]); });
   });
@@ -840,45 +952,48 @@ function render(){
     ["RMS (termal) tork", f(C.tTrms, 0), "Nm", true, "√(Σ T²·t / Σ t) – S1 tork ile karşılaştırılır"],
     ["Tepe güç", f(C.tPpk, 1), "kW"],
     ["Ortalama mekanik güç", f(C.tPavg, 1), "kW"],
-    ["Tepe tork ≤ aday tepe?", C.tChkT],
+    ["Tork–devir zarfı içinde mi?", C.tChkT, "", false, "Her adımda |T| ≤ tepe zarf (max devirde)"],
     ["RMS ≤ aday S1? (termal)", C.tChkR],
+    ["S1 üstü ardışık süre ≤ S2?", C.tChkS2],
     ["Devir aşımı", C.tChkN]
   ]);
   document.getElementById("cyPump").innerHTML = rl([
     ["Tepe pompa torku", f(C.pTpk, 0), "Nm", true],
     ["Tepe pompa devri", f(C.pnpk, 0), "rpm", true],
     ["Tepe pompa gücü", f(C.pPpk, 1), "kW", true],
-    ["Tam hidrolik adım süresi", f(C.ptpk, 0), "s", true],
+    ["S1 üstü ardışık süre", f(C.pS2, 0), "s", true, "Ardışık adımlar toplanır (döngü başa sarar)"],
     ["RMS (termal) tork", f(C.pTrms, 0), "Nm", true],
-    ["Bu devirde verilebilen tork", f(C.pTav, 0), "Nm", false, "min(tepe tork, tepe güç·9550/n)"],
+    ["Tepe tork devrinde verilebilen", f(C.pTav, 0), "Nm", false, "min(tepe tork, tepe güç·9550/n)"],
     ["Devir ≤ motor max?", C.pChkN],
-    ["Tepe tork karşılanıyor mu?", C.pChkT],
-    ["Tam hidrolik: S1 / süre", C.pChk40],
+    ["Tork–devir zarfı içinde mi?", C.pChkT],
+    ["S1 üstü süre ≤ S2?", C.pChk40],
     ["RMS ≤ aday S1? (termal)", C.pChkR]
   ]);
   document.getElementById("cyBat").innerHTML = rl([
     ["Nominal / min / max gerilim", `${f(C.Vn, 1)} / ${f(C.Vlo, 0)} / ${f(C.Vhi, 0)}`, "V", true],
     ["Kapasite · kullanılabilir", `${f(C.Ah, 1)} Ah · ${f(C.Euse, 1)}`, "kWh"],
     ["Döngü başına enerji (net)", f(C.Ecyc, 0), "Wh", true],
-    ["Rejenle geri kazanılan", f(C.Ereg, 0), "Wh"],
+    ["Rejenle geri kazanılan", f(C.Ereg, 0), "Wh", false, "Çekiş motorunun rejen enerjisi (bataryaya, η motor+inv dahil)"],
     ["Döngü ort. batarya gücü", f(C.Pavg, 1), "kW"],
-    ["Tek şarjla çalışma · döngü", `${f(C.hrun, 1)} h · ${f(C.ncyc, 0)}`, "", true],
+    ["Tek şarjla çalışma · döngü", `${C.hrun === Infinity ? "∞" : f(C.hrun, 1)} h · ${C.ncyc === Infinity ? "∞" : f(C.ncyc, 0)}`, "", true],
     ["Vardiya enerji ihtiyacı", f(C.Eshift, 1), "kWh", true],
     ["Vardiya tek şarjla?", C.chkShift],
     ["Tepe deşarj akımı · C", `${f(C.Ipk, 0)} A · ${f(C.Cpk, 2)}`, "C"],
     ["Tepe / ortalama C uygun?", `${badge(C.chkCpk)} ${badge(C.chkCav)}`, ""],
-    ["Tepe rejen akımı", f(C.Ichg, 0), "A"],
+    ["Tepe rejen akımı · C", `${f(C.Ichg, 0)} A · ${f(C.Ichg / C.Ah, 2)}`, "C", false, "Döngü ve senaryo 11'in büyüğü; nominal gerilimde (en kötü durum)"],
     ["Rejen akımı uygun mu?", C.chkChg]
   ]);
   barChart(document.getElementById("cyChart"), 560, 300, C.rows.map(r => r.Tm), C.rows.map(r => r.Tp), X.cTc);
 
   /* hız–güç */
-  const xmax = niceMax(R.vmax2), ymax = niceMax(Math.max(...R.hp.map(h => Math.max(h.pr, h.py, h.pa)), X.cPp) * 1.05);
-  lineChart(document.getElementById("hpChart"), 820, 440, [
+  const xmax = Math.max(5, Math.ceil(R.vmax2 / 5) * 5), ymax = niceMax(Math.max(...R.hp.map(h => Math.max(h.pr, h.py, h.pa)), X.cPp) * 1.05);
+  lineChart(document.getElementById("hpChart"), 820, 500, [
+    [R.hpEnv.s11, "var(--s1)", "2 4", 1.5], [R.hpEnv.s12, "var(--s2)", "2 4", 1.5],
+    [R.hpEnv.pk1, "var(--s1)", "7 4", 1.5], [R.hpEnv.pk2, "var(--s2)", "7 4", 1.5],
     [[[0, 0], ...R.hp.map(h => [h.va, h.pr])], "var(--s1)"],
     [[[0, 0], ...R.hp.map(h => [h.vb, h.py])], "var(--s2)"],
     [[[0, 0], ...R.hp.map(h => [h.vb, h.pa])], "var(--s3)"]
-  ], [[X.cPp, "var(--bad)"], [X.cPc, "var(--muted)"]], xmax, ymax, "Hız (km/h)", "Motor gücü (kW)");
+  ], [], xmax, ymax, "Hız (km/h)", "Motor gücü (kW)");
   document.getElementById("hpTable").innerHTML = `<thead><tr><th>Rampa hız<br>km/h</th><th>Rampa güç<br>kW</th><th>Düz hız<br>km/h</th><th>Yol güç<br>kW</th><th>Arazi güç<br>kW</th></tr></thead><tbody>` +
     R.hp.map(h => `<tr><td>${f(h.va, 1)}</td><td class="key">${f(h.pr, 1)}</td><td>${f(h.vb, 1)}</td><td>${f(h.py, 1)}</td><td>${f(h.pa, 1)}</td></tr>`).join("") + "</tbody>";
 
@@ -902,7 +1017,7 @@ function render(){
     ["Toplam teker torku", "+ m·a·r", f(B.E23, 0), "Nm"],
     ["Motor torku", "T teker / (ia·i1) / η", f(B.E25, 1), "Nm", true],
     ["Max hız (2. vites)"],
-    ["1. vites max hız", "2π·r·n max / (ia·i1)", f(B.vmax1, 1), "km/h"],
+    ["1. vites max hız", "2π·r·n max / (ia·i1)·60/1000", f(B.vmax1, 1), "km/h"],
     ["Max teker devri", "n max / (ia·i2)", f(B.nw_max, 1), "rpm"],
     ["Max hız", "n teker·2π·r·60/1000", f(B.vmax, 1), "km/h"],
     ["Yürüyüş gücü (arazi Crr)", "m·g·Crr·r / (ia·i2) / η · n max / 9550", f(B.B40, 1), "kW", true]
@@ -918,6 +1033,17 @@ function render(){
     ["Gerekli pompa devri", "Q·1000 / (V·ηv)", f(R.npump, 0), "rpm", true],
     ["Kontrol", "T·n / 9550 (= güç)", f(R.Tpump * R.npump / 9550, 1), "kW"]
   ]);
+
+  /* uyarılar */
+  const msgs = [];
+  const badK = Object.keys(bad);
+  if (badK.length) msgs.push(badK.length + " girdi geçersiz, varsayılan kullanıldı (" + badK.map(k => DEF[k][1]).join(", ") + ")");
+  warn.forEach(w => msgs.push(w));
+  if (C.nSkip) msgs.push(C.nSkip + " döngü adımının süresi geçersiz – döngüden çıkarıldı");
+  const nBadCy = C.rows.filter(r => !r.skip && Object.values(r.bad).some(Boolean)).length;
+  if (nBadCy) msgs.push(nBadCy + " döngü adımında geçersiz hücre (0 kabul edildi)");
+  if (!C.valid) msgs.push("döngüde geçerli adım yok");
+  return msgs;
 }
 
 /* ------------------------------------------------------------------ notlar (statik) */
@@ -936,7 +1062,8 @@ const HIST = [
   "Rev.3 – Rampa inişi sert zemin Crr'si ile; inişte durma senaryosu ve rejen kontrolleri.",
   "Rev.4 – 40 s tam hidrolikli iş döngüsü (aynı model iki motor, RMS ve S2 süre kontrolü) ve 140 kWh LFP batarya hesabı.",
   "Web sürümü – Excel'den bağımsız; tüm hesaplar tarayıcıda canlı yapılır, döngüye adım eklenip silinebilir.",
-  "Web v1.1 – Klavyeyle erişilebilir sekmeler (ok tuşları), girdilerde ↑/↓ ile adım (Shift ×10), JSON dışa/içe aktarma, yazdırma/PDF, mobil düzen ve hata uyarısı."
+  "Web v1.1 – Klavyeyle erişilebilir sekmeler (ok tuşları), girdilerde ↑/↓ ile adım (Shift ×10), JSON dışa/içe aktarma, yazdırma/PDF, mobil düzen ve hata uyarısı.",
+  "Web v1.2 – Bağımsız inceleme: aday motorun tork–devir zarfı (sabit tork / sabit güç) tüm senaryo ve döngü kontrollerine eklendi; tırmanılabilir eğim rampadaki tutunma ile sınırlandı; S1 tork yetmiyorsa rampa hızı 0 gösterilir; çekiş için de S2 süre kontrolü, ardışık S1 üstü adımlar toplanır; rejen akımı nominal gerilimde; geçersiz süreli adım döngüden çıkarılır; girdi/uyumsuzluk uyarı şeridi."
 ];
 const RECS = [
   "Görev döngüsünü sahada ölçün: motorun sürekli (S1) değeri tepe değere değil, döngünün RMS torkuna göre seçilmeli.",
@@ -991,11 +1118,9 @@ document.getElementById("fileImport").addEventListener("change", async e => {
   const file = e.target.files[0]; e.target.value = ""; if (!file) return;
   try {
     const d = JSON.parse(await file.text());
-    if (!d || d.format !== "telehandler_traction" || typeof d.inputs !== "object" || !Array.isArray(d.cycle)) throw new Error("Bu sayfanın dışa aktardığı bir dosya değil.");
-    const base = defaultState();
-    for (const k in base.inputs) if (k in d.inputs) base.inputs[k] = String(d.inputs[k] ?? "");
-    base.cycle = d.cycle.filter(r => Array.isArray(r) && r.length === 10).map(r => r.map(String));
-    if (!base.cycle.length) throw new Error("Döngü adımı bulunamadı.");
+    if (!d || d.format !== "telehandler_traction" || !d.inputs || typeof d.inputs !== "object" || !Array.isArray(d.cycle)) throw new Error("Bu sayfanın dışa aktardığı bir dosya değil.");
+    if (!d.cycle.some(r => Array.isArray(r) && r.length >= 10)) throw new Error("Döngü adımı bulunamadı.");
+    const base = sanitize({inputs: d.inputs, cycle: d.cycle}, defaultState());
     base.tab = state.tab; state = base; saveState();
     document.getElementById("col1").innerHTML = ""; document.getElementById("col2").innerHTML = "";
     buildInputs(); buildCycle(); update();
