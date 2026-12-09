@@ -22,7 +22,7 @@
   --ok-soft:#1b7a33; --bad-soft:#f7dcd8; --warn-soft:#fbe7b5;
   --in:#fff4c4; --in-line:#b8920e; --in-fg:#0030a0; --in-ch:#ffe27a;
   --c-v:#e89a00; --c-v-fg:#1a1400; --c-k:#c42222; --c-k-fg:#fff; --c-h:#1559c0; --c-h-fg:#fff; --c-o:#6b3fb8; --c-o-fg:#fff;
-  --s1:#1565d8; --s2:#f06414; --s3:#00a37a; --env:#5d636b; --limit:#2a2f36; --neg:#00796b;
+  --s1:#1565d8; --s2:#f06414; --s3:#00a37a; --env:#5d636b; --limit:#2a2f36; --neg:#00796b; --cap-s1:rgba(34,48,63,.20); --cap-pk:rgba(34,48,63,.06); --cap-hatch:rgba(34,48,63,.35);
   --f-display:"IBM Plex Sans Condensed","Arial Narrow",sans-serif; --f-body:"IBM Plex Sans",system-ui,"Segoe UI",Arial,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
 }
 :root[data-theme="dark"]{
@@ -33,7 +33,7 @@
   --ok-soft:#2ea44f; --bad-soft:#3a1c1c; --warn-soft:#3a2e0d;
   --in:#2b2611; --in-line:#c9a227; --in-fg:#ffe07a; --in-ch:#45390c;
   --c-v:#f5b301; --c-v-fg:#1a1400; --c-k:#e5484d; --c-k-fg:#fff; --c-h:#3d8bfd; --c-h-fg:#08111f; --c-o:#9b6cf0; --c-o-fg:#0f0a1a;
-  --s1:#3d8bfd; --s2:#f26b12; --s3:#0fb07e; --env:#9aa0a8; --limit:#d9d5cc; --neg:#4fd1c5; color-scheme:dark}
+  --s1:#3d8bfd; --s2:#f26b12; --s3:#0fb07e; --env:#9aa0a8; --limit:#d9d5cc; --neg:#4fd1c5; --cap-s1:rgba(170,190,215,.22); --cap-pk:rgba(170,190,215,.05); --cap-hatch:rgba(170,190,215,.40); color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 var(--f-body);display:flex;flex-direction:column;overflow:hidden}
@@ -162,6 +162,17 @@ svg.chart .axis{stroke:var(--fg);stroke-width:1.2}
 .chart-legend i.dash{background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 8px)!important;height:2px}
 .chart-legend i.dot{background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 5px)!important;height:2px}
 
+.hp-panels{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.hp-title{font:700 13px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase;padding:2px 0 6px;border-bottom:2px solid var(--fg);margin-bottom:4px}
+.chart-legend i.area{width:22px;height:13px;vertical-align:-2px}
+.chart-legend i.area.s1{background:var(--cap-s1);border:1px solid var(--env)}
+.chart-legend i.area.pk{background:repeating-linear-gradient(135deg,var(--cap-hatch) 0 1.5px,transparent 1.5px 5px),var(--cap-pk);border:1px solid var(--env)}
+.chart-legend i.mk{width:11px;height:11px;border-radius:50%!important;vertical-align:-1px;border:2px solid var(--fg)}
+.chart-legend i.mk.full{background:var(--fg)}
+.chart-legend i.mk.open{background:var(--surface)}
+svg.chart .lbl{font:600 12px var(--f-body)}
+svg.chart .val{font:600 11.5px var(--f-mono);fill:var(--fg)}
+@media (max-width:1100px){.hp-panels{grid-template-columns:1fr}}
 .hp-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px}
 .base-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .formula{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
@@ -225,7 +236,7 @@ header button:focus-visible,header a:focus-visible{outline-color:var(--head-fg)}
     <button role="tab" id="tab-senaryolar" aria-controls="p-senaryolar" data-tab="senaryolar" tabindex="-1">Senaryolar</button>
     <button role="tab" id="tab-dongu" aria-controls="p-dongu" data-tab="dongu" tabindex="-1">İş Döngüsü &amp; Batarya</button>
     <button role="tab" id="tab-hizguc" aria-controls="p-hizguc" data-tab="hizguc" tabindex="-1">Hız–Güç</button>
-    <button role="tab" id="tab-temel" aria-controls="p-temel" data-tab="temel" tabindex="-1">Temel Hesap</button>
+    <button role="tab" id="tab-temel" aria-controls="p-temel" data-tab="temel" tabindex="-1" hidden>Temel Hesap</button>
     <button role="tab" id="tab-notlar" aria-controls="p-notlar" data-tab="notlar" tabindex="-1">Notlar</button>
   </nav>
   <div class="tools">
@@ -300,10 +311,18 @@ header button:focus-visible,header a:focus-visible{outline-color:var(--head-fg)}
 <!-- ============================ HIZ–GÜÇ ============================ -->
 <section class="panel" id="p-hizguc" role="tabpanel" aria-labelledby="tab-hizguc" tabindex="0">
   <div class="hp-grid">
-    <div class="card"><h2>Gerekli motor gücü – hız <b>· sabit hız, yüklü</b></h2>
-      <svg class="chart" id="hpChart" viewBox="0 0 820 500"></svg>
-      <div class="chart-legend"><span><i style="background:var(--s1)"></i>Rampa, 1. vites</span><span><i style="background:var(--s2)"></i>Düz yol (asfalt), 2. vites</span><span><i style="background:var(--s3)"></i>Düz arazi, 2. vites</span><span style="color:var(--env)"><i class="dash"></i>Aday motor eğrisi – tepe (1. ve 2. vites)</span><span style="color:var(--env)"><i class="dot"></i>Aday motor eğrisi – S1 sürekli (1. ve 2. vites)</span></div>
-      <p class="hint" style="margin:4px 0 0">Motor eğrisi (tork–devir eğrisi): aday motorun her hızda verebileceği en yüksek güç. Taban devre kadar tork sabittir, güç hızla artar; taban devrin üstünde güç sabit kalır, tork düşer; motor max devrinde biter. Renkli gerekli güç çizgisi, aynı vitesin gri eğrisinin altında kalmalıdır.</p>
+    <div class="card"><h2>Gerekli motor gücü ve aday motorun güç bölgesi <b>· sabit hız, yüklü</b></h2>
+      <div class="hp-panels">
+        <div><div class="hp-title">1. vites · rampa</div><svg class="chart" id="hpChart1" viewBox="0 0 540 430" role="img" aria-label="1. vites hız–güç grafiği"></svg></div>
+        <div><div class="hp-title">2. vites · düz yol ve arazi</div><svg class="chart" id="hpChart2" viewBox="0 0 540 430" role="img" aria-label="2. vites hız–güç grafiği"></svg></div>
+      </div>
+      <div class="chart-legend">
+        <span><i class="area s1"></i>Motor sürekli (S1) bölgesi</span>
+        <span><i class="area pk"></i>Motor kısa süreli tepe bölgesi</span>
+        <span><i class="mk full"></i>Tepe güçle ulaşılabilen max hız</span>
+        <span><i class="mk open"></i>Sürekli (S1) güçle ulaşılabilen max hız</span>
+      </div>
+      <p class="hint" style="margin:4px 0 0">Renkli çizgi o hızda sabit gitmek için gereken motor gücüdür. Çizgi koyu gri bölgede kaldığı sürece motor bu çalışmayı sürekli yapabilir; taralı bölgede yalnız kısa süre (S2); bölgenin dışında motor yetmez. İşaretler çizginin bölge sınırını kestiği, yani o koşulda ulaşılabilen en yüksek hızı gösterir.</p>
     </div>
     <div class="card"><h2>Tablo</h2><div class="tbl-wrap"><table class="t" id="hpTable"></table></div>
       <p class="hint" style="margin:8px 0 0">Hız adımları her vitesin max hızına (motor max devri) göre ölçeklenir.</p></div>
@@ -829,6 +848,65 @@ function lineChart(svg, W, H, series, hlines, xmax, ymax, xl, yl){
   s += pts_s;
   svg.innerHTML = s;
 }
+/* Vites başına hız–güç paneli: motor S1/tepe bölgesi alan, gereken güç çizgi, kesişim işaretleri */
+function gearChart(svg, W, H, xmax, ymax, pk, s1, lines){
+  const m = {l:50, r:18, t:14, b:40}, w = W - m.l - m.r, h = H - m.t - m.b;
+  const X = x => m.l + x / xmax * w, Y = y => m.t + h - Math.min(y, ymax) / ymax * h;
+  const uid = svg.id;
+  let s = `<defs><pattern id="${uid}-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--cap-hatch)" stroke-width="1.6"/></pattern><clipPath id="${uid}-clip"><rect x="${m.l}" y="${m.t}" width="${w}" height="${h}"/></clipPath></defs>`;
+  const step = niceMax(ymax / 5);
+  for (let yv = 0; yv <= ymax + 1e-9; yv += step) s += `<line class="grid" x1="${m.l}" x2="${m.l + w}" y1="${Y(yv)}" y2="${Y(yv)}"/><text x="${m.l - 6}" y="${Y(yv) + 4}" text-anchor="end">${f(yv, 0)}</text>`;
+  const xs = niceMax(xmax / 6);
+  for (let xv = 0; xv <= xmax + 1e-9; xv += xs) s += `<text x="${X(xv)}" y="${m.t + h + 16}" text-anchor="middle">${f(xv, 0)}</text>`;
+  const area = (pts) => { const q = pts.filter(p => isFinite(p[0]) && isFinite(p[1])); if (q.length < 2) return "";
+    return `M${X(q[0][0]).toFixed(1)},${Y(0)} ` + q.map(([x, y]) => `L${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(" ") + ` L${X(q[q.length - 1][0]).toFixed(1)},${Y(0)} Z`; };
+  s += `<g clip-path="url(#${uid}-clip)">`;
+  s += `<path d="${area(pk)}" fill="var(--cap-pk)"/><path d="${area(pk)}" fill="url(#${uid}-hatch)"/>`;
+  s += `<path d="${area(s1)}" fill="var(--surface)"/><path d="${area(s1)}" fill="var(--cap-s1)"/>`;
+  const edge = pts => pts.filter(p => isFinite(p[1])).map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(" ");
+  s += `<polyline fill="none" stroke="var(--env)" stroke-width="1.2" points="${edge(pk)}"/><polyline fill="none" stroke="var(--env)" stroke-width="1.6" points="${edge(s1)}"/>`;
+  s += `</g>`;
+  s += `<line class="axis" x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${m.t + h}"/><line class="axis" x1="${m.l}" x2="${m.l + w}" y1="${m.t + h}" y2="${m.t + h}"/>`;
+  s += `<text x="${m.l + w / 2}" y="${H - 6}" text-anchor="middle">Hız (km/h)</text><text transform="translate(13 ${m.t + h / 2}) rotate(-90)" text-anchor="middle">Motor gücü (kW)</text>`;
+  const envAt = (pts, x) => { if (!pts.length || x > pts[pts.length - 1][0] + 1e-9) return -Infinity;
+    for (let i = 1; i < pts.length; i++){ const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; if (x <= x1) return x1 === x0 ? y1 : y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return pts[pts.length - 1][1]; };
+  const lineAt = (pts, x) => envAt(pts, x);
+  const cross = (pts, env) => { const xe = pts[pts.length - 1][0];
+    for (let i = 1; i <= 400; i++){ const x = xe * i / 400; if (lineAt(pts, x) > envAt(env, x) + 1e-6) return xe * (i - 1) / 400; } return null; };
+  let marks = "", labels = [];
+  lines.forEach(({pts, col, name}) => {
+    pts = pts.filter(([x, y]) => isFinite(x) && isFinite(y)); if (pts.length < 2) return;
+    s += `<polyline fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#${uid}-clip)" points="${pts.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(" ")}"/>`;
+    pts.slice(1).forEach(([x, y]) => { if (y <= ymax) s += `<circle class="pt" cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="5" fill="${col}" stroke="var(--surface)" stroke-width="2"><title>${name}: ${f(x, 1)} km/h → ${f(y, 1)} kW</title></circle>`; });
+    [[pk, true], [s1, false]].forEach(([env, full]) => {
+      const xc = cross(pts, env); if (xc === null) return;
+      const yc = lineAt(pts, xc);
+      marks += `<circle cx="${X(xc).toFixed(1)}" cy="${Y(yc).toFixed(1)}" r="5.5" fill="${full ? "var(--fg)" : "var(--surface)"}" stroke="var(--fg)" stroke-width="2"><title>${name} – ${full ? "tepe" : "sürekli (S1)"} güçle max ${f(xc, 1)} km/h</title></circle>`;
+      const right = X(xc) > m.l + w * 0.55;
+      labels.push({x: right ? X(xc) - 9 : X(xc) + 9, y: Y(yc) + (full ? -9 : 17), end: right,
+        t: xc < 0.05 ? (full ? "tepe: tork yetersiz" : "S1: tork yetersiz") : `${full ? "tepe" : "S1"} ${f(xc, 1)} km/h`});
+    });
+    const [xl, yl] = pts[pts.length - 1];
+    const yy = Math.min(yl, ymax);
+    labels.push({x: X(xl), y: Y(yy) - 12, t: `${name} · ${f(yl, 1)} kW`, end: true, col, pri: 1});
+  });
+  s += marks;
+  /* çakışma önleme: önce çizgi adları, sonra kesişim etiketleri; çakışan etiket yukarı/aşağı kaydırılır */
+  const placed = [], bw = L => L.t.length * 6.6 + 4;
+  const box = L => { const w2 = bw(L), x0 = L.end ? L.x - w2 : L.x; return [x0, L.y - 12, x0 + w2, L.y + 3]; };
+  const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  labels.sort((a, b) => (b.pri || 0) - (a.pri || 0)).forEach(L => {
+    const y0 = L.y;
+    for (let k = 0; k < 12; k++){
+      const off = [0, -16, 16, -32, 32, -48, 48, -64, 64, -80, 80, -96][k]; L.y = y0 + off;
+      const b = box(L); if (b[1] < m.t || b[3] > m.t + h) continue;
+      if (!placed.some(p => hit(p, b))) break;
+    }
+    placed.push(box(L));
+  });
+  labels.forEach(L => { s += `<text class="${L.col ? "lbl" : "val"}" x="${L.x.toFixed(1)}" y="${L.y.toFixed(1)}"${L.end ? ' text-anchor="end"' : ""} style="paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round${L.col ? ";fill:var(--fg)" : ""}">${L.t}</text>`; });
+  svg.innerHTML = s;
+}
 function barChart(svg, W, H, a, b, hline){
   const m = {l:46, r:8, t:10, b:30}, w = W - m.l - m.r, h = H - m.t - m.b;
   const fin = v => isFinite(v) ? v : 0;
@@ -1042,13 +1120,12 @@ function render(){
 
   /* hız–güç */
   const xmax = Math.max(5, Math.ceil(R.vmax2 / 5) * 5), ymax = niceMax(Math.max(...R.hp.map(h => Math.max(h.pr, h.py, h.pa)), X.cPp) * 1.05);
-  lineChart(document.getElementById("hpChart"), 820, 500, [
-    [R.hpEnv.s11, "var(--env)", "2 4", 1.5], [R.hpEnv.s12, "var(--env)", "2 4", 1.5],
-    [R.hpEnv.pk1, "var(--env)", "7 4", 1.5], [R.hpEnv.pk2, "var(--env)", "7 4", 1.5],
-    [[[0, 0], ...R.hp.map(h => [h.va, h.pr])], "var(--s1)", null, 3, "Rampa, 1. vites"],
-    [[[0, 0], ...R.hp.map(h => [h.vb, h.py])], "var(--s2)", null, 3, "Düz yol, 2. vites"],
-    [[[0, 0], ...R.hp.map(h => [h.vb, h.pa])], "var(--s3)", null, 3, "Düz arazi, 2. vites"]
-  ], [], xmax, ymax, "Hız (km/h)", "Motor gücü (kW)");
+  const hpY = niceMax(Math.max(...R.hp.map(h => Math.max(h.pr, h.py, h.pa)), X.cPp) * 1.08);
+  gearChart(document.getElementById("hpChart1"), 540, 430, Math.max(2, Math.ceil(R.vmax1 / 2) * 2), hpY, R.hpEnv.pk1, R.hpEnv.s11, [
+    {pts: [[0, 0], ...R.hp.map(h => [h.va, h.pr])], col: "var(--s1)", name: "Rampa"}]);
+  gearChart(document.getElementById("hpChart2"), 540, 430, Math.max(5, Math.ceil(R.vmax2 / 5) * 5), hpY, R.hpEnv.pk2, R.hpEnv.s12, [
+    {pts: [[0, 0], ...R.hp.map(h => [h.vb, h.pa])], col: "var(--s3)", name: "Arazi"},
+    {pts: [[0, 0], ...R.hp.map(h => [h.vb, h.py])], col: "var(--s2)", name: "Düz yol"}]);
   document.getElementById("hpTable").innerHTML = `<thead><tr><th>Rampa hız<br>km/h</th><th>Rampa güç<br>kW</th><th>Düz hız<br>km/h</th><th>Yol güç<br>kW</th><th>Arazi güç<br>kW</th></tr></thead><tbody>` +
     R.hp.map(h => `<tr><td>${f(h.va, 1)}</td><td class="key">${f(h.pr, 1)}</td><td>${f(h.vb, 1)}</td><td>${f(h.py, 1)}</td><td>${f(h.pa, 1)}</td></tr>`).join("") + "</tbody>";
 
@@ -1146,7 +1223,7 @@ function buildNotes(){
 
 /* ------------------------------------------------------------------ sekmeler, tema, sıfırlama */
 function showTab(t){
-  if (!document.getElementById("p-" + t)) t = "girdiler";
+  if (!document.getElementById("p-" + t) || document.getElementById("tab-" + t)?.hidden) t = "girdiler";
   document.querySelectorAll("section.panel").forEach(p => p.classList.toggle("active", p.id === "p-" + t));
   document.querySelectorAll("#tabs button").forEach(b => { const on = b.dataset.tab === t; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
   state.tab = t; saveState();
@@ -1154,7 +1231,7 @@ function showTab(t){
 }
 document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
 document.getElementById("tabs").addEventListener("keydown", e => {
-  const tabs = [...document.querySelectorAll("#tabs button")];
+  const tabs = [...document.querySelectorAll("#tabs button")].filter(b => !b.hidden);
   const i = tabs.indexOf(document.activeElement); if (i < 0) return;
   let j = null;
   if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
