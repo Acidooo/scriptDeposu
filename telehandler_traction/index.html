@@ -45,10 +45,11 @@ header{flex:none;display:flex;align-items:flex-end;gap:22px;padding:8px 16px 0;b
 .brand{display:flex;flex-direction:column;min-width:0;padding-bottom:9px}
 .brand .eyebrow{font:600 10px/1 var(--f-mono);letter-spacing:.04em;color:var(--head-mute)}
 .brand h1{margin:4px 0 0;font:700 18px/1.1 var(--f-display);white-space:nowrap;letter-spacing:.01em}
-nav.tabs{display:flex;gap:2px;flex:1;min-width:0;overflow-x:auto;align-self:flex-end}
-nav.tabs button{font:600 13px/1 var(--f-display);letter-spacing:.02em;color:var(--head-mute);background:rgba(255,255,255,.06);border:0;border-radius:0;padding:11px 15px 10px;cursor:pointer;white-space:nowrap}
-nav.tabs button:hover{color:var(--head-fg);background:rgba(255,255,255,.12)}
-nav.tabs button[aria-selected="true"]{color:var(--fg);background:var(--bg)}
+nav.tabs{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;align-self:flex-end;padding-left:8px}
+nav.tabs button{position:relative;min-width:170px;font:600 14px/1 var(--f-display);letter-spacing:.03em;color:var(--head-fg);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:0;padding:14px 24px 13px;cursor:pointer;white-space:nowrap;opacity:.78;transition:background .12s,opacity .12s}
+nav.tabs button:hover{opacity:1;background:rgba(255,255,255,.16)}
+nav.tabs button[aria-selected="true"]{opacity:1;color:var(--fg);background:var(--bg);border-color:var(--bg);font-weight:700}
+nav.tabs button[aria-selected="true"]::before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:4px;background:var(--c-v)}
 .tools{display:flex;gap:6px;align-items:center;padding-bottom:8px}
 .btn{font:600 12px/1 var(--f-body);color:var(--head-fg);background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:0;padding:7px 11px;cursor:pointer;text-decoration:none;white-space:nowrap}
 .btn:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.6)}
