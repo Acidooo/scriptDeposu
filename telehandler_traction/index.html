@@ -131,7 +131,38 @@ svg.chart .axis{stroke:var(--line);stroke-width:1}
 ol.recs{margin:0;padding-left:20px}
 ol.recs li{margin:0 0 7px}
 
+.panel:focus{outline:none}
+.menu{position:relative}
+.menu summary{list-style:none}
+.menu summary::-webkit-details-marker{display:none}
+.menu-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:190px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.mi{display:block;width:100%;text-align:left;font:500 13px/1 var(--f-body);color:var(--fg);background:none;border:0;border-radius:5px;padding:9px 10px;cursor:pointer}
+.mi:hover,.mi:focus-visible{background:var(--tint)}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--hv);outline-offset:2px}
+.irow .desc{display:none;grid-column:1/-1;color:var(--muted);font-size:11px;margin:-3px 0 4px}
+.err-banner{flex:none;background:var(--bad-soft);color:var(--bad);padding:8px 16px;font-size:12.5px;border-bottom:1px solid var(--bad)}
+.kpi .v{transition:color .4s}
+.kpi .v.flash{color:var(--hv)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+  :root{--bg:#fff;--surface:#fff;--fg:#000;--muted:#444;--rule:#ccc;--tint:#f2f2f2;--in:#fff;--in-fg:#000}
+  html,body{height:auto;overflow:visible}
+  header nav.tabs,header .tools,.del,#btnAddStep{display:none!important}
+  main{flex:none}
+  section.panel{display:block!important;position:static;overflow:visible;break-before:page;padding:8px 0}
+  section.panel:first-of-type{break-before:auto}
+  .in-grid,.sc-top,.cy-bottom,.hp-grid,.base-grid,.notes-grid{height:auto}
+  .col{overflow:visible}
+  .card{break-inside:avoid}
+}
 @media (max-width:1100px){
+  .irow .desc{display:block}
+  header{gap:8px 12px}
+  header .brand{flex:1 1 auto}
+  .tools{flex-wrap:wrap;justify-content:flex-end}
+  nav.tabs{order:3;flex:1 1 100%;margin:0 -16px;padding:0 8px;border-top:1px solid var(--rule)}
+  .irow label{white-space:normal}
   body{overflow:auto;height:auto}
   main{flex:none}
   section.panel{position:static;overflow:visible}
@@ -147,24 +178,34 @@ ol.recs li{margin:0 0 7px}
     <span class="eyebrow">PT2400 / 1840 · Elektrikli</span>
     <h1>Telehandler Çekiş Motoru Hesabı</h1>
   </div>
-  <nav class="tabs" role="tablist" id="tabs">
-    <button role="tab" data-tab="girdiler">Girdiler</button>
-    <button role="tab" data-tab="senaryolar">Senaryolar</button>
-    <button role="tab" data-tab="dongu">İş Döngüsü &amp; Batarya</button>
-    <button role="tab" data-tab="hizguc">Hız–Güç</button>
-    <button role="tab" data-tab="temel">Temel Hesap</button>
-    <button role="tab" data-tab="notlar">Notlar</button>
+  <nav class="tabs" role="tablist" id="tabs" aria-label="Hesap bölümleri">
+    <button role="tab" id="tab-girdiler" aria-controls="p-girdiler" data-tab="girdiler" tabindex="-1">Girdiler</button>
+    <button role="tab" id="tab-senaryolar" aria-controls="p-senaryolar" data-tab="senaryolar" tabindex="-1">Senaryolar</button>
+    <button role="tab" id="tab-dongu" aria-controls="p-dongu" data-tab="dongu" tabindex="-1">İş Döngüsü &amp; Batarya</button>
+    <button role="tab" id="tab-hizguc" aria-controls="p-hizguc" data-tab="hizguc" tabindex="-1">Hız–Güç</button>
+    <button role="tab" id="tab-temel" aria-controls="p-temel" data-tab="temel" tabindex="-1">Temel Hesap</button>
+    <button role="tab" id="tab-notlar" aria-controls="p-notlar" data-tab="notlar" tabindex="-1">Notlar</button>
   </nav>
   <div class="tools">
-    <button class="btn" id="btnReset" title="Tüm girdileri ve döngü adımlarını varsayılana döndürür">Varsayılanlar</button>
+    <details class="menu" id="fileMenu">
+      <summary class="btn">Dosya ▾</summary>
+      <div class="menu-pop">
+        <button class="mi" id="btnExport">Dışa aktar (JSON)</button>
+        <button class="mi" id="btnImport">İçe aktar (JSON)</button>
+        <input type="file" id="fileImport" accept="application/json,.json" hidden>
+        <button class="mi" id="btnPrint">Yazdır / PDF</button>
+        <button class="mi" id="btnReset">Varsayılanlara dön</button>
+      </div>
+    </details>
     <button class="btn" id="btnTheme" title="Açık / koyu tema">Tema</button>
     <a class="btn" href="../">← Script Listesi</a>
   </div>
 </header>
 
+<div class="err-banner" id="errBanner" role="alert" hidden></div>
 <main>
 <!-- ============================ GİRDİLER ============================ -->
-<section class="panel" id="p-girdiler" role="tabpanel">
+<section class="panel" id="p-girdiler" role="tabpanel" aria-labelledby="tab-girdiler" tabindex="0">
   <div class="in-grid">
     <div class="col" id="col1"></div>
     <div class="col" id="col2"></div>
@@ -195,7 +236,7 @@ ol.recs li{margin:0 0 7px}
 </section>
 
 <!-- ============================ SENARYOLAR ============================ -->
-<section class="panel" id="p-senaryolar" role="tabpanel">
+<section class="panel" id="p-senaryolar" role="tabpanel" aria-labelledby="tab-senaryolar" tabindex="0">
   <div class="sc-top">
     <div class="card"><h2>Türetilmiş değerler</h2><div class="rlist" id="derived"></div></div>
     <div class="card"><h2>Çekiş motoru gereksinimi</h2><div class="rlist" id="req"></div></div>
@@ -211,7 +252,7 @@ ol.recs li{margin:0 0 7px}
 </section>
 
 <!-- ============================ İŞ DÖNGÜSÜ ============================ -->
-<section class="panel" id="p-dongu" role="tabpanel">
+<section class="panel" id="p-dongu" role="tabpanel" aria-labelledby="tab-dongu" tabindex="0">
   <div class="card">
     <h2>Döngü adımları <b>· pompa motoru, çekiş motoruyla birebir aynı model</b></h2>
     <div class="tbl-wrap"><table class="t cy-table" id="cyTable"></table></div>
@@ -230,7 +271,7 @@ ol.recs li{margin:0 0 7px}
 </section>
 
 <!-- ============================ HIZ–GÜÇ ============================ -->
-<section class="panel" id="p-hizguc" role="tabpanel">
+<section class="panel" id="p-hizguc" role="tabpanel" aria-labelledby="tab-hizguc" tabindex="0">
   <div class="hp-grid">
     <div class="card"><h2>Gerekli motor gücü – hız <b>· sabit hız, yüklü</b></h2>
       <svg class="chart" id="hpChart" viewBox="0 0 820 440"></svg>
@@ -242,7 +283,7 @@ ol.recs li{margin:0 0 7px}
 </section>
 
 <!-- ============================ TEMEL HESAP ============================ -->
-<section class="panel" id="p-temel" role="tabpanel">
+<section class="panel" id="p-temel" role="tabpanel" aria-labelledby="tab-temel" tabindex="0">
   <p class="hint" style="margin:0 0 10px">Excel'deki orijinal hesabın (Sheet1) düzeltilmiş hali, adım adım. Dönen kütle ve senaryo ayrıntıları için <a href="#senaryolar">Senaryolar</a> sekmesine bakın.</p>
   <div class="base-grid">
     <div class="card"><h2>Çekiş</h2><div class="tbl-wrap"><table class="t" id="baseTrac"></table></div></div>
@@ -251,7 +292,7 @@ ol.recs li{margin:0 0 7px}
 </section>
 
 <!-- ============================ NOTLAR ============================ -->
-<section class="panel" id="p-notlar" role="tabpanel">
+<section class="panel" id="p-notlar" role="tabpanel" aria-labelledby="tab-notlar" tabindex="0">
   <div class="notes-grid">
     <div class="card"><h2>Orijinal Excel'de yapılan düzeltmeler</h2>
       <div class="tbl-wrap"><table class="t" id="revTable"></table></div>
@@ -588,13 +629,14 @@ function buildInputs(){
     card.className = "card";
     card.innerHTML = `<h2>${g.name}</h2>` + g.items.map(([k, label, , unit, src, desc]) =>
       `<div class="irow"><label for="in-${k}" title="${esc(label + (desc ? " — " + desc : ""))}">${label}</label>
-       <input class="v" id="in-${k}" data-k="${k}" inputmode="decimal" autocomplete="off" value="${esc(state.inputs[k])}">
-       <span class="u">${unit}</span><span class="chip ${SRC[src][1]}">${SRC[src][0]}</span></div>`).join("");
+       <input class="v" id="in-${k}" data-k="${k}" inputmode="decimal" autocomplete="off" spellcheck="false"${desc ? ` aria-describedby="d-${k}"` : ""} value="${esc(state.inputs[k])}">
+       <span class="u">${unit}</span><span class="chip ${SRC[src][1]}" title="Kaynak: ${SRC[src][0]}">${SRC[src][0]}</span>${desc ? `<small class="desc" id="d-${k}">${esc(desc)}</small>` : ""}</div>`).join("");
     cols[g.col].appendChild(card);
   });
   document.querySelectorAll("#p-girdiler input.v").forEach(el => el.addEventListener("input", () => {
-    state.inputs[el.dataset.k] = el.value; saveState(); update();
+    state.inputs[el.dataset.k] = el.value; saveState(); schedule();
   }));
+  document.querySelectorAll("#p-girdiler input.v").forEach(el => el.addEventListener("keydown", e => stepKey(e, el, DEF[el.dataset.k][6], v => { state.inputs[el.dataset.k] = v; })));
 }
 
 /* ------------------------------------------------------------------ iş döngüsü tablosu */
@@ -604,22 +646,25 @@ function buildCycle(){
   <tr><th>#</th><th>Adım</th><th>Yük</th><th>Vites</th><th>Eğim %</th><th>Zemin</th><th>v başl.<br>km/h</th><th>v bitiş<br>km/h</th><th>Süre<br>s</th><th>Basınç<br>bar</th><th>Debi<br>l/dk</th>
   <th>Tork<br>Nm</th><th>Ort. devir<br>rpm</th><th>Max devir<br>rpm</th><th>Ort. güç<br>kW</th><th>Tepe güç<br>kW</th><th>Devir</th>
   <th>Tork<br>Nm</th><th>Devir<br>rpm</th><th>Güç<br>kW</th><th>Ort. güç<br>kW</th><th>Enerji<br>Wh</th><th></th></tr></thead>`;
-  const sel = (i, j, opts, v) => `<select class="v" data-i="${i}" data-j="${j}">${opts.map(o => `<option${String(o) === String(v) ? " selected" : ""}>${o}</option>`).join("")}</select>`;
-  const inp = (i, j, v, w) => `<input class="v" data-i="${i}" data-j="${j}" inputmode="decimal" value="${esc(v)}" style="width:${w}px">`;
+  const COLN = ["ad", "yük", "vites", "eğim %", "zemin", "başlangıç hızı km/h", "bitiş hızı km/h", "süre s", "basınç bar", "debi l/dk"];
+  const al = (i, j) => `aria-label="Adım ${i + 1} ${COLN[j]}"`;
+  const sel = (i, j, opts, v) => `<select class="v" data-i="${i}" data-j="${j}" ${al(i, j)}>${opts.map(o => `<option${String(o) === String(v) ? " selected" : ""}>${o}</option>`).join("")}</select>`;
+  const inp = (i, j, v, w) => `<input class="v" data-i="${i}" data-j="${j}" ${al(i, j)} inputmode="decimal" autocomplete="off" value="${esc(v)}" style="width:${w}px">`;
   const body = state.cycle.map((c, i) => `<tr data-row="${i}"><td class="c" style="color:var(--muted)">${i + 1}</td>
-    <td class="name"><input class="v" data-i="${i}" data-j="0" value="${esc(c[0])}"></td>
+    <td class="name"><input class="v" data-i="${i}" data-j="0" ${al(i, 0)} value="${esc(c[0])}"></td>
     <td>${sel(i, 1, ["Yüklü", "Boş"], c[1])}</td><td>${sel(i, 2, [1, 2], c[2])}</td><td>${inp(i, 3, c[3], 54)}</td><td>${sel(i, 4, ["Arazi", "Yol"], c[4])}</td>
     <td>${inp(i, 5, c[5], 50)}</td><td>${inp(i, 6, c[6], 50)}</td><td>${inp(i, 7, c[7], 50)}</td><td>${inp(i, 8, c[8], 54)}</td><td>${inp(i, 9, c[9], 54)}</td>
     <td class="key" data-o="Tm"></td><td data-o="navg"></td><td data-o="nmx"></td><td data-o="Pavg"></td><td data-o="Ppk"></td><td class="c" data-o="rpm"></td>
     <td class="key" data-o="Tp" style="color:var(--s2)"></td><td data-o="np"></td><td data-o="Pp"></td><td data-o="Pb"></td><td data-o="E"></td>
-    <td><button class="del" data-del="${i}" title="Adımı sil">×</button></td></tr>`).join("");
+    <td><button class="del" data-del="${i}" title="Adımı sil" aria-label="Adım ${i + 1}'i sil">×</button></td></tr>`).join("");
   T.innerHTML = head + `<tbody>${body}</tbody>`;
   T.querySelectorAll(".v").forEach(el => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
-    state.cycle[+el.dataset.i][+el.dataset.j] = el.value; saveState(); update();
+    state.cycle[+el.dataset.i][+el.dataset.j] = el.value; saveState(); schedule();
   }));
+  T.querySelectorAll("input.v").forEach(el => { if (+el.dataset.j > 0) el.addEventListener("keydown", e => stepKey(e, el, 0, v => { state.cycle[+el.dataset.i][+el.dataset.j] = v; })); });
   T.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
     if (state.cycle.length <= 1) return;
-    state.cycle.splice(+b.dataset.del, 1); saveState(); buildCycle(); update();
+    state.cycle.splice(+b.dataset.del, 1); saveState(); buildCycle(); schedule();
   }));
 }
 
@@ -665,7 +710,28 @@ function barChart(svg, W, H, a, b, hline){
 }
 
 /* ------------------------------------------------------------------ çizim */
+let rafId = 0;
+function schedule(){ if (!rafId) rafId = requestAnimationFrame(() => { rafId = 0; update(); }); }
+/* Ok tuşları: ±1 birim (son ondalık), Shift ile ×10 */
+function stepKey(e, el, dec, store){
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  const v = parseNum(el.value); if (!isFinite(v)) return;
+  e.preventDefault();
+  const st = Math.pow(10, -dec) * (e.shiftKey ? 10 : 1) * (e.key === "ArrowUp" ? 1 : -1);
+  const nv = String(+(v + st).toFixed(Math.max(dec, 0))).replace(".", ",");
+  el.value = nv; store(nv); saveState(); schedule();
+}
+const prevKpi = {};
 function update(){
+  const banner = document.getElementById("errBanner");
+  try { render(); banner.hidden = true; }
+  catch (err) {
+    console.error(err);
+    banner.textContent = "Hesap yapılamadı: " + err.message + " — girdileri kontrol edin veya 'Varsayılanlar' ile sıfırlayın.";
+    banner.hidden = false;
+  }
+}
+function render(){
   const {X, bad} = getInputs();
   document.querySelectorAll("#p-girdiler input.v").forEach(el => el.classList.toggle("invalid", !!bad[el.dataset.k]));
   const R = calc(X), C = calcCycle(X, R);
@@ -675,7 +741,9 @@ function update(){
   document.getElementById("kpis").innerHTML = [
     ["Gerekli tepe tork", f(R.Treq, 0), "Nm"], ["Gerekli tepe güç", f(R.Preq, 1), "kW"],
     ["Önerilen taban devir", f(R.nbase, 0), "rpm"], ["Pompa motoru gücü", f(R.Ppump, 1), "kW"]
-  ].map(([k, v, u]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div>`).join("");
+  ].map(([k, v, u]) => `<div class="kpi"><div class="k">${k}</div><div class="v${prevKpi[k] !== undefined && prevKpi[k] !== v ? " flash" : ""}">${v}<small>${u}</small></div></div>`).join("");
+  document.querySelectorAll(".kpi").forEach(el => { prevKpi[el.querySelector(".k").textContent] = el.querySelector(".v").firstChild.textContent; });
+  setTimeout(() => document.querySelectorAll(".kpi .v.flash").forEach(el => el.classList.remove("flash")), 450);
   document.getElementById("summary").innerHTML = rl([
     "Çekiş motoru",
     ["Max devirde gerekli tork", f(R.Tvmax, 0), "Nm"],
@@ -867,7 +935,8 @@ const HIST = [
   "Rev.2 – Tüm girdiler tek yerde toplandı; kaynak etiketleri ve veri doğrulama.",
   "Rev.3 – Rampa inişi sert zemin Crr'si ile; inişte durma senaryosu ve rejen kontrolleri.",
   "Rev.4 – 40 s tam hidrolikli iş döngüsü (aynı model iki motor, RMS ve S2 süre kontrolü) ve 140 kWh LFP batarya hesabı.",
-  "Web sürümü – Excel'den bağımsız; tüm hesaplar tarayıcıda canlı yapılır, döngüye adım eklenip silinebilir."
+  "Web sürümü – Excel'den bağımsız; tüm hesaplar tarayıcıda canlı yapılır, döngüye adım eklenip silinebilir.",
+  "Web v1.1 – Klavyeyle erişilebilir sekmeler (ok tuşları), girdilerde ↑/↓ ile adım (Shift ×10), JSON dışa/içe aktarma, yazdırma/PDF, mobil düzen ve hata uyarısı."
 ];
 const RECS = [
   "Görev döngüsünü sahada ölçün: motorun sürekli (S1) değeri tepe değere değil, döngünün RMS torkuna göre seçilmeli.",
@@ -893,11 +962,50 @@ function buildNotes(){
 function showTab(t){
   if (!document.getElementById("p-" + t)) t = "girdiler";
   document.querySelectorAll("section.panel").forEach(p => p.classList.toggle("active", p.id === "p-" + t));
-  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
+  document.querySelectorAll("#tabs button").forEach(b => { const on = b.dataset.tab === t; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
   state.tab = t; saveState();
   if (location.hash !== "#" + t) history.replaceState(null, "", "#" + t);
 }
 document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+document.getElementById("tabs").addEventListener("keydown", e => {
+  const tabs = [...document.querySelectorAll("#tabs button")];
+  const i = tabs.indexOf(document.activeElement); if (i < 0) return;
+  let j = null;
+  if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
+  else if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
+  else if (e.key === "Home") j = 0;
+  else if (e.key === "End") j = tabs.length - 1;
+  if (j === null) return;
+  e.preventDefault(); showTab(tabs[j].dataset.tab); tabs[j].focus();
+});
+/* Dışa / içe aktar, yazdır */
+document.getElementById("btnExport").addEventListener("click", () => {
+  const data = {format: "telehandler_traction", version: 1, saved: new Date().toISOString(), inputs: state.inputs, cycle: state.cycle};
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: "application/json"}));
+  a.download = "telehandler_traction_" + new Date().toISOString().slice(0, 10) + ".json";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+document.getElementById("btnImport").addEventListener("click", () => document.getElementById("fileImport").click());
+document.getElementById("fileImport").addEventListener("change", async e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (!d || d.format !== "telehandler_traction" || typeof d.inputs !== "object" || !Array.isArray(d.cycle)) throw new Error("Bu sayfanın dışa aktardığı bir dosya değil.");
+    const base = defaultState();
+    for (const k in base.inputs) if (k in d.inputs) base.inputs[k] = String(d.inputs[k] ?? "");
+    base.cycle = d.cycle.filter(r => Array.isArray(r) && r.length === 10).map(r => r.map(String));
+    if (!base.cycle.length) throw new Error("Döngü adımı bulunamadı.");
+    base.tab = state.tab; state = base; saveState();
+    document.getElementById("col1").innerHTML = ""; document.getElementById("col2").innerHTML = "";
+    buildInputs(); buildCycle(); update();
+  } catch (err) { alert("İçe aktarılamadı: " + err.message); }
+});
+document.getElementById("btnPrint").addEventListener("click", () => window.print());
+const fileMenu = document.getElementById("fileMenu");
+fileMenu.querySelectorAll(".mi").forEach(b => b.addEventListener("click", () => fileMenu.open = false));
+document.addEventListener("click", e => { if (!fileMenu.contains(e.target)) fileMenu.open = false; });
+fileMenu.addEventListener("keydown", e => { if (e.key === "Escape") { fileMenu.open = false; fileMenu.querySelector("summary").focus(); } });
 window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
 document.getElementById("btnTheme").addEventListener("click", () => {
   const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -911,7 +1019,7 @@ document.getElementById("btnReset").addEventListener("click", () => {
   buildInputs(); buildCycle(); update();
 });
 document.getElementById("btnAddStep").addEventListener("click", () => {
-  state.cycle.push(["Yeni adım", "Yüklü", 1, "0", "Arazi", "0", "0", "10", "0", "0"]); saveState(); buildCycle(); update();
+  state.cycle.push(["Yeni adım", "Yüklü", 1, "0", "Arazi", "0", "0", "10", "0", "0"]); saveState(); buildCycle(); schedule();
 });
 
 buildInputs(); buildCycle(); buildNotes(); update();
