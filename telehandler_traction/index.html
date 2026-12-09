@@ -643,7 +643,7 @@ function calc(X){
   /* yol max hızında sürekli çalışma: S1 zarfı (tork VE güç) */
   R.cChkR = ck(s(7).rpmOk && s(7).Tm <= R.envS1(s(7).n) + 1e-9);
   R.cChkN = ck(X.cn >= X.nmax);
-  R.cChkS = ck(X.cTp <= R.Tslip, "PATİNAJ – tork kullanılamaz");
+  R.cChkS = X.cTp <= R.Tslip ? ["OK – teker kaymaz", "ok"] : ["Teker kayar – " + f(X.cTp - R.Tslip, 0) + " Nm fazla", "warn"];
   /* tüm ulaşılabilir senaryolar tepe zarfı içinde mi (her noktada T ≤ min(Tpk, Ppk·9550/n), n ≤ n max) */
   const envBad = reach.filter(x => !x.envOk && !x.info);   /* "bilgi" senaryoları (4, 8) inverter güç sınırıyla korunur */
   R.cChkE = envBad.length ? [envBad.length + " senaryo motor eğrisi dışında", "bad"] : ["OK", "ok"];
@@ -1065,7 +1065,7 @@ function render(){
   document.getElementById("summary").innerHTML = rl([
     "Çekiş motoru",
     ["Max devirde gerekli tork", f(R.Tvmax, 0), "Nm"],
-    ["Tutunma sınırı motor torku", f(R.Tslip, 0), "Nm"],
+    ["Kaymadan aktarılabilir max tork", f(R.Tslip, 0), "Nm"],
     ["Rejen torku (inişte durma)", f(R.Tregen, 0), "Nm"],
     ["Ulaşılamayan senaryo", f(R.nAsim, 0), "adet", false, R.asimNames],
     ["Şanzıman giriş torku", R.chk_tin],
@@ -1075,7 +1075,7 @@ function render(){
     ["Tepe tork / tepe güç", `${badge(R.cChkT)} ${badge(R.cChkP)}`, ""],
     ["Motor eğrisi (senaryolar)", R.cChkE],
     ["Yol S1 güç · max devir", `${badge(R.cChkR)} ${badge(R.cChkN)}`, ""],
-    ["Tutunma sınırı içinde mi?", R.cChkS],
+    ["Motor torku tekeri kaydırır mı?", R.cChkS],
     ["İniş: durma / uzun iniş S1", `${badge(R.cChkG)} ${badge(R.cChkGc)}`, ""],
     "İş döngüsü · batarya",
     ["Çekiş / pompa RMS tork", f(C.tTrms, 0) + " / " + f(C.pTrms, 0), "Nm"],
@@ -1096,8 +1096,8 @@ function render(){
     ["İnişte yavaşlama", f(R.dec, 3), "m/s²"],
     ["Eşdeğer kütle – 1. vites", f(R.meq1, 0), "kg", false, "m + (Jm·i² + n·Jw) / r²"],
     ["Dönen kütle faktörü δ1 / δ2", f(R.d1, 3) + " / " + f(R.d2, 3), ""],
-    ["Tutunma sınırı motor torku", f(R.Tslip, 0), "Nm", true, "Bunun üzerindeki tork tekerleri patinaja sokar (1. vites, yüklü, düz)"],
-    ["Tutunmanın izin verdiği eğim", pct(R.grade_slip), "", false, "tanθ ≤ μ − Crr"]
+    ["Kaymadan aktarılabilir max tork", f(R.Tslip, 0), "Nm", true, "Lastiklerin zemine kaymadan aktarabileceği kuvvetin motor miline karşılığı: ağırlık × μ × teker yarıçapı ÷ (aks × 1. vites) ÷ verim. Yüklü, düz zemin."],
+    ["Kaymadan çıkılabilen max eğim", pct(R.grade_slip), "", false, "Motor ne kadar güçlü olursa olsun lastiklerin kaymadan tırmanabileceği eğim: tanθ ≤ μ − Crr"]
   ]);
   document.getElementById("req").innerHTML = rl([
     ["Gerekli tepe tork", f(R.Treq, 0), "Nm", true, "Ulaşılabilir senaryoların en büyüğü"],
@@ -1125,7 +1125,7 @@ function render(){
     ["Motor eğrisi yeterli mi? (tüm senaryolar)", R.cChkE, "", false, "Her ulaşılabilir senaryoda |T| ≤ min(T tepe, P tepe·9550/n)"],
     ["Yol max hızı S1 eğrisi içinde mi?", R.cChkR],
     ["Max devir yeterli mi?", R.cChkN],
-    ["Tutunma sınırı içinde mi?", R.cChkS],
+    ["Motor torku tekeri kaydırır mı?", R.cChkS, "", false, `Motorun tepe torku (${f(X.cTp, 0)} Nm), lastiklerin kaymadan aktarabileceği torkun (${f(R.Tslip, 0)} Nm) altında mı? Üstündeyse fazlası tekeri boşa döndürür; inverterde tork sınırı konmalı.`],
     ["İnişte durma freni?", R.cChkG],
     ["Uzun iniş S1 tork?", R.cChkGc]
   ]);
@@ -1135,12 +1135,12 @@ function render(){
     ["Pompa motoru torku", f(R.Tpump, 0), "Nm", true],
     ["Gerekli pompa devri", f(R.npump, 0), "rpm", true]
   ]);
-  const sh = ["#", "Senaryo", "Kütle kg", "Vites", "Eğim", "Crr", "Hız km/h", "İvme m/s²", "F eğim N", "F yuv. N", "F ivme N", "F toplam N", "Teker torku Nm", "Motor devri rpm", "Motor torku Nm", "Motor gücü kW", "Batarya gücü kW", "Aday motor max tork Nm", "Devir", "Motor eğrisi", "Tutunma"];
+  const sh = ["#", "Senaryo", "Kütle kg", "Vites", "Eğim", "Crr", "Hız km/h", "İvme m/s²", "F eğim N", "F yuv. N", "F ivme N", "F toplam N", "Teker torku Nm", "Motor devri rpm", "Motor torku Nm", "Motor gücü kW", "Batarya gücü kW", "Aday motor max tork Nm", "Devir", "Motor eğrisi", "Teker kayar mı?"];
   document.getElementById("scTable").innerHTML = `<thead><tr>${sh.map((h, i) => `<th${i === 1 ? ' style="text-align:left"' : ""}>${h.replace(/ (N|Nm|rpm|kW|kg|km\/h|m\/s²)$/, "<br>$1")}</th>`).join("")}</tr></thead><tbody>` +
     R.sc.map((x, i) => `<tr><td class="c" style="color:var(--muted)">${i + 1}</td><td class="txt">${x.name}</td><td>${f(x.m, 0)}</td><td class="c">${x.gear}</td><td>${pct(x.eg)}</td><td>${f(x.crr, 3)}</td><td>${f(x.v, 1)}</td><td>${f(x.a, 3)}</td>
       <td>${f(x.Fe, 0)}</td><td>${f(x.Fr, 0)}</td><td>${f(x.Fa, 0)}</td><td>${f(x.F, 0)}</td><td>${f(x.Tw, 0)}</td><td>${f(x.n, 0)}</td>
       <td class="key${x.Tm < 0 ? " neg" : ""}">${f(x.Tm, 0)}</td><td class="key${x.P < 0 ? " neg" : ""}">${f(x.P, 1)}</td><td>${f(x.Pb, 1)}</td><td>${f(x.Tenv, 0)}</td>
-      <td class="c">${badge(x.rpmOk ? ["OK", "ok"] : ["AŞIM – ulaşılamaz", "bad"])}</td><td class="c">${x.rpmOk ? badge(x.envOk ? ["OK", "ok"] : x.info ? ["Sınırlı (bilgi)", "warn"] : ["AŞIM", "bad"]) : "—"}</td><td class="c">${badge(x.slipOk ? ["OK", "ok"] : ["PATİNAJ", "bad"])}</td></tr>`).join("") + "</tbody>";
+      <td class="c">${badge(x.rpmOk ? ["OK", "ok"] : ["AŞIM – ulaşılamaz", "bad"])}</td><td class="c">${x.rpmOk ? badge(x.envOk ? ["OK", "ok"] : x.info ? ["Sınırlı (bilgi)", "warn"] : ["AŞIM", "bad"]) : "—"}</td><td class="c">${badge(x.slipOk ? ["OK", "ok"] : ["Kayar", "bad"])}</td></tr>`).join("") + "</tbody>";
   document.getElementById("scTable").querySelectorAll("td:first-child").forEach(td => td.style.textAlign = "center");
   document.getElementById("scTable").querySelectorAll("td.txt").forEach(td => td.style.textAlign = "left");
 
