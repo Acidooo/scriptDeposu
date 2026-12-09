@@ -90,27 +90,27 @@ input.v.invalid{border:2px solid var(--bad);background:var(--bad-soft);padding:3
 .src-k{color:var(--c-k-fg);background:var(--c-k)}
 .src-h{color:var(--c-h-fg);background:var(--c-h)}
 .src-o{color:var(--c-o-fg);background:var(--c-o)}
-.slider-block{padding:4px 0 10px}
-.sb-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
-.sb-head label{flex:1}
-.sb-val{font:700 22px/1 var(--f-display);color:var(--in-fg)}
-.sb-val small{font:500 12px var(--f-mono);color:var(--muted);margin-left:4px}
-.sb-head .rst{align-self:center}
-input.sl{-webkit-appearance:none;appearance:none;display:block;width:100%;height:28px;background:transparent;margin:0;cursor:pointer}
-input.sl::-webkit-slider-runnable-track{height:10px;background:linear-gradient(90deg,var(--in-fg) var(--fill,50%),var(--rule) var(--fill,50%));border:1px solid var(--line)}
-input.sl::-moz-range-track{height:10px;background:var(--rule);border:1px solid var(--line)}
-input.sl::-moz-range-progress{height:10px;background:var(--in-fg)}
-input.sl::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:28px;margin-top:-10px;border:2px solid var(--in-fg);border-radius:0;background:linear-gradient(90deg,transparent 6px,var(--in-fg) 6px 7px,transparent 7px 9px,var(--in-fg) 9px 10px,transparent 10px),var(--in)}
-input.sl::-moz-range-thumb{width:14px;height:24px;border:2px solid var(--in-fg);border-radius:0;background:var(--in)}
-input.sl:hover::-webkit-slider-thumb{background-color:var(--in-ch)}
-input.sl:focus-visible{outline:2px solid var(--hv);outline-offset:3px}
-input.sl.changed::-webkit-slider-thumb{border-width:3px}
-.sb-ticks{position:relative;height:22px;margin:0 9px}
-.sb-ticks .tk{position:absolute;top:0;transform:translateX(-50%);font:500 11px/1 var(--f-mono);color:var(--muted);padding-top:9px;white-space:nowrap}
-.sb-ticks .tk::before{content:"";position:absolute;left:50%;top:0;width:1px;height:5px;background:var(--line)}
-.sb-ticks .tk.mj::before{height:8px;width:2px;margin-left:-.5px;background:var(--fg)}
-.sb-foot{font-size:12px;color:var(--muted)}
-.sb-foot b{font:600 12.5px var(--f-mono);color:var(--fg)}
+.slider-block{border-top:1px solid var(--rule);padding:4px 0 6px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) 210px 86px 18px;align-items:center;gap:6px 10px}
+.srow label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
+.sl-wrap{position:relative;padding-top:2px}
+.sb-val{font:700 15px/1 var(--f-mono);color:var(--in-fg);text-align:right;white-space:nowrap}
+.sb-val small{font:500 11px var(--f-mono);color:var(--muted);margin-left:3px}
+input.sl{-webkit-appearance:none;appearance:none;display:block;width:100%;height:20px;background:transparent;margin:0;cursor:pointer}
+input.sl::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--in-fg) var(--fill,50%),var(--rule) var(--fill,50%))}
+input.sl::-moz-range-track{height:6px;border-radius:3px;background:var(--rule)}
+input.sl::-moz-range-progress{height:6px;border-radius:3px;background:var(--in-fg)}
+input.sl::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--in-fg);border:3px solid var(--surface);box-shadow:0 0 0 1px var(--in-fg),0 2px 5px rgba(0,0,0,.35);transition:transform .12s}
+input.sl::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--in-fg);border:3px solid var(--surface);box-shadow:0 0 0 1px var(--in-fg),0 2px 5px rgba(0,0,0,.35)}
+input.sl:hover::-webkit-slider-thumb,input.sl:focus-visible::-webkit-slider-thumb{transform:scale(1.18)}
+input.sl:active::-webkit-slider-thumb{transform:scale(1.25)}
+input.sl:focus-visible{outline:none}
+input.sl:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--in-fg),0 0 0 5px var(--hv-soft)}
+.sb-ticks{position:relative;height:13px;margin:0 9px}
+.sb-ticks .tk{position:absolute;top:0;transform:translateX(-50%);font:500 10px/1 var(--f-mono);color:var(--muted);white-space:nowrap}
+.sb-ticks .tk:not(.mj){width:3px;height:3px;border-radius:50%;background:var(--line);top:3px}
+.sb-foot{font-size:11.5px;color:var(--muted);margin-top:2px}
+.sb-foot b{font:600 12px var(--f-mono);color:var(--fg)}
 .legend{display:flex;flex-wrap:wrap;gap:7px 14px;align-items:center;font-size:11.5px;color:var(--muted)}
 .legend .sw{display:inline-block;width:22px;height:14px;border-radius:0;vertical-align:-2px;margin-right:4px}
 
@@ -222,6 +222,8 @@ header button:focus-visible,header a:focus-visible{outline-color:var(--head-fg)}
 }
 @media (max-width:1100px){
   .irow .desc{display:block}
+  .srow{grid-template-columns:minmax(0,1fr) 86px 18px}
+  .srow label{grid-column:1/-1}
   header{gap:8px 12px;flex-wrap:wrap;align-items:center;padding-top:8px}
   header .brand{flex:1 1 auto;padding-bottom:0}
   .tools{flex-wrap:wrap;justify-content:flex-end;padding-bottom:0}
@@ -791,10 +793,16 @@ function sliderBlock(k, label, desc){
   for (let i = 0; i <= n; i++){ const v = c.min + i * c.step, major = v % 1000 === 0;
     ticks += `<span class="tk${major ? " mj" : ""}" style="left:${i / n * 100}%">${major ? f(v / 1000, 0) + (i === n ? " t" : "") : ""}</span>`; }
   return `<div class="slider-block">
-    <div class="sb-head"><label for="in-${k}">${label}</label><output class="sb-val" id="out-${k}" for="in-${k}"></output><button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${f(DEF[k][2], 0)} kg" aria-label="${esc(label)} varsayılana dön">↺</button></div>
-    <input type="range" class="sl" id="in-${k}" data-k="${k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${esc(state.inputs[k])}">
-    <div class="sb-ticks" aria-hidden="true">${ticks}</div>
-    <div class="sb-foot">Makine yüklü ağırlık <b id="out-my"></b> <span>(boş + yük)</span></div>
+    <div class="srow">
+      <label for="in-${k}" title="${esc(label + " — " + desc)}">${label}</label>
+      <div class="sl-wrap">
+        <input type="range" class="sl" id="in-${k}" data-k="${k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${esc(state.inputs[k])}">
+        <div class="sb-ticks" aria-hidden="true">${ticks}</div>
+      </div>
+      <output class="sb-val" id="out-${k}" for="in-${k}"></output>
+      <button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${f(DEF[k][2], 0)} kg" aria-label="${esc(label)} varsayılana dön">↺</button>
+    </div>
+    <div class="sb-foot">Makine yüklü ağırlık <b id="out-my"></b> (boş + yük)</div>
   </div>`;
 }
 function buildInputs(){
