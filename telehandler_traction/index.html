@@ -736,7 +736,7 @@ function buildInputs(){
     card.innerHTML = `<h2>${g.name}</h2>` + g.items.map(([k, label, , unit, src, desc]) =>
       `<div class="irow"><label for="in-${k}" title="${esc(label + (desc ? " — " + desc : ""))}">${label}</label>
        <input class="v" id="in-${k}" data-k="${k}" inputmode="decimal" autocomplete="off" spellcheck="false"${desc ? ` aria-describedby="d-${k}"` : ""} value="${esc(state.inputs[k])}">
-       <span class="u">${unit}</span>${src === "p" ? "<span></span>" : `<span class="chip ${SRC[src][1]}" title="Kaynak: ${SRC[src][0]}">${SRC[src][0]}</span>`}<button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${esc(String(DEF[k][2]).replace(".", ","))}" aria-label="${esc(label)} varsayılana dön">↺</button>${desc ? `<small class="desc" id="d-${k}">${esc(desc)}</small>` : ""}</div>`).join("");
+       <span class="u">${unit}</span>${src === "p" || src === "o" ? "<span></span>" : `<span class="chip ${SRC[src][1]}" title="Kaynak: ${SRC[src][0]}">${SRC[src][0]}</span>`}<button class="rst" type="button" data-k="${k}" title="Varsayılana dön: ${esc(String(DEF[k][2]).replace(".", ","))}" aria-label="${esc(label)} varsayılana dön">↺</button>${desc ? `<small class="desc" id="d-${k}">${esc(desc)}</small>` : ""}</div>`).join("");
     cols[g.col].appendChild(card);
   });
   document.querySelectorAll("#p-girdiler .rst").forEach(b => b.addEventListener("click", () => {
