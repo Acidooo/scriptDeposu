@@ -649,7 +649,7 @@ function calc(X){
   /* yol max hızında sürekli çalışma: S1 zarfı (tork VE güç) */
   R.cChkR = ck(s(7).rpmOk && s(7).Tm <= R.envS1(s(7).n) + 1e-9);
   R.cChkN = ck(X.cn >= X.nmax);
-  R.cChkS = X.cTp <= R.Tslip ? ["OK – teker kaymaz", "ok"] : ["Teker kayar – " + f(X.cTp - R.Tslip, 0) + " Nm fazla", "warn"];
+  R.cChkS = X.cTp <= R.Tslip ? ["OK – patinaj yok", "ok"] : ["Patinaj – " + f(X.cTp - R.Tslip, 0) + " Nm aşırı tork", "warn"];
   /* tüm ulaşılabilir senaryolar tepe zarfı içinde mi (her noktada T ≤ min(Tpk, Ppk·9550/n), n ≤ n max) */
   const envBad = reach.filter(x => !x.envOk && !x.info);   /* "bilgi" senaryoları (4, 8) inverter güç sınırıyla korunur */
   R.cChkE = envBad.length ? [envBad.length + " senaryo motor eğrisi dışında", "bad"] : ["OK", "ok"];
@@ -1081,7 +1081,7 @@ function render(){
     ["Tepe tork / tepe güç", `${badge(R.cChkT)} ${badge(R.cChkP)}`, ""],
     ["Motor eğrisi (senaryolar)", R.cChkE],
     ["Yol S1 güç · max devir", `${badge(R.cChkR)} ${badge(R.cChkN)}`, ""],
-    ["Motor torku tekeri kaydırır mı?", R.cChkS],
+    ["Kalkışta aşırı tork (patinaj)", R.cChkS],
     ["İniş: durma / uzun iniş S1", `${badge(R.cChkG)} ${badge(R.cChkGc)}`, ""],
     "İş döngüsü · batarya",
     ["Çekiş / pompa RMS tork", f(C.tTrms, 0) + " / " + f(C.pTrms, 0), "Nm"],
@@ -1131,7 +1131,7 @@ function render(){
     ["Motor eğrisi yeterli mi? (tüm senaryolar)", R.cChkE, "", false, "Her ulaşılabilir senaryoda |T| ≤ min(T tepe, P tepe·9550/n)"],
     ["Yol max hızı S1 eğrisi içinde mi?", R.cChkR],
     ["Max devir yeterli mi?", R.cChkN],
-    ["Motor torku tekeri kaydırır mı?", R.cChkS, "", false, `Motorun tepe torku (${f(X.cTp, 0)} Nm), lastiklerin kaymadan aktarabileceği torkun (${f(R.Tslip, 0)} Nm) altında mı? Üstündeyse fazlası tekeri boşa döndürür; inverterde tork sınırı konmalı.`],
+    ["Kalkışta aşırı tork (patinaj)", R.cChkS, "", false, `Motorun tepe torku (${f(X.cTp, 0)} Nm), lastiklerin kaymadan aktarabileceği torkun (${f(R.Tslip, 0)} Nm) altında mı? Üstündeyse fazlası tekeri boşa döndürür; inverterde tork sınırı konmalı.`],
     ["İnişte durma freni?", R.cChkG],
     ["Uzun iniş S1 tork?", R.cChkGc]
   ]);
@@ -1141,12 +1141,12 @@ function render(){
     ["Pompa motoru torku", f(R.Tpump, 0), "Nm", true],
     ["Gerekli pompa devri", f(R.npump, 0), "rpm", true]
   ]);
-  const sh = ["#", "Senaryo", "Kütle kg", "Vites", "Eğim", "Crr", "Hız km/h", "İvme m/s²", "F eğim N", "F yuv. N", "F ivme N", "F toplam N", "Teker torku Nm", "Motor devri rpm", "Motor torku Nm", "Motor gücü kW", "Batarya gücü kW", "Aday motor max tork Nm", "Devir", "Motor eğrisi", "Teker kayar mı?"];
+  const sh = ["#", "Senaryo", "Kütle kg", "Vites", "Eğim", "Crr", "Hız km/h", "İvme m/s²", "F eğim N", "F yuv. N", "F ivme N", "F toplam N", "Teker torku Nm", "Motor devri rpm", "Motor torku Nm", "Motor gücü kW", "Batarya gücü kW", "Aday motor max tork Nm", "Devir", "Motor eğrisi", "Patinaj"];
   document.getElementById("scTable").innerHTML = `<thead><tr>${sh.map((h, i) => `<th${i === 1 ? ' style="text-align:left"' : ""}>${h.replace(/ (N|Nm|rpm|kW|kg|km\/h|m\/s²)$/, "<br>$1")}</th>`).join("")}</tr></thead><tbody>` +
     R.sc.map((x, i) => `<tr><td class="c" style="color:var(--muted)">${i + 1}</td><td class="txt">${x.name}</td><td>${f(x.m, 0)}</td><td class="c">${x.gear}</td><td>${pct(x.eg)}</td><td>${f(x.crr, 3)}</td><td>${f(x.v, 1)}</td><td>${f(x.a, 3)}</td>
       <td>${f(x.Fe, 0)}</td><td>${f(x.Fr, 0)}</td><td>${f(x.Fa, 0)}</td><td>${f(x.F, 0)}</td><td>${f(x.Tw, 0)}</td><td>${f(x.n, 0)}</td>
       <td class="key${x.Tm < 0 ? " neg" : ""}">${f(x.Tm, 0)}</td><td class="key${x.P < 0 ? " neg" : ""}">${f(x.P, 1)}</td><td>${f(x.Pb, 1)}</td><td>${f(x.Tenv, 0)}</td>
-      <td class="c">${badge(x.rpmOk ? ["OK", "ok"] : ["AŞIM – ulaşılamaz", "bad"])}</td><td class="c">${x.rpmOk ? badge(x.envOk ? ["OK", "ok"] : x.info ? ["Sınırlı (bilgi)", "warn"] : ["AŞIM", "bad"]) : "—"}</td><td class="c">${badge(x.slipOk ? ["OK", "ok"] : ["Kayar", "bad"])}</td></tr>`).join("") + "</tbody>";
+      <td class="c">${badge(x.rpmOk ? ["OK", "ok"] : ["AŞIM – ulaşılamaz", "bad"])}</td><td class="c">${x.rpmOk ? badge(x.envOk ? ["OK", "ok"] : x.info ? ["Sınırlı (bilgi)", "warn"] : ["AŞIM", "bad"]) : "—"}</td><td class="c">${badge(x.slipOk ? ["OK", "ok"] : ["Patinaj", "bad"])}</td></tr>`).join("") + "</tbody>";
   document.getElementById("scTable").querySelectorAll("td:first-child").forEach(td => td.style.textAlign = "center");
   document.getElementById("scTable").querySelectorAll("td.txt").forEach(td => td.style.textAlign = "left");
 
