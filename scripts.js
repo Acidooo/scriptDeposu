@@ -83,7 +83,7 @@ const toolDescriptions = {
         category: "engineering"
     },
     "motor_devir_analizi": {
-        title: "Motor Test Rejim Analizi",
+        title: "Motor Test Çalışma Durumu Analizi",
         description: "Prototip CAN kayıtlarında rölanti, kısmi yük, transient ve tam yük süreleri, devir/tork/yakıt istatistikleri",
         category: "engineering"
     }
