@@ -56,7 +56,7 @@ td.num,.mono{font-family:var(--f-mono);font-size:12.5px}
 .scroll{overflow:auto;max-height:420px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
 .stack{display:grid;gap:8px}
-.srow{display:grid;grid-template-columns:230px 1fr 70px;gap:10px;align-items:center;font-size:13.5px}
+.srow{display:grid;grid-template-columns:230px 1fr 90px;gap:10px;align-items:center;font-size:13.5px}
 .sbar{display:flex;height:22px;gap:2px}
 .sbar div{height:100%;position:relative;cursor:default}
 .sbar div:first-child{border-radius:4px 0 0 4px}.sbar div:last-child{border-radius:0 4px 4px 0}
@@ -113,7 +113,7 @@ select{font:inherit;font-size:14px;padding:4px 8px;border-radius:6px;border:1px 
     <div class="def" style="--c:var(--r2)"><b>Transient</b><span>0,4 s içinde devir değişimi &gt; 150 rpm/s veya tork değişimi &gt; %20/s. Kalkış, devir isteği atlaması, yük binmesi/kalkması.</span></div>
     <div class="def" style="--c:var(--r3)"><b>Tam yük</b><span>EEC1 tork modu 12 (yakıt sınırı, motor verebileceğinin en fazlasında) veya EEC2 "mevcut devirde yük yüzdesi" ≥ %90.</span></div>
   </div>
-  <p class="note">Güç = (gerçek tork % − sürtünme tork %) × 568 Nm (EC1 referans tork) × devir. Yakıt = LFE1 L/h. Özgül yakıt tüketimi = yakıt (0,835 kg/L) / net enerji; yaklaşık değerdir, sürtünme tablosu ECU'nun modelinden gelir.</p>
+  <p class="note mnote">Güç = (gerçek tork % − sürtünme tork %) × 568 Nm (EC1 referans tork) × devir. Yakıt = LFE1 L/h. Özgül yakıt tüketimi = yakıt (0,835 kg/L) / net enerji; yaklaşık değerdir, sürtünme tablosu ECU'nun modelinden gelir.</p>
 </section>
 
 <section class="panel">
@@ -130,6 +130,7 @@ select{font:inherit;font-size:14px;padding:4px 8px;border-radius:6px;border:1px 
   <h2>Test detayı (tüm testler)</h2>
   <p class="help">5 testin birlikte değerlendirmesi: kartlar ve tablo tüm kayıtların toplamıdır (süre ağırlıklı). Olay listesi ve zaman grafikleri her testi ayrı gösterir.</p>
   <div class="tiles" id="tilesAll"></div>
+  <div class="pdfx">
   <h3>Çalışma durumlarına göre istatistik</h3>
   <p class="help">Her satır o çalışma durumundaki tüm örneklerin istatistiğidir (ortalama / en yüksek). Sıcaklıklar ortalamadır; DOC giriş = egzoz son işlem girişi.</p>
   <div class="scroll"><table id="regTable"></table></div>
@@ -140,6 +141,7 @@ select{font:inherit;font-size:14px;padding:4px 8px;border-radius:6px;border:1px 
   <p class="help">Her test için dört grafik. Arka plan renkleri o anki çalışma durumunu gösterir. Grafik üzerinde fareyi gezdirin. Kesikli çizgi: makine kontrolcüsünün (E4, TSC1) istediği devir.</p>
   <div class="legend" id="legendBands"></div>
   <div id="chartGroups"></div>
+  </div>
 </section>
 
 <section class="panel">
