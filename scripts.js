@@ -81,6 +81,11 @@ const toolDescriptions = {
         title: "CAN Trace Viewer",
         description: "J1939 CAN kaydını çözüp vites, motor ve sinyal grafikleriyle gösteren görüntüleyici (örnek kayıt içerir)",
         category: "engineering"
+    },
+    "deutz_rejim_analizi": {
+        title: "Deutz Test Rejim Analizi",
+        description: "Proto1 CAN kayıtlarında rölanti, kısmi yük, transient ve tam yük süreleri, devir/tork/yakıt istatistikleri",
+        category: "engineering"
     }
 };
 
