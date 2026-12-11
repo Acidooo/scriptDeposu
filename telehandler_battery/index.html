@@ -2,392 +2,526 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Telehandler battery fit v11</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telehandler battery fit v12</title>
 <link rel="icon" href="../favicon.ico" type="image/x-icon">
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<script>
+/* same key as the home page ('theme'); dark when nothing is saved */
+(function(){try{var t=localStorage.getItem('theme');document.documentElement.dataset.theme=(t==='light')?'light':'dark';}catch(e){document.documentElement.dataset.theme='dark';}})();
+</script>
 <style>
-/* Layout: inputs on the left (motors, operating point), check results on the right; maps and battery data sheet below. Same token set as the project guide, HV orange as the single accent. */
+/* Visual language: engineering calculation sheet. Sharp corners, dark section strips,
+   yellow input cells with blue input text, filled status colours. */
 :root{
-  --bg:#f6f7f8; --surface:#ffffff; --fg:#1b2228; --muted:#5b6670; --line:#9aa3ab; --rule:#dde1e5;
-  --hv:#e8620c; --hv-soft:#fdf0e7; --tint:#eef1f3;
-  --ok:#1f7a4d; --ok-soft:#e5f3eb; --warn:#a86400; --warn-soft:#fbf0dc; --bad:#c0352b; --bad-soft:#fbe6e4;
-  --heat:#2f6f9f; --s1:#e8620c; --s2:#2f6f9f;
-  --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --bg:#e6e3dc; --surface:#f6f4ef; --surface2:#ece9e2; --fg:#15181d; --muted:#4d525a; --line:#8f8b82; --rule:#cfcac0;
+  --head:#22303f; --head-fg:#f3f0e8; --head-mute:#b9c3cf; --th:#dcd8cf; --zebra:#efece6;
+  --hv:#0b4fa8; --hv-soft:#dbe6f5; --tint:#e9e6df;
+  --ok:#1b7a33; --ok-fg:#fff; --bad:#c42222; --bad-fg:#fff; --warn:#e89a00; --warn-fg:#1a1400;
+  --bad-soft:#f7dcd8; --warn-soft:#fbe7b5;
+  --in:#fff4c4; --in-line:#b8920e; --in-fg:#0030a0; --in-ch:#ffe27a;
+  --c-v:#e89a00; --c-v-fg:#1a1400; --c-k:#c42222; --c-k-fg:#fff; --c-h:#1559c0; --c-h-fg:#fff; --c-o:#6b3fb8; --c-o-fg:#fff;
+  --s1:#1565d8; --s2:#f06414; --s3:#00a37a; --env:#5d636b; --limit:#2a2f36; --neg:#00796b;
+  --heat:var(--s1);
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,"Segoe UI",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#12171b; --surface:#1a2026; --fg:#e6eaed; --muted:#9aa5ae; --line:#6c7780; --rule:#2c343b;
-  --hv:#ff8a3d; --hv-soft:#2e1f14; --tint:#20272d;
-  --ok:#5cc58e; --ok-soft:#16291f; --warn:#f0b045; --warn-soft:#2d2412; --bad:#ff7b6e; --bad-soft:#33191a;
-  --heat:#6fb0e0; --s1:#e86d20; --s2:#3f9ae0; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#12171b; --surface:#1a2026; --fg:#e6eaed; --muted:#9aa5ae; --line:#6c7780; --rule:#2c343b;
-  --hv:#ff8a3d; --hv-soft:#2e1f14; --tint:#20272d;
-  --ok:#5cc58e; --ok-soft:#16291f; --warn:#f0b045; --warn-soft:#2d2412; --bad:#ff7b6e; --bad-soft:#33191a;
-  --heat:#6fb0e0; --s1:#e86d20; --s2:#3f9ae0; color-scheme:dark}
+  --bg:#121315; --surface:#1b1d20; --surface2:#222529; --fg:#e9e5dc; --muted:#a9acb0; --line:#6b6f75; --rule:#33373d;
+  --head:#2c3c50; --head-fg:#f1ede4; --head-mute:#aebccc; --th:#262a30; --zebra:#1f2225;
+  --hv:#6fb1ff; --hv-soft:#17283d; --tint:#25292e;
+  --ok:#2ea44f; --bad:#e5484d; --warn:#f5b301; --bad-soft:#3a1c1c; --warn-soft:#3a2e0d;
+  --in:#2b2611; --in-line:#c9a227; --in-fg:#ffe07a; --in-ch:#45390c;
+  --c-v:#f5b301; --c-k:#e5484d; --c-h:#3d8bfd; --c-h-fg:#08111f; --c-o:#9b6cf0; --c-o-fg:#0f0a1a;
+  --s1:#3d8bfd; --s2:#f26b12; --s3:#0fb07e; --env:#9aa0a8; --limit:#d9d5cc; --neg:#4fd1c5;
+  color-scheme:dark;
+}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--f-body);margin:0}
-.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
-.eyebrow{font:500 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--hv)}
-h1{font:700 clamp(28px,4.5vw,40px)/1.1 var(--f-display);margin:10px 0 10px;text-wrap:balance;letter-spacing:-.01em}
-.lede{color:var(--muted);max-width:70ch;margin:0}
-.specs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}
-.specs li{font:500 13px/1 var(--f-mono);background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;font-variant-numeric:tabular-nums}
-h2{font:600 21px/1.2 var(--f-display);margin:0 0 12px;text-wrap:balance}
-h3{font:600 15px/1.3 var(--f-display);margin:0 0 10px;letter-spacing:.01em}
-.main{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:24px;margin-top:28px;align-items:start}
-@media (max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:16px}
-.inputs{display:flex;flex-direction:column;gap:16px}
-.field{display:flex;flex-direction:column;gap:4px;min-width:0}
-.field label,.lbl{font-size:12px;color:var(--muted);font-weight:500}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
-input[type=number],input[type=text]{font:500 14px/1.2 var(--f-mono);padding:8px 10px;border:1px solid var(--rule);border-radius:7px;background:var(--bg);color:var(--fg);width:100%;min-width:0;font-variant-numeric:tabular-nums}
-input:focus-visible,button:focus-visible{outline:2px solid var(--hv);outline-offset:1px}
-input[type=range]{width:100%;accent-color:var(--hv)}
-.slider{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
-.slider output{font:600 15px/1 var(--f-mono);min-width:64px;text-align:right}
-.slider .lbl{grid-column:1/-1}
-button{font:500 13px/1 var(--f-body);border:1px solid var(--rule);background:var(--tint);color:var(--fg);border-radius:7px;padding:8px 11px;cursor:pointer}
-button:hover{border-color:var(--line)}
-button.primary{background:var(--hv);border-color:var(--hv);color:#fff}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips button{font-size:12px;padding:6px 9px}
-.motor{border:1px solid var(--rule);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
-.motor-head{display:flex;gap:8px;align-items:center}
-.motor-head input[type=text]{font-family:var(--f-body);font-weight:600}
-.motor-head button{padding:7px 9px;flex:none}
-.check-inline{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
-.hint{font-size:12px;color:var(--muted);margin:0}
-.results{display:flex;flex-direction:column;gap:16px;min-width:0}
-.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.kpi{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:12px}
-.kpi .k{font-size:12px;color:var(--muted)}
-.kpi .v{font:600 22px/1.2 var(--f-mono);margin-top:4px;font-variant-numeric:tabular-nums}
-.kpi .s{font-size:12px;color:var(--muted)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-.card{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.card-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-.card h3{margin:0}
-.pill{font:600 11px/1 var(--f-mono);letter-spacing:.05em;text-transform:uppercase;padding:5px 8px;border-radius:999px;white-space:nowrap}
-.pill.ok{background:var(--ok-soft);color:var(--ok)}
-.pill.warn{background:var(--warn-soft);color:var(--warn)}
-.pill.bad{background:var(--bad-soft);color:var(--bad)}
-.pill.info{background:var(--tint);color:var(--muted)}
-.bar{height:8px;border-radius:4px;background:var(--tint);overflow:hidden;position:relative}
-.bar i{display:block;height:100%;border-radius:4px}
-.bar i.ok{background:var(--ok)} .bar i.warn{background:var(--warn)} .bar i.bad{background:var(--bad)} .bar i.info{background:var(--line)}
-.nums{display:flex;justify-content:space-between;gap:8px;font:500 13px/1.3 var(--f-mono);font-variant-numeric:tabular-nums;flex-wrap:wrap}
-.card p{margin:0;font-size:13px}
-.src{font-size:11.5px;color:var(--muted)}
-.tbl{overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:var(--surface)}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
-th{font:600 11px/1.3 var(--f-body);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);background:var(--tint)}
-tr:last-child td{border-bottom:0}
-td.v{font-family:var(--f-mono);white-space:nowrap;font-variant-numeric:tabular-nums}
-.sweep td,.sweep th{text-align:center;white-space:nowrap}
-.sweep td:first-child,.sweep th:first-child{text-align:left}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%}
-.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)} .dot.info{background:var(--line)}
-section.block{margin-top:36px}
-.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.tabs button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.heat{border-collapse:separate;border-spacing:2px;font:500 11.5px/1 var(--f-mono);font-variant-numeric:tabular-nums;width:auto}
-.heat th,.heat td{border:0;padding:6px 5px;text-align:center;min-width:44px;background:none}
-.heat th{color:var(--muted);font:500 11px/1 var(--f-mono);text-transform:none;letter-spacing:0}
-.heat td{border-radius:4px;color:var(--fg)}
-.heat td.cur{outline:2px solid var(--hv);outline-offset:-1px;font-weight:700}
-.heat-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:10px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
-.next{counter-reset:n;list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
-.next li{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:12px 14px 12px 44px;position:relative;font-size:14px}
-.next li::before{counter-increment:n;content:counter(n);position:absolute;left:12px;top:12px;width:22px;height:22px;border-radius:50%;background:var(--hv-soft);color:var(--hv);font:600 12px/22px var(--f-mono);text-align:center}
-.next b{display:block;margin-bottom:2px}
-details.panel>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-details.panel>summary::-webkit-details-marker{display:none}
-details.panel>summary h3{margin:0}
-details.panel>summary .sum{font:500 12px/1.3 var(--f-mono);color:var(--muted);text-align:right}
-details.panel>summary::after{content:"+";font:600 16px/1 var(--f-mono);color:var(--muted)}
-details.panel[open]>summary::after{content:"−"}
-details.panel[open]>summary{margin-bottom:12px}
-.banner{border-radius:10px;padding:12px 14px;font-size:14px;display:flex;gap:10px;align-items:flex-start}
-.banner.ok{background:var(--ok-soft)} .banner.warn{background:var(--warn-soft)} .banner.bad{background:var(--bad-soft)}
-.banner b{display:block;margin-bottom:2px}
-.card table{font-size:12.5px}
-.card td,.card th{padding:5px 6px}
-.wide{grid-column:1/-1}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 var(--f-body);display:flex;flex-direction:column;overflow:hidden}
+a{color:var(--hv)}
+.mono,td.v{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+
+/* top bar: dark strip, folder tabs */
+header{flex:none;display:flex;align-items:flex-end;gap:22px;padding:8px 16px 0;background:var(--head);color:var(--head-fg)}
+.brand{display:flex;flex-direction:column;min-width:0;padding-bottom:9px}
+.brand h1{margin:0;font:700 18px/1.1 var(--f-display);white-space:nowrap;letter-spacing:.01em}
+.brand h1 .ver{font:500 11px/1 var(--f-mono);color:var(--head-mute);margin-left:6px;letter-spacing:0}
+nav.tabs{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;align-self:flex-end;padding-left:8px}
+nav.tabs button{position:relative;min-width:170px;font:600 14px/1 var(--f-display);letter-spacing:.03em;color:var(--head-fg);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:0;padding:14px 20px 13px;cursor:pointer;white-space:nowrap;opacity:.78;transition:background .12s,opacity .12s}
+nav.tabs button:hover{opacity:1;background:rgba(255,255,255,.16)}
+nav.tabs button[aria-selected="true"]{opacity:1;color:var(--fg);background:var(--bg);border-color:var(--bg);font-weight:700}
+nav.tabs button[aria-selected="true"]::before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:4px;background:var(--c-v)}
+.tools{display:flex;gap:6px;align-items:center;padding-bottom:8px}
+.btn{font:600 12px/1 var(--f-body);color:var(--head-fg);background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:0;padding:7px 11px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.6)}
+.menu{position:relative}
+.menu summary{list-style:none}
+.menu summary::-webkit-details-marker{display:none}
+.menu-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:230px;background:var(--surface);border:1px solid var(--fg);border-radius:0;padding:0;box-shadow:4px 4px 0 rgba(0,0,0,.25)}
+.mi{display:block;width:100%;text-align:left;font:500 13px/1 var(--f-body);color:var(--fg);background:none;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:10px 12px;cursor:pointer}
+.mi:last-child{border-bottom:0}
+.mi:hover,.mi:focus-visible{background:var(--hv);color:#fff}
+
+/* status band under the header (check summary, input errors) */
+.banner{flex:none;display:flex;gap:6px 14px;align-items:baseline;flex-wrap:wrap;padding:6px 16px;font-size:12.5px;background:var(--surface2);border-bottom:1px solid var(--line)}
+.banner > div{min-width:0}
+.banner b{font:700 12px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;margin-right:10px;padding:3px 7px;display:inline-block}
+.banner.ok b{background:var(--ok);color:var(--ok-fg)}
+.banner.warn{background:var(--warn);color:var(--warn-fg);border-color:var(--warn)}
+.banner.warn b{background:var(--warn-fg);color:var(--warn)}
+.banner.bad{background:var(--bad);color:var(--bad-fg);border-color:var(--bad)}
+.banner.bad b{background:var(--bad-fg);color:var(--bad)}
+.banner .src{color:inherit;opacity:.85;font-size:11.5px}
+
+main{flex:1;min-height:0;position:relative}
+section.panel{position:absolute;inset:0;overflow:auto;padding:12px 16px 14px;display:none}
+section.panel.active{display:block}
+.panel:focus{outline:none}
+
+/* cards */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:0;padding:0 12px 10px;min-width:0}
+.card > h2,.card-top{margin:0 -12px 7px;padding:6px 12px;background:var(--head);color:var(--head-fg);font:700 13px/1.2 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.card > h2 b,.card > h2 .sum{color:var(--head-mute);font-weight:500;text-transform:none;letter-spacing:0;font-family:var(--f-mono);font-size:11px;margin-left:6px}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card-top h3{margin:0;font:inherit;letter-spacing:inherit;min-width:0}
+.hint{color:var(--muted);font-size:11.5px;margin:0}
+.phelp{color:var(--muted);font-size:11.5px;margin:0 0 6px;line-height:1.4}
+.what{color:var(--muted);font-size:11.5px;margin:0 0 6px;line-height:1.4}
+.card p{margin:0 0 6px}
+.card .src{font-size:11px;color:var(--muted);line-height:1.4}
+
+/* filled status badges, always with text */
+.pill,.badge{display:inline-block;font:700 11px/1 var(--f-body);padding:4px 7px;border-radius:0;white-space:nowrap;letter-spacing:.02em;text-transform:none;flex:none}
+.pill.ok{color:var(--ok-fg);background:var(--ok)}
+.pill.bad{color:var(--bad-fg);background:var(--bad)}
+.pill.warn{color:var(--warn-fg);background:var(--warn)}
+.pill.info{color:var(--head-fg);background:var(--env)}
+.dot{display:inline-block;font:700 9.5px/1 var(--f-body);padding:2px 4px;border-radius:0;letter-spacing:.03em;vertical-align:1px;min-width:34px;text-align:center}
+.dot.ok{color:var(--ok-fg);background:var(--ok)} .dot.ok::after{content:"OK"}
+.dot.warn{color:var(--warn-fg);background:var(--warn)} .dot.warn::after{content:"NEAR"}
+.dot.bad{color:var(--bad-fg);background:var(--bad)} .dot.bad::after{content:"OVER"}
+.dot.info{color:var(--head-fg);background:var(--env)} .dot.info::after{content:"INFO"}
+.bar{height:6px;background:var(--rule);overflow:hidden;margin:2px 0 6px}
+.bar i{display:block;height:100%}
+.bar i.ok{background:var(--ok)} .bar i.warn{background:var(--warn)} .bar i.bad{background:var(--bad)} .bar i.info{background:var(--env)}
+.nums{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;font:500 12.5px/1.35 var(--f-mono);font-variant-numeric:tabular-nums;padding:3px 0;margin-bottom:5px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+
+/* inputs: label | value | unit | source | reset */
+.irow{display:grid;grid-template-columns:minmax(0,1fr) 82px 40px 34px 18px;align-items:center;gap:6px;min-height:26px;border-top:1px solid var(--rule)}
+.ig > .irow:first-child{border-top:0}
+.irow label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
+.irow .u{color:var(--muted);font:500 11px var(--f-mono)}
+.irow .desc{display:none;grid-column:1/-1;color:var(--muted);font-size:11px;margin:-3px 0 4px}
+input.v,select.v,textarea.v{width:100%;font:600 12.5px/1 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--in-fg);background:var(--in);border:1px solid var(--in-line);border-radius:0;padding:4px 6px;text-align:right}
+input.v.txt{text-align:left;font-family:var(--f-body);font-weight:600}
+textarea.v{text-align:left;font:12px/1.4 var(--f-mono);padding:6px}
+input.v:focus,select.v:focus,textarea.v:focus{outline:2px solid var(--hv);outline-offset:0}
+input.v.changed{background:var(--in-ch);border:2px solid var(--in-fg);padding:3px 5px;font-weight:700}
+input.v.invalid,input.v[aria-invalid="true"]{border:2px solid var(--bad)!important;background:var(--bad-soft);padding:3px 5px}
+.rst{visibility:hidden;width:18px;height:20px;padding:0;border:0;background:none;color:var(--muted);font-size:14px;line-height:1;cursor:pointer;border-radius:0}
+.rst.on{visibility:visible;color:var(--in-fg)}
+.rst:hover{background:var(--tint)}
+.changed-note{font-size:11.5px;color:var(--muted);margin:0}
+.changed-note button{font:inherit;font-weight:600;color:var(--hv);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.chip{font:700 10px/1 var(--f-body);padding:4px 0;border-radius:0;text-align:center;white-space:nowrap;letter-spacing:.02em}
+.src-v{color:var(--c-v-fg);background:var(--c-v)}
+.src-k{color:var(--c-k-fg);background:var(--c-k)}
+.src-h{color:var(--c-h-fg);background:var(--c-h)}
+.src-o{color:var(--c-o-fg);background:var(--c-o)}
+.check-inline{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--fg);padding:4px 0}
+.check-inline input{accent-color:var(--in-fg);margin:0}
+.motor{border-top:2px solid var(--fg);padding-top:4px;margin-top:6px}
+.motor:first-child{border-top:0;margin-top:0;padding-top:0}
+.mhead{display:grid;grid-template-columns:minmax(0,1fr) 24px;gap:6px;align-items:center;padding:2px 0 4px}
+.del{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:0 4px;border-radius:0}
+.del:hover{color:var(--bad)}
+
+/* buttons inside the page */
+main button:not(.rst):not(.del):not(.mi),.chips button{font:600 12px/1 var(--f-body);color:var(--fg);background:var(--surface2);border:1px solid var(--line);border-radius:0;padding:6px 10px;cursor:pointer}
+main button:not(.rst):not(.del):not(.mi):hover{background:var(--tint);border-color:var(--fg)}
+main button.primary{background:var(--hv);border-color:var(--hv);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:6px 0 2px;border-top:1px solid var(--rule)}
+.chips button{font-size:11.5px!important;padding:5px 7px!important}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+
+/* slider: label | track | value | reset */
+.srow{display:grid;grid-template-columns:minmax(0,1fr) 118px 58px 18px;align-items:center;gap:4px 10px;min-height:30px;border-top:1px solid var(--rule)}
+.ig > .srow:first-child{border-top:0}
+.srow label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
+.srow .desc{display:none;grid-column:1/-1;color:var(--muted);font-size:11px;margin:-3px 0 4px}
+.sb-val{font:700 15px/1 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--in-fg);text-align:right;white-space:nowrap}
+.sb-val small{font:500 11px var(--f-mono);color:var(--muted);margin-left:3px}
+input.sl{-webkit-appearance:none;appearance:none;display:block;width:100%;height:20px;background:transparent;margin:0;cursor:pointer}
+input.sl::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--in-fg) var(--fill,50%),var(--rule) var(--fill,50%))}
+input.sl::-moz-range-track{height:6px;border-radius:3px;background:var(--rule)}
+input.sl::-moz-range-progress{height:6px;border-radius:3px;background:var(--in-fg)}
+input.sl::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--in-fg);border:3px solid var(--surface);box-shadow:0 0 0 1px var(--in-fg);transition:transform .12s}
+input.sl::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--in-fg);border:3px solid var(--surface);box-shadow:0 0 0 1px var(--in-fg)}
+input.sl:hover::-webkit-slider-thumb,input.sl:focus-visible::-webkit-slider-thumb{transform:scale(1.15)}
+input.sl:focus-visible{outline:none}
+input.sl:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--in-fg),0 0 0 4px var(--hv-soft)}
+input.sl.changed::-webkit-slider-thumb{background:var(--in-fg)}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.kpi{background:var(--surface2);border-left:4px solid var(--hv);border-radius:0;padding:5px 10px;min-width:0}
+.kpi .k{font-size:11.5px;color:var(--muted);font-weight:500}
+.kpi .v{font:700 21px/1.15 var(--f-display);font-variant-numeric:tabular-nums;color:var(--hv)}
+.kpi .v small{font:500 11.5px var(--f-mono);color:var(--muted);margin-left:4px}
+.kpi .s{font:500 11px var(--f-mono);color:var(--muted)}
+.kpi .h{font-size:11px;color:var(--muted);line-height:1.35;margin-top:2px}
+
+/* tables */
+.tbl{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:12px}
+table th{font:600 11px/1.2 var(--f-display);letter-spacing:.02em;color:var(--fg);text-align:left;padding:6px 6px;border-bottom:2px solid var(--fg);vertical-align:bottom;background:var(--th);position:sticky;top:0;z-index:1}
+table td{padding:4px 6px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+table tbody tr:nth-child(even) td,table tr:nth-child(even) > td{background:var(--zebra)}
+table tr:hover > td{background:var(--hv-soft)}
+td.v{white-space:normal}
+.sweep th,.sweep td{text-align:right;white-space:nowrap;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.sweep th:first-child,.sweep td:first-child{text-align:left;font-family:var(--f-body)}
+.sweep td .v{color:var(--fg)!important}
+#cmp td{text-align:left;font-family:var(--f-body)}
+.cyc td{padding:2px 4px;vertical-align:middle}
+.cyc td:first-child{min-width:220px}
+.cyc td.num{width:110px}
+.cyc input.v{padding:2px 5px;height:22px}
+.cyc input.v.changed,.cyc input.v.invalid{padding:1px 4px}
+.cyc th .help{display:block;font:400 10.5px/1.3 var(--f-body);color:var(--muted);text-transform:none;letter-spacing:0}
+.help{display:block;font-size:11px;color:var(--muted)}
+
+/* heat map */
+.maptabs{display:flex;flex-wrap:wrap;gap:0;margin:2px 0 8px}
+.maptabs button{margin-right:-1px}
+.maptabs button[aria-pressed="true"]{background:var(--head)!important;color:var(--head-fg)!important;border-color:var(--head)!important}
+.heat{border-collapse:separate;border-spacing:1px;font:500 11.5px/1 var(--f-mono);font-variant-numeric:tabular-nums;width:auto}
+.heat th,.heat td{border:0;padding:5px 5px;text-align:right;min-width:42px;position:static}
+.heat th{color:var(--muted);font:500 11px/1 var(--f-mono);background:none;text-transform:none;letter-spacing:0}
+.heat td{color:var(--fg);border-radius:0}
+.heat tr:hover > td{filter:brightness(1.08)}
+.heat td.cur{outline:2px solid var(--fg);outline-offset:-1px;font-weight:700}
+
+/* charts */
 .chart{position:relative}
 .chart svg{display:block;width:100%;height:auto;overflow:visible}
 .chart .grid{stroke:var(--rule);stroke-width:1}
-.chart .axis{fill:var(--muted);font:500 11px var(--f-mono)}
-.chart .ln{fill:none;stroke:var(--s2);stroke-width:2;stroke-linejoin:round}
-.chart .lim{stroke-width:1;stroke-dasharray:4 4}
-.chart .lim.warn{stroke:var(--warn)} .chart .lim.bad{stroke:var(--bad)} .chart .lim.ok{stroke:var(--ok)}
-.chart .limt{font:500 11px var(--f-body);fill:var(--muted)}
-.chart .xh{stroke:var(--line);stroke-width:1}
-.chart .pt{fill:var(--s2);stroke:var(--surface);stroke-width:2}
+.chart .ax{stroke:var(--fg);stroke-width:1.2}
+.chart text.axis{fill:var(--muted);font:11px var(--f-mono)}
+.chart .ln{fill:none;stroke:var(--s1);stroke-width:2;stroke-linejoin:round}
+.chart .lim{stroke:var(--limit);stroke-width:1;stroke-dasharray:4 4}
+.chart .limt{font:500 11px var(--f-mono);fill:var(--muted)}
+.chart .xh{stroke:var(--env);stroke-width:1}
+.chart .pt{fill:var(--s1);stroke:var(--surface);stroke-width:2}
 .chart .l1{fill:none;stroke:var(--s1);stroke-width:2}
 .chart .l2{fill:none;stroke:var(--s2);stroke-width:2}
-.chart .l0{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:5 4}
+.chart .l0{fill:none;stroke:var(--env);stroke-width:1.5;stroke-dasharray:5 4}
 .chart .lbl1{fill:var(--fg);font:500 11px var(--f-body);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
 .chart .req{fill:var(--surface);stroke:var(--fg);stroke-width:2}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--fg);margin:4px 0 6px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--fg);border:1px solid var(--fg);box-shadow:3px 3px 0 rgba(0,0,0,.25);font:500 11.5px/1.35 var(--f-mono);padding:5px 7px;border-radius:0;white-space:nowrap;transform:translate(-50%,-120%);z-index:3}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--fg);margin:6px 0}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{display:inline-block;width:18px;height:0;border-top:2px solid}
-.legend i.k1{border-color:var(--s1)} .legend i.k2{border-color:var(--s2)} .legend i.k0{border-top:2px dashed var(--line)}
+.legend i.k1{border-color:var(--s1)} .legend i.k2{border-color:var(--s2)} .legend i.k0{border-top:2px dashed var(--env)}
 .legend i.kr{width:10px;height:10px;border:2px solid var(--fg);border-radius:50%}
-.cyc input{padding:6px 8px;font-size:13px}
-.cyc td{padding:4px 6px;vertical-align:middle}
-.cyc td:first-child{min-width:180px}
-.cyc td.num{width:120px;min-width:90px}
-.cyc button{padding:5px 8px;font-size:12px}
-.charts2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),440px));gap:12px 28px}
-@media (max-width:900px){#banner{position:static!important}}
-.field>input{margin-top:auto}
-.help{display:block;font-size:11.5px;line-height:1.35;color:var(--muted);font-weight:400}
-.what{font-size:12.5px;line-height:1.45;color:var(--muted);margin:-2px 0 2px;padding-left:10px;border-left:2px solid var(--rule)}
-.phelp{font-size:12.5px;line-height:1.45;color:var(--muted);margin:-4px 0 10px}
-.kpi .h{font-size:11.5px;color:var(--muted);line-height:1.35;margin-top:4px}
-.tip{position:absolute;pointer-events:none;background:var(--fg);color:var(--bg);font:500 12px/1.35 var(--f-mono);padding:6px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-115%)}
-.sc{display:flex;gap:8px;align-items:center;border:1px solid var(--rule);border-radius:8px;padding:6px 8px;background:var(--bg)}
-.sc label{flex:1;min-width:0;display:flex;gap:8px;align-items:center;font-size:13px;overflow:hidden}
+.charts2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;margin:6px 0}
+
+/* layouts per tab */
+.ck-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;height:100%}
+.inwrap{width:380px;min-height:0;overflow:auto;padding-right:2px}
+.inwrap > .col{overflow:visible;padding-right:0}
+.inwrap > .col + .col{margin-top:10px}
+.col{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto;padding-right:2px}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.cards > .card.wide{grid-column:span 2}
+.cards > .card.wide:last-child{grid-column:span 3}
+@media (min-width:1101px){.what,.ph-auto,.kpi .h{display:none}}
+.sc-grid{display:grid;grid-template-columns:380px minmax(0,1fr);gap:12px;align-items:start}
+.sc-right{display:flex;flex-direction:column;gap:12px;min-width:0}
+.sc{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;border-top:1px solid var(--rule);padding:4px 0}
+.sc label{display:flex;gap:8px;align-items:center;overflow:hidden}
 .sc label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sc button{padding:5px 8px;font-size:12px;flex:none}
-#cmp td.v{text-align:right}
-footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--muted)}
-@media (prefers-reduced-motion:no-preference){.bar i{transition:width .25s ease}}
+.sc input{accent-color:var(--in-fg);margin:0}
+.cy-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+.mo-grid{display:grid;grid-template-columns:380px minmax(0,1fr);gap:12px;align-items:start}
+.mo-grid #curveCard{max-width:1100px}
+.da-grid{display:grid;grid-template-columns:690px minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start}
+.da-right{display:contents}
+.da-left{display:flex;flex-direction:column;gap:12px;min-width:0}
+.da-grid .tbl table{font-size:11.5px}
+ol.recs{margin:0;padding-left:22px}
+ol.recs li{margin:0 0 7px}
+ol.recs b{display:block}
+
+button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible,input[type=checkbox]:focus-visible{outline:2px solid var(--hv);outline-offset:2px}
+header button:focus-visible,header a:focus-visible,header summary:focus-visible{outline-color:var(--head-fg)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1700px) and (min-width:1101px){
+  .inwrap{width:350px}
+  .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cards > .card.wide,.cards > .card.wide:last-child{grid-column:span 3}
+}
+@media (max-width:1500px){.brand h1 .date{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+  :root{--bg:#fff;--surface:#fff;--surface2:#f4f4f4;--fg:#000;--muted:#444;--rule:#bbb;--tint:#f2f2f2;--zebra:#f6f6f6;--th:#e8e8e8;--in:#fff;--in-fg:#000;--head:#000;--head-fg:#fff}
+  html,body{height:auto;overflow:visible}
+  header nav.tabs,header .tools,.rst,.del,.btnrow,.chips,.changed-note,.maptabs{display:none!important}
+  main{flex:none}
+  section.panel{display:block!important;position:static;overflow:visible;break-before:page;padding:8px 0}
+  section.panel:first-of-type{break-before:auto}
+  .ck-grid,.sc-grid,.cy-grid,.mo-grid,.da-grid{height:auto}
+  .col{overflow:visible}
+  .card{break-inside:avoid}
+}
+@media (max-width:1100px){
+  .irow .desc,.srow .desc{display:block}
+  .irow label,.srow label{white-space:normal}
+  .srow{grid-template-columns:minmax(0,1fr) 70px 18px}
+  .srow label{grid-column:1/-1}
+  header{gap:8px 12px;flex-wrap:wrap;align-items:center;padding-top:8px}
+  header .brand{flex:1 1 auto;padding-bottom:0}
+  .tools{flex-wrap:wrap;justify-content:flex-end;padding-bottom:0}
+  nav.tabs{order:3;flex:1 1 100%;margin:0 -16px;padding:0 8px}
+  body{overflow:auto;height:auto}
+  main{flex:none}
+  section.panel{position:static;overflow:visible;padding:10px 10px 14px}
+  .ck-grid,.sc-grid,.cy-grid,.mo-grid,.da-grid{grid-template-columns:minmax(0,1fr);height:auto}
+  .inwrap{width:auto;overflow:visible}
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .cards > .card,.cards > .card.wide,.cards > .card.wide:last-child{grid-column:auto}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .charts2{grid-template-columns:minmax(0,1fr)}
+  .col{overflow:visible}
+  .cyc td:first-child{min-width:140px}
+}
+@media (max-width:480px){
+  .irow{grid-template-columns:minmax(0,1fr) 78px 36px 30px 18px;gap:4px}
+  .brand h1{font-size:16px}
+  .btn{padding:7px 8px}
+}
 </style>
 </head>
 <body>
-
-<div class="wrap" lang="en">
 <header>
-  <div class="eyebrow">Electric telehandler · HV battery</div>
-  <h1>Battery–motor compatibility calculator <span style="font:500 14px/1 var(--f-mono);color:var(--muted);vertical-align:middle">v11 · 2026-12-05</span></h1>
-  <p class="lede">Battery data is embedded from the cell manufacturer's specification and the supplier offer and cannot be changed. Enter motor and operating values; the checks update instantly with temperature and SOC. The bar at the top summarises any failing checks. Example motor values are estimates; replace them with your own.</p>
-  <ul class="specs">
-    <li>4 × 1P48S = 1P192S</li><li>233.5 Ah</li><li>614.4 V nom.</li><li>480–700.8 V</li><li>143.5 kWh @0.33C</li><li>LFP prismatic cell</li>
-  </ul>
+  <div class="brand"><h1>Battery–motor fit<span class="ver">v12<span class="date"> · 2026-12-11</span></span></h1></div>
+  <nav class="tabs" role="tablist" id="ptabs" aria-label="Calculator sections">
+    <button role="tab" id="tab-checks" aria-controls="p-checks" data-tab="checks" tabindex="-1">Checks</button>
+    <button role="tab" id="tab-scen" aria-controls="p-scen" data-tab="scen" tabindex="-1">Scenarios &amp; sweep</button>
+    <button role="tab" id="tab-cycle" aria-controls="p-cycle" data-tab="cycle" tabindex="-1">Duty cycle</button>
+    <button role="tab" id="tab-motor" aria-controls="p-motor" data-tab="motor" tabindex="-1">Motor curve</button>
+    <button role="tab" id="tab-data" aria-controls="p-data" data-tab="data" tabindex="-1">Battery data</button>
+  </nav>
+  <div class="tools">
+    <details class="menu" id="fileMenu">
+      <summary class="btn">File ▾</summary>
+      <div class="menu-pop">
+        <button class="mi" id="mExport" type="button">Copy scenarios (text)</button>
+        <button class="mi" id="mImport" type="button">Load scenarios by pasting</button>
+        <button class="mi" id="mPrint" type="button">Print / PDF</button>
+        <button class="mi" id="reset" type="button">Reset all values to defaults</button>
+      </div>
+    </details>
+    <button class="btn" id="btnTheme" type="button" title="Light / dark theme">Theme</button>
+    <a class="btn" href="../">← Script list</a>
+  </div>
 </header>
 
-<div class="banner" id="banner" role="status" style="margin-top:20px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5"></div>
-<div class="main">
-  <form class="inputs" id="form" autocomplete="off">
-    <details class="panel" id="pScen">
-      <summary><h3>Scenarios</h3><span class="sum" id="sumScen"></span></summary>
-      <div style="display:flex;gap:8px">
-        <input type="text" id="scName" placeholder="Scenario name, e.g. 2×85 kW standard" aria-label="Scenario name">
-        <button type="button" class="primary" id="scSave" style="flex:none">Save</button>
+<div class="banner" id="banner" role="status"></div>
+<main>
+<!-- ============================ CHECKS ============================ -->
+<section class="panel" id="p-checks" role="tabpanel" aria-labelledby="tab-checks" tabindex="0">
+  <form class="ck-grid" id="form" autocomplete="off">
+   <div class="inwrap">
+    <div class="col inputs">
+      <div class="card" data-p="Operating point">
+        <h2>Operating point</h2>
+        <div class="ig">
+          <div class="srow"><label for="T" data-h="T">Cell temperature</label><div><input type="range" class="sl" id="T" min="-30" max="60" step="1"></div><output class="sb-val" id="Tout" for="T"></output><button class="rst" type="button" data-k="T" aria-label="Cell temperature: back to default">↺</button><small class="desc"></small></div>
+          <div class="srow"><label for="SOC" data-h="SOC">State of charge</label><div><input type="range" class="sl" id="SOC" min="0" max="100" step="1"></div><output class="sb-val" id="SOCout" for="SOC"></output><button class="rst" type="button" data-k="SOC" aria-label="SOC: back to default">↺</button><small class="desc"></small></div>
+          <div class="srow"><label for="soh" data-h="soh">State of health</label><div><input type="range" class="sl" id="soh" min="80" max="100" step="1"></div><output class="sb-val" id="sohout" for="soh"></output><button class="rst" type="button" data-k="soh" aria-label="SOH: back to default">↺</button><small class="desc"></small></div>
+        </div>
+        <div class="chips">
+          <button type="button" data-preset="-10,90">Winter morning −10°C, 90%</button>
+          <button type="button" data-preset="0,50">0°C, 50%</button>
+          <button type="button" data-preset="25,50">Normal 25°C, 50%</button>
+          <button type="button" data-preset="25,15">Nearly empty 15%</button>
+          <button type="button" data-preset="45,95">Hot, full 45°C</button>
+          <button type="button" id="sohNew">New battery (100%)</button>
+          <button type="button" id="sohEol">End of life (80%)</button>
+        </div>
       </div>
-      <p class="hint" style="margin-top:6px">Save stores all inputs (motors, temperature, SOC, limits) under this name. The same name overwrites. Tick the boxes to compare; the table opens <a href="#cmpSec" style="color:var(--hv)">below the results</a>.</p>
-      <div id="scList" style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div>
-      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+
+      <div class="card" data-p="Motors">
+        <h2>Motors</h2>
+        <div id="motors"></div>
+        <div class="btnrow"><button type="button" id="addMotor">+ Add motor</button></div>
+        <p class="hint" style="margin-top:6px">Powers are shaft power (kW). Drawn from battery = shaft power ÷ (motor × inverter efficiency). Peak powers of motors marked "at peak" are added together.</p>
+      </div>
+
+      <div class="card" data-p="Duty cycle and auxiliary loads">
+        <h2>Duty cycle and auxiliary loads</h2>
+        <div class="ig" data-g="duty"></div>
+        <p class="hint" style="margin-top:6px">Regen: electrical power returned to the battery during braking and boom lowering.</p>
+      </div>
+    </div>
+
+    <div class="col inputs2">
+      <p class="changed-note" id="changedNote"></p>
+      <div class="card" data-p="Other component limits">
+        <h2>Other component limits <span class="sum" id="sumLimits"></span></h2>
+        <div class="ig" data-g="limits"></div>
+      </div>
+
+      <div class="card" data-p="Cables and protection">
+        <h2>Cables and protection <span class="sum" id="sumCable"></span></h2>
+        <div class="ig" data-g="cable"></div>
+        <p class="hint" style="margin-top:6px">Defaults are from the BOM. Cable ampacities are typical values (single core, shielded, 1000 V); take exact values from the cable catalogue and installation conditions.</p>
+      </div>
+
+      <div class="card" data-p="Thermal">
+        <h2>Thermal <span class="sum" id="sumTherm"></span></h2>
+        <div class="ig" data-g="therm"></div>
+        <p class="hint" style="margin-top:6px">Heater power not yet confirmed by the supplier; 4 kW is an estimate. Model: thermal mass of the cells only (806 kg × 1.05 kJ/kg·K ≈ 846 kJ/K), no loss to ambient. Average load and chiller value come from the other panels.</p>
+      </div>
+
+      <div class="card" data-p="Usage and life">
+        <h2>Usage and life <span class="sum" id="sumLife"></span></h2>
+        <div class="ig" data-g="life"></div>
+        <p class="hint" style="margin-top:6px">Life is calculated from daily energy throughput at the average load. This temperature is only for the life calculation; it does not affect the slider above.</p>
+      </div>
+    </div>
+   </div>
+
+    <div class="col res">
+      <div class="kpis" id="summary"></div>
+      <div class="cards" id="cards"></div>
+    </div>
+  </form>
+</section>
+
+<!-- ============================ SCENARIOS & SWEEP ============================ -->
+<section class="panel" id="p-scen" role="tabpanel" aria-labelledby="tab-scen" tabindex="0">
+  <div class="sc-grid">
+    <div class="card" id="pScen" data-p="Scenarios">
+      <h2>Scenarios <span class="sum" id="sumScen"></span></h2>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:2px">
+        <input type="text" class="v txt" id="scName" placeholder="Scenario name, e.g. 2×85 kW standard" aria-label="Scenario name">
+        <button type="button" class="primary" id="scSave">Save</button>
+      </div>
+      <p class="hint" style="margin-top:6px">Save stores all inputs (motors, temperature, SOC, limits) under this name. The same name overwrites. Tick the boxes to compare; the comparison table opens on the right.</p>
+      <div id="scList" style="margin-top:8px"></div>
+      <div class="btnrow">
         <button type="button" id="scExport">Copy scenarios</button>
         <button type="button" id="scImportBtn">Load by pasting</button>
       </div>
       <div id="scImportBox" hidden style="margin-top:8px">
-        <textarea id="scImport" rows="4" style="width:100%;font:12px/1.4 var(--f-mono);border:1px solid var(--rule);border-radius:7px;background:var(--bg);color:var(--fg);padding:8px" aria-label="Scenario text" placeholder="Paste the copied scenario text here"></textarea>
-        <button type="button" id="scImportGo" style="margin-top:6px">Load</button>
+        <textarea class="v" id="scImport" rows="4" aria-label="Scenario text" placeholder="Paste the copied scenario text here"></textarea>
+        <div class="btnrow" style="margin-top:6px"><button type="button" id="scImportGo">Load</button></div>
       </div>
       <p class="hint" id="scMsg" style="margin-top:6px" role="status"></p>
       <p class="hint" style="margin-top:4px">Scenarios are stored in this browser. To move them to another device or back them up, use "Copy" and keep the text.</p>
-    </details>
-
-    <div class="panel">
-      <h3>Operating point</h3>
-      <div class="slider"><span class="lbl">Cell temperature</span><input type="range" id="T" min="-30" max="60" step="1"><output id="Tout"></output></div>
-      <div class="slider" style="margin-top:10px"><span class="lbl">State of charge (SOC)</span><input type="range" id="SOC" min="0" max="100" step="1"><output id="SOCout"></output></div>
-      <div class="slider" style="margin-top:10px"><span class="lbl">Battery state of health (SOH)</span><input type="range" id="soh" min="80" max="100" step="1"><output id="sohout"></output></div>
-      <div class="chips" style="margin-top:12px">
-        <button type="button" data-preset="-10,90">Winter morning −10°C, 90%</button>
-        <button type="button" data-preset="0,50">0°C, 50%</button>
-        <button type="button" data-preset="25,50">Normal 25°C, 50%</button>
-        <button type="button" data-preset="25,15">Nearly empty 15%</button>
-        <button type="button" data-preset="45,95">Hot, full 45°C</button>
-        <button type="button" id="sohNew">New battery (100%)</button>
-        <button type="button" id="sohEol">End of life (80%)</button>
-      </div>
     </div>
-
-    <div class="panel">
-      <h3>Motors</h3>
-      <div id="motors" style="display:flex;flex-direction:column;gap:10px"></div>
-      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-        <button type="button" id="addMotor">+ Add motor</button>
+    <div class="sc-right">
+      <div class="card">
+        <h2>Temperature sweep <b>· current SOC and motor values</b></h2>
+        <p class="phelp">What do the same motor values give at different battery temperatures? The number in each cell is the limit at that temperature; the badge shows how the demand compares with that limit.</p>
+        <div class="tbl"><table class="sweep" id="sweep"></table></div>
+        <p class="hint" style="margin-top:6px"><span class="dot ok"></span> within limit &nbsp; <span class="dot warn"></span> close to limit (90–100%) &nbsp; <span class="dot bad"></span> exceeds</p>
       </div>
-      <p class="hint" style="margin-top:8px">Powers are shaft power (kW). Drawn from battery = shaft power ÷ (motor × inverter efficiency). Peak powers of motors marked "at peak" are added together.</p>
-    </div>
-
-    <div class="panel">
-      <h3>Duty cycle and auxiliary loads</h3>
-      <div class="row">
-        <div class="field"><label for="peakDur">Peak duration (s)</label><input type="number" id="peakDur" min="1" max="120" step="1"></div>
-        <div class="field"><label for="duty">Average load (% of continuous power)</label><input type="number" id="duty" min="0" max="100" step="1"></div>
-        <div class="field"><label for="aux">Auxiliary load (kW)</label><input type="number" id="aux" min="0" step="0.5"></div>
+      <div class="card" id="cmpSec" hidden>
+        <h2>Scenario comparison</h2>
+        <p class="phelp">Each column is calculated with its own saved temperature and SOC. The badge is the status of that check.</p>
+        <div class="tbl"><table class="sweep" id="cmp"></table></div>
       </div>
-      <div class="row" style="margin-top:10px">
-        <div class="field"><label for="regenP">Regen peak power (kW)</label><input type="number" id="regenP" min="0" step="1"></div>
-        <div class="field"><label for="regenDur">Regen duration (s)</label><input type="number" id="regenDur" min="1" max="120" step="1"></div>
-      </div>
-      <p class="hint" style="margin-top:8px">Regen: electrical power returned to the battery during braking and boom lowering.</p>
-    </div>
-
-    <details class="panel" id="pLimits">
-      <summary><h3>Other component limits</h3><span class="sum" id="sumLimits"></span></summary>
-      <div class="row">
-        <div class="field"><label for="invMin">Inverter min. DC (V)</label><input type="number" id="invMin" min="0" step="5"></div>
-        <div class="field"><label for="dcdcMin">DC/DC min. input (V)</label><input type="number" id="dcdcMin" min="0" step="5"></div>
-        <div class="field"><label for="vMax">Component max. DC (V)</label><input type="number" id="vMax" min="0" step="5"></div>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <div class="field"><label for="chiller">Chiller capacity (kW)</label><input type="number" id="chiller" min="0" step="0.5"></div>
-        <div class="field"><label for="charger">Charger (kW)</label><input type="number" id="charger" min="0" step="1"></div>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <div class="field"><label for="socMin">Usable SOC lower (%)</label><input type="number" id="socMin" min="0" max="100" step="1"></div>
-        <div class="field"><label for="socMax">Usable SOC upper (%)</label><input type="number" id="socMax" min="0" max="100" step="1"></div>
-      </div>
-    </details>
-
-    <details class="panel" id="pCable">
-      <summary><h3>Cables and protection</h3><span class="sum" id="sumCable"></span></summary>
-      <div class="row">
-        <div class="field"><label for="mainCable">Main cable (mm²)</label><input type="number" id="mainCable" min="10" step="5"></div>
-        <div class="field"><label for="mainFuse">Main fuse (A)</label><input type="number" id="mainFuse" min="0" step="10"></div>
-        <div class="field"><label for="contactor">Main contactor (A)</label><input type="number" id="contactor" min="0" step="10"></div>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <div class="field"><label for="branchCable">Motor branch cable (mm²)</label><input type="number" id="branchCable" min="10" step="5"></div>
-        <div class="field"><label for="branchFuse">Motor branch fuse (A)</label><input type="number" id="branchFuse" min="0" step="5"></div>
-      </div>
-      <p class="hint" style="margin-top:8px">Defaults are from the BOM. Cable ampacities are typical values (single core, shielded, 1000 V); take exact values from the cable catalogue and installation conditions.</p>
-    </details>
-
-    <details class="panel" id="pTherm">
-      <summary><h3>Thermal</h3><span class="sum" id="sumTherm"></span></summary>
-      <div class="row">
-        <div class="field"><label for="startT">Pack at shift start (°C)</label><input type="number" id="startT" min="-30" max="55" step="1"></div>
-        <div class="field"><label for="heater">Heater power (kW)</label><input type="number" id="heater" min="0" step="0.5"></div>
-        <div class="field"><label for="chillOn">Chiller switch-on (°C)</label><input type="number" id="chillOn" min="15" max="50" step="1"></div>
-      </div>
-      <p class="hint" style="margin-top:8px">Heater power not yet confirmed by the supplier; 4 kW is an estimate. Model: thermal mass of the cells only (806 kg × 1.05 kJ/kg·K ≈ 846 kJ/K), no loss to ambient. Average load and chiller value come from the other panels.</p>
-    </details>
-
-    <details class="panel" id="pLife">
-      <summary><h3>Usage and life</h3><span class="sum" id="sumLife"></span></summary>
-      <div class="row">
-        <div class="field"><label for="shiftH">Daily operation (hours)</label><input type="number" id="shiftH" min="0" max="24" step="0.5"></div>
-        <div class="field"><label for="daysY">Operating days per year</label><input type="number" id="daysY" min="0" max="366" step="1"></div>
-        <div class="field"><label for="lifeT">Average pack temperature (°C)</label><input type="number" id="lifeT" min="-20" max="55" step="1"></div>
-      </div>
-      <p class="hint" style="margin-top:8px">Life is calculated from daily energy throughput at the average load. This temperature is only for the life calculation; it does not affect the slider above.</p>
-    </details>
-
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button type="button" id="reset">Reset all values to defaults</button>
-    </div>
-  </form>
-
-  <div class="results">
-    <div class="summary" id="summary"></div>
-    <div class="cards" id="cards"></div>
-    <div>
-      <h3 style="margin-top:6px">Temperature sweep (with current SOC and motor values)</h3>
-      <p class="phelp">What do the same motor values give at different battery temperatures? The number in each cell is the limit at that temperature; the dot shows how the demand compares with that limit.</p>
-      <div class="tbl"><table class="sweep" id="sweep"></table></div>
-      <p class="hint" style="margin-top:6px"><span class="dot ok"></span> OK &nbsp; <span class="dot warn"></span> close to limit (90–100%) &nbsp; <span class="dot bad"></span> exceeds</p>
     </div>
   </div>
-</div>
-
-<section class="block" id="cmpSec" hidden>
-  <h2>Scenario comparison</h2>
-  <p class="hint" style="margin-bottom:10px">Each column is calculated with its own saved temperature and SOC. The coloured dot is the status of that check.</p>
-  <div class="tbl"><table class="sweep" id="cmp"></table></div>
 </section>
 
-<section class="block" id="cycleSec">
-  <h2>Duty cycle</h2>
-  <p class="hint" style="margin-bottom:12px;max-width:80ch">Split one work cycle into steps (driving, lifting, lowering, waiting). The cycle repeats over the shift or until SOC reaches the lower limit. Powers are the total shaft power of all motors in that step; regen is the electrical power returned to the battery in the same step.</p>
-  <p class="phelp" style="max-width:80ch">The preset cycles come from engine CAN logs of the existing diesel machine (2 t load). Diesel crankshaft kW was entered assuming the electric machine draws the same shaft power; drawn from battery = shaft power ÷ efficiency + auxiliary load. Only standstill powers are measured in the log (40–91 kW). Assumed: 50 kW for driving steps, 45 kW (operation) and 60 kW (V-cycle) base hydraulic load at standstill, 0 kW at idle (electric motor stops). Boom-lowering regen is not in the log and is taken as 0.</p>
-  <div class="main" style="margin-top:0;grid-template-columns:minmax(0,1fr)">
-    <div class="panel">
-      <h3>Steps</h3>
+<!-- ============================ DUTY CYCLE ============================ -->
+<section class="panel" id="p-cycle" role="tabpanel" aria-labelledby="tab-cycle" tabindex="0">
+  <div class="cy-grid">
+    <div class="card" data-p="Steps">
+      <h2>Steps <b>· one work cycle, repeated over the shift</b></h2>
+      <p class="phelp">Split one work cycle into steps (driving, lifting, lowering, waiting). The cycle repeats over the shift or until SOC reaches the lower limit. Powers are the total shaft power of all motors in that step; regen is the electrical power returned to the battery in the same step.</p>
       <div class="tbl"><table class="cyc" id="cycTbl"></table></div>
-      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+      <div class="btnrow">
         <button type="button" id="cycAdd">+ Add step</button>
         <button type="button" data-cyc="c1">Diesel log: 2 t operation (301 s)</button>
         <button type="button" data-cyc="c2">Diesel log: 2 t V-cycle (140 s)</button>
-        <label class="check-inline"><input type="checkbox" id="useCycle"> Take average load from this cycle</label>
       </div>
-      <p class="hint" style="margin-top:8px">If ticked, this cycle's average is used instead of "Average load %"; the energy, life and thermal cards are calculated from it. Efficiency is the average efficiency of the motors.</p>
+      <label class="check-inline" style="margin-top:6px"><input type="checkbox" id="useCycle"> Take average load from this cycle</label>
+      <p class="hint" style="margin-top:4px">If ticked, this cycle's average is used instead of "Average load %"; the energy, life and thermal cards are calculated from it. Efficiency is the average efficiency of the motors.</p>
+      <p class="hint" style="margin-top:6px">The preset cycles come from engine CAN logs of the existing diesel machine (2 t load). Diesel crankshaft kW was entered assuming the electric machine draws the same shaft power; drawn from battery = shaft power ÷ efficiency + auxiliary load. Only standstill powers are measured in the log (40–91 kW). Assumed: 50 kW for driving steps, 45 kW (operation) and 60 kW (V-cycle) base hydraulic load at standstill, 0 kW at idle (electric motor stops). Boom-lowering regen is not in the log and is taken as 0.</p>
     </div>
-    <div class="results"><div class="card" id="cycCard"></div></div>
+    <div class="card" id="cycCard"></div>
   </div>
 </section>
 
-<section class="block" id="motorSec">
-  <h2>Motor torque–speed curve</h2>
-  <p class="hint" style="margin-bottom:12px;max-width:80ch">As battery voltage drops, the torque the motor can deliver at high speed falls (the field-weakening corner shifts in proportion to voltage). This section shows whether the motor still delivers the required torque at the voltage the battery gives during a peak. Defaults are from the reference PMSM motor datasheet.</p>
-  <div class="main" style="margin-top:0">
-    <details class="panel" open id="pCurve">
-      <summary><h3>Motor data</h3><span class="sum" id="sumCurve"></span></summary>
-      <div class="row">
-        <div class="field"><label for="cTpk">Peak torque (Nm)</label><input type="number" id="cTpk" min="0" step="5"></div>
-        <div class="field"><label for="cPpk">Peak power (kW)</label><input type="number" id="cPpk" min="0" step="1"></div>
-        <div class="field"><label for="cTc">Continuous torque (Nm)</label><input type="number" id="cTc" min="0" step="5"></div>
-        <div class="field"><label for="cPc">Continuous power (kW)</label><input type="number" id="cPc" min="0" step="1"></div>
-        <div class="field"><label for="cNmax">Max. speed (rpm)</label><input type="number" id="cNmax" min="100" step="100"></div>
-        <div class="field"><label for="cVnom">Datasheet DC voltage (V)</label><input type="number" id="cVnom" min="100" step="10"></div>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <div class="field"><label for="cInvA">Inverter max. AC (A)</label><input type="number" id="cInvA" min="0" step="10"></div>
-        <div class="field"><label for="cReqT">Required torque (Nm)</label><input type="number" id="cReqT" min="0" step="1"></div>
-        <div class="field"><label for="cReqN">… at this speed (rpm)</label><input type="number" id="cReqN" min="0" step="50"></div>
-      </div>
-      <p class="hint" style="margin-top:8px">Datasheet curves are drawn at 700 VDC (motor datasheet chart). Inverter current–torque relation from datasheet points: 106 A → 185 Nm, 300 A → 395 Nm, 350 A → 500 Nm. The default required torque is the project's 424 Nm hill-start requirement.</p>
-    </details>
-    <div class="results">
-      <div class="card" id="curveCard"></div>
+<!-- ============================ MOTOR CURVE ============================ -->
+<section class="panel" id="p-motor" role="tabpanel" aria-labelledby="tab-motor" tabindex="0">
+  <div class="mo-grid">
+    <div class="card" id="pCurve" data-p="Motor data">
+      <h2>Motor data <span class="sum" id="sumCurve"></span></h2>
+      <div class="ig" data-g="curve"></div>
+      <p class="hint" style="margin-top:6px">Datasheet curves are drawn at 700 VDC (motor datasheet chart). Inverter current–torque relation from datasheet points: 106 A → 185 Nm, 300 A → 395 Nm, 350 A → 500 Nm. The default required torque is the project's 424 Nm hill-start requirement.</p>
+      <p class="hint" style="margin-top:6px">As battery voltage drops, the torque the motor can deliver at high speed falls (the field-weakening corner shifts in proportion to voltage). This section shows whether the motor still delivers the required torque at the voltage the battery gives during a peak. Defaults are from the reference PMSM motor datasheet.</p>
     </div>
+    <div class="card" id="curveCard"></div>
   </div>
 </section>
 
-<section class="block">
-  <h2>Allowed power maps</h2>
-  <p class="hint" style="margin-bottom:10px">Cell table × 192, pack-level kW. The orange frame is the current operating point. In the charge map the value is the C-rate (1C = 233.5 A).</p>
-  <div class="tabs" id="tabs"></div>
-  <div class="heat-wrap"><table class="heat" id="heat"></table></div>
-</section>
-
-<section class="block two">
-  <div>
-    <h2>Battery data sheet</h2>
-    <div class="tbl"><table>
-      <tr><th>Property</th><th>Value</th><th>Source</th></tr>
-      <tr><td>Cell</td><td class="v">LFP prismatic, 230 Ah @1C / 233.5 Ah @0.33C, 4.2 kg</td><td>Cell spec 2.1</td></tr>
-      <tr><td>Configuration</td><td class="v">4 modules × 1P48S = 1P192S</td><td>Supplier offer</td></tr>
-      <tr><td>Voltage</td><td class="v">614.4 V nom. (0.33C), 601 V (1C); 480–700.8 V</td><td>Spec 2.1.2, 2.1.4</td></tr>
-      <tr><td>Energy</td><td class="v">143.5 kWh @0.33C · 138.2 kWh @1C</td><td>Spec 2.1.3</td></tr>
-      <tr><td>Continuous discharge</td><td class="v">1C ≈ 233 A (0–45°C, SOC ≥ 20%)</td><td>Offer</td></tr>
-      <tr><td>60 s peak</td><td class="v">1.5C ≈ 350 A (5–40°C, SOC ≥ 30%); 1.09C at 0°C</td><td>Offer</td></tr>
-      <tr><td>Max. charge</td><td class="v">230 A (1C), 15–50°C, SOC ≤ 70–80%</td><td>Offer, spec A.1</td></tr>
-      <tr><td>BMS voltage thresholds</td><td class="v">OV 3.7/3.8 V → 710/730 V · UV 2.2/2.0 V → 422/384 V (≤0°C 365/346 V)</td><td>Spec A.2.1</td></tr>
-      <tr><td>Temperature</td><td class="v">Optimum 10–35°C · power derating 55°C / −20°C · critical 60°C / −30°C</td><td>Spec 2.3, A.2.1</td></tr>
-      <tr><td>Capacity vs temperature</td><td class="v">55°C 95% · 0°C 90% · −20°C 80% · −30°C 75%</td><td>Spec 4.2.2</td></tr>
-      <tr><td>Pack internal resistance</td><td class="v">≈100 mΩ (25°C, 50%) · ≈194 mΩ (0°C)</td><td>Spec A.5 × 192</td></tr>
-      <tr><td>Life</td><td class="v">6000 cycles @25°C · 3000 @45°C · calendar 18 years (80% SOH)</td><td>Spec 4.5</td></tr>
-      <tr><td>Module</td><td class="v">1088 × 630 × 240 mm, IP68, steel housing, liquid cooling + internal heater</td><td>Pack drawing</td></tr>
-      <tr><td>Mounting</td><td class="v">6×M12 10.9, 80±5 Nm · grounding 4×M8, 15±1 Nm</td><td>Pack drawing</td></tr>
-      <tr><td>Communication / compliance</td><td class="v">J1939, ECE R100.03, 2023/1230/EU, CRA 2024/2847</td><td>Pack drawing</td></tr>
-    </table></div>
-  </div>
-  <div>
-    <h2>How the calculation works</h2>
-    <div class="tbl"><table>
+<!-- ============================ BATTERY DATA ============================ -->
+<section class="panel" id="p-data" role="tabpanel" aria-labelledby="tab-data" tabindex="0">
+  <div class="da-grid">
+    <div class="da-left">
+    <div class="card">
+      <h2>Allowed power maps <b>· pack level</b></h2>
+      <p class="phelp">Cell table × 192, pack-level kW. The framed cell is the current operating point. In the charge map the value is the C-rate (1C = 233.5 A).</p>
+      <div class="maptabs" id="tabs"></div>
+      <div class="tbl"><table class="heat" id="heat"></table></div>
+    </div>
+      <div class="card">
+        <h2>Suggestions for next steps</h2>
+        <ol class="recs">
+          <li><b>Real motor curve set</b>Enter the datasheet's voltage-based torque–speed curves as a table to replace the simple model.</li>
+          <li><b>Measured cycle</b>Derive cycle steps from hydraulic pressure and speed logs of a similar diesel telehandler.</li>
+          <li><b>Supplier confirmations</b>Update values once module weight, heater power, coolant flow and the allowed-current map the BMS publishes on CAN arrive.</li>
+        </ol>
+        <p class="hint">Added: brake resistor sizing, cable/fuse/contactor check, life and shift calculation, scenario saving and comparison, thermal shift model, motor torque–speed curve, duty cycle simulation.</p>
+        <p class="hint" style="margin-top:8px">Sources: cell manufacturer specification, battery supplier offer (2026-12), OEM pack drawing. Values are for preliminary design; the final limits are the allowed currents the BMS publishes over CAN.</p>
+      </div>
+    </div>
+    <div class="da-right">
+      <div class="card">
+        <h2>Battery data sheet <b>· 4 × 1P48S = 1P192S · 614.4 V nom. · 143.5 kWh</b></h2>
+        <div class="tbl"><table>
+          <tr><th>Property</th><th>Value</th><th>Source</th></tr>
+          <tr><td>Cell</td><td class="v">LFP prismatic, 230 Ah @1C / 233.5 Ah @0.33C, 4.2 kg</td><td>Cell spec 2.1</td></tr>
+          <tr><td>Configuration</td><td class="v">4 modules × 1P48S = 1P192S</td><td>Supplier offer</td></tr>
+          <tr><td>Voltage</td><td class="v">614.4 V nom. (0.33C), 601 V (1C); 480–700.8 V</td><td>Spec 2.1.2, 2.1.4</td></tr>
+          <tr><td>Energy</td><td class="v">143.5 kWh @0.33C · 138.2 kWh @1C</td><td>Spec 2.1.3</td></tr>
+          <tr><td>Continuous discharge</td><td class="v">1C ≈ 233 A (0–45°C, SOC ≥ 20%)</td><td>Offer</td></tr>
+          <tr><td>60 s peak</td><td class="v">1.5C ≈ 350 A (5–40°C, SOC ≥ 30%); 1.09C at 0°C</td><td>Offer</td></tr>
+          <tr><td>Max. charge</td><td class="v">230 A (1C), 15–50°C, SOC ≤ 70–80%</td><td>Offer, spec A.1</td></tr>
+          <tr><td>BMS voltage thresholds</td><td class="v">OV 3.7/3.8 V → 710/730 V · UV 2.2/2.0 V → 422/384 V (≤0°C 365/346 V)</td><td>Spec A.2.1</td></tr>
+          <tr><td>Temperature</td><td class="v">Optimum 10–35°C · power derating 55°C / −20°C · critical 60°C / −30°C</td><td>Spec 2.3, A.2.1</td></tr>
+          <tr><td>Capacity vs temperature</td><td class="v">55°C 95% · 0°C 90% · −20°C 80% · −30°C 75%</td><td>Spec 4.2.2</td></tr>
+          <tr><td>Pack internal resistance</td><td class="v">≈100 mΩ (25°C, 50%) · ≈194 mΩ (0°C)</td><td>Spec A.5 × 192</td></tr>
+          <tr><td>Life</td><td class="v">6000 cycles @25°C · 3000 @45°C · calendar 18 years (80% SOH)</td><td>Spec 4.5</td></tr>
+          <tr><td>Module</td><td class="v">1088 × 630 × 240 mm, IP68, steel housing, liquid cooling + internal heater</td><td>Pack drawing</td></tr>
+          <tr><td>Mounting</td><td class="v">6×M12 10.9, 80±5 Nm · grounding 4×M8, 15±1 Nm</td><td>Pack drawing</td></tr>
+          <tr><td>Communication / compliance</td><td class="v">J1939, ECE R100.03, 2023/1230/EU, CRA 2024/2847</td><td>Pack drawing</td></tr>
+        </table></div>
+        <p class="hint" style="margin-top:8px">Battery data is embedded from the cell manufacturer's specification and the supplier offer and cannot be changed. Example motor values are estimates; replace them with your own.</p>
+      </div>
+      <div class="card">
+        <h2>How the calculation works</h2>
+        <div class="tbl"><table>
       <tr><th>Check</th><th>Method</th></tr>
       <tr><td>Voltage</td><td>OCV(T, SOC) × 192 − I × R<sub>pack</sub>. OCV from spec A.4, resistance from tables A.5 (discharge) and A.6 (charge), interpolated.</td></tr>
       <tr><td>Current</td><td>For required power P, I = (V<sub>oc</sub> − √(V<sub>oc</sub>² − 4RP)) / 2R. Current rises as voltage drops.</td></tr>
@@ -399,22 +533,12 @@ footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--rule);font-si
       <tr><td>Cables / protection</td><td>Cable: continuous ≤ typical ampacity, peak ≤ 1.5 ×. Fuse: continuous ≤ 80% In. Contactor: peak ≤ 2 × rating.</td></tr>
       <tr><td>Life</td><td>Daily energy ÷ 143.5 kWh = full cycles/day. 6000 cycles (25°C), 3000 (45°C); calendar 18 years. Conservative, since the spec data is at 100% DOD.</td></tr>
       <tr><td>Charge time</td><td>In 1% steps; current = min(charger, A.1 map, 230 A). Temperature assumed constant.</td></tr>
-    </table></div>
+        </table></div>
+      </div>
+    </div>
   </div>
 </section>
-
-<section class="block">
-  <h2>Suggestions for next steps</h2>
-  <ol class="next">
-    <li><b>Real motor curve set</b>Enter the datasheet's voltage-based torque–speed curves as a table to replace the simple model.</li>
-    <li><b>Measured cycle</b>Derive cycle steps from hydraulic pressure and speed logs of a similar diesel telehandler.</li>
-    <li><b>Supplier confirmations</b>Update values once module weight, heater power, coolant flow and the allowed-current map the BMS publishes on CAN arrive.</li>
-  </ol>
-  <p class="hint" style="margin-top:10px">Added: brake resistor sizing, cable/fuse/contactor check, life and shift calculation, scenario saving and comparison, thermal shift model, motor torque–speed curve, duty cycle simulation.</p>
-</section>
-
-<footer>Sources: cell manufacturer specification, battery supplier offer (2026-12), OEM pack drawing. Values are for preliminary design; the final limits are the allowed currents the BMS publishes over CAN.</footer>
-</div>
+</main>
 
 <script>
 (function(){
@@ -483,7 +607,7 @@ const DEF={T:25,SOC:50,peakDur:60,duty:40,aux:6,regenP:60,regenDur:10,invMin:400
   mainCable:120,mainFuse:630,contactor:500,branchCable:70,branchFuse:315,shiftH:8,daysY:250,lifeT:25,startT:25,heater:4,chillOn:30,cTpk:500,cPpk:195,cTc:185,cPc:85,cNmax:8800,cVnom:700,cInvA:350,cReqT:424,cReqN:500,useCycle:false,
   cycle:JSON.parse(JSON.stringify(CYC_PRESETS.c1)),
   motors:[{name:'Drive motor',cont:85,peak:150,eta:92,inPeak:true},{name:'Pump motor',cont:85,peak:90,eta:92,inPeak:true}]};
-const KEY='telehandler-batarya-uyum-v1'; const APP_VERSION='v11';
+const KEY='telehandler-batarya-uyum-v1'; const APP_VERSION='v12';
 let st;
 try{st=JSON.parse(localStorage.getItem(KEY))||null;}catch(e){st=null;}
 if(!st||!Array.isArray(st.motors))st=JSON.parse(JSON.stringify(DEF));
@@ -497,30 +621,68 @@ function trState(s){if(!s)return s;(s.motors||[]).forEach(m=>trName(m,'name'));(
 trState(st);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}};
 const $=id=>document.getElementById(id);
-const num=(v,d)=>{const x=parseFloat(v);return isFinite(x)?x:d;};
+function parseNum(s){ if(s===null||s===undefined)return NaN; s=String(s).trim().replace(/\s/g,'').replace(',','.'); if(s===''||!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s))return NaN; return parseFloat(s); }
+const num=(v,d)=>{const x=parseNum(v);return isFinite(x)?x:d;};
+const flagParse=el=>{if(el&&el.classList.contains('v')&&el.type!=='range')el.classList.toggle('invalid',!isFinite(parseNum(el.value)));};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(x,d=0)=>x==null||!isFinite(x)?'—':x.toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
 const SCAL=['T','SOC','soh','peakDur','duty','aux','regenP','regenDur','invMin','dcdcMin','vMax','chiller','charger','socMin','socMax','mainCable','mainFuse','contactor','branchCable','branchFuse','shiftH','daysY','lifeT','startT','heater','chillOn','cTpk','cPpk','cTc','cPc','cNmax','cVnom','cInvA','cReqT','cReqN'];
 
+/* ---- input rows (view): label | value | unit | source | reset ---- */
+const IGROUPS={
+  duty:[['peakDur','Peak duration','s',1],['duty','Average load','% cont.',1],['aux','Auxiliary load','kW',0.5],['regenP','Regen peak power','kW',1],['regenDur','Regen duration','s',1]],
+  limits:[['invMin','Inverter min. DC','V',5],['dcdcMin','DC/DC min. input','V',5],['vMax','Component max. DC','V',5],['chiller','Chiller capacity','kW',0.5],['charger','Charger','kW',1],['socMin','Usable SOC lower','%',1],['socMax','Usable SOC upper','%',1]],
+  cable:[['mainCable','Main cable','mm²',5,'BOM'],['mainFuse','Main fuse','A',10,'BOM'],['contactor','Main contactor','A',10,'BOM'],['branchCable','Motor branch cable','mm²',5,'BOM'],['branchFuse','Motor branch fuse','A',5,'BOM']],
+  therm:[['startT','Pack at shift start','°C',1],['heater','Heater power','kW',0.5,'EST'],['chillOn','Chiller switch-on','°C',1]],
+  life:[['shiftH','Daily operation','h',0.5],['daysY','Operating days per year','d/yr',1],['lifeT','Average pack temperature','°C',1]],
+  curve:[['cTpk','Peak torque','Nm',5,'DS'],['cPpk','Peak power','kW',1,'DS'],['cTc','Continuous torque','Nm',5,'DS'],['cPc','Continuous power','kW',1,'DS'],['cNmax','Max. speed','rpm',100,'DS'],['cVnom','Datasheet DC voltage','V',10,'DS'],['cInvA','Inverter max. AC','A',10,'DS'],['cReqT','Required torque','Nm',1,'REQ'],['cReqN','… at this speed','rpm',50,'REQ']]
+};
+const CHIP={BOM:['src-o','Source: battery system BOM'],DS:['src-h','Source: reference motor datasheet'],EST:['src-v','Estimate, not yet confirmed'],REQ:['src-k','Project requirement']};
+function irow(id,label,unit,step,chip,help,attrs){
+  const c=chip&&CHIP[chip];
+  return `<div class="irow"><label for="${id}" title="${esc(label+(help?' — '+help:''))}">${esc(label)}</label><input class="v" id="${id}" inputmode="decimal" autocomplete="off" spellcheck="false" data-step="${step}"${help?` aria-describedby="d-${id}"`:''}${attrs||''}><span class="u">${unit}</span>${c?`<span class="chip ${c[0]}" title="${c[1]}">${chip}</span>`:'<span></span>'}<button class="rst" type="button" ${attrs&&attrs.includes('data-m')?attrs:`data-k="${id}"`} aria-label="${esc(label)}: back to default">↺</button>${help?`<small class="desc" id="d-${id}">${esc(help)}</small>`:''}</div>`;
+}
+function buildInputs(){
+  document.querySelectorAll('.ig[data-g]').forEach(box=>{box.innerHTML=IGROUPS[box.dataset.g].map(([id,l,u,s,c])=>irow(id,l,u,s,c,FIELD_HELP[id])).join('');});
+  document.querySelectorAll('.srow label[data-h]').forEach(l=>{const t=FIELD_HELP[l.dataset.h]; if(!t)return; l.title=l.textContent+' — '+t; const d=l.parentNode.querySelector('.desc'); if(d)d.textContent=t;});
+}
+/* changed inputs: darker yellow + reset button; count shown above the input cards */
+function markChanged(){
+  let n=0;
+  const mark=(el,ch,rb)=>{if(!el)return; el.classList.toggle('changed',ch); if(rb)rb.classList.toggle('on',ch); if(ch)n++;};
+  SCAL.forEach(k=>{const el=$(k); if(!el)return; const row=el.closest('.irow,.srow'); mark(el,st[k]!==DEF[k]||el.classList.contains('invalid'),row&&row.querySelector('.rst'));});
+  st.motors.forEach((m,i)=>{const d=DEF.motors[i]; ['cont','peak','eta'].forEach(k=>{const el=$('m'+i+k); if(!el)return; mark(el,(!!d&&m[k]!==d[k])||el.classList.contains('invalid'),el.closest('.irow').querySelector('.rst'));});});
+  const cn=$('changedNote'); if(cn)cn.innerHTML=n?`${n} input${n>1?'s':''} differ from the defaults (darker yellow) · <button type="button" id="resetAllInputs">reset inputs</button>`:'All inputs at default values.';
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.rst'); if(b){
+    if(b.dataset.k){const k=b.dataset.k; st[k]=DEF[k]; $(k).value=st[k]; $(k).classList.remove('invalid');}
+    else if(b.dataset.m!=null){const i=+b.dataset.m,f=b.dataset.f,d=DEF.motors[i]; if(d&&st.motors[i]){st.motors[i][f]=d[f]; $('m'+i+f).value=d[f]; $('m'+i+f).classList.remove('invalid');}}
+    save(); render(); return;}
+  if(e.target.id==='resetAllInputs'){const keep={cycle:st.cycle,useCycle:st.useCycle}; st=Object.assign(clone(DEF),keep); save(); SCAL.forEach(k=>{$(k).value=st[k];$(k).classList.remove('invalid');}); renderMotors(); render();}
+});
+/* arrow keys step numeric inputs (Shift = ×10) */
+document.addEventListener('keydown',e=>{
+  const el=e.target; if(!(el instanceof HTMLInputElement)||!el.classList.contains('v')||!el.dataset.step)return;
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return; const v=parseNum(el.value); if(!isFinite(v))return;
+  e.preventDefault(); const s=+el.dataset.step*(e.shiftKey?10:1), d=(String(el.dataset.step).split('.')[1]||'').length;
+  el.value=+(v+(e.key==='ArrowUp'?s:-s)).toFixed(d); el.dispatchEvent(new Event('input',{bubbles:true}));
+});
 function bindScalars(){
-  SCAL.forEach(k=>{const el=$(k); el.value=st[k]; el.addEventListener('input',()=>{st[k]=num(el.value,DEF[k]);save();render();});});
+  SCAL.forEach(k=>{const el=$(k); el.value=st[k]; el.addEventListener('input',()=>{st[k]=num(el.value,DEF[k]);flagParse(el);save();render();});});
 }
 function renderMotors(){
   const box=$('motors'); box.innerHTML='';
   st.motors.forEach((m,i)=>{
     const d=document.createElement('div'); d.className='motor';
-    d.innerHTML=`<div class="motor-head"><input type="text" id="m${i}name" aria-label="Motor name"><button type="button" aria-label="Remove motor" title="Remove">✕</button></div>
-      <div class="row">
-        <div class="field"><label for="m${i}cont">Continuous (kW)</label><input type="number" id="m${i}cont" min="0" step="1"></div>
-        <div class="field"><label for="m${i}peak">Peak (kW)</label><input type="number" id="m${i}peak" min="0" step="1"></div>
-        <div class="field"><label for="m${i}eta">Efficiency (%)</label><input type="number" id="m${i}eta" min="50" max="100" step="0.5"></div>
-      </div>
+    d.innerHTML=`<div class="mhead"><input type="text" class="v txt" id="m${i}name" aria-label="Motor name"><button type="button" class="del" aria-label="Remove motor" title="Remove">✕</button></div>
+      <div class="ig">${irow('m'+i+'cont','Continuous','kW',1,'',MOTOR_HELP.cont,` data-m="${i}" data-f="cont"`)}${irow('m'+i+'peak','Peak','kW',1,'',MOTOR_HELP.peak,` data-m="${i}" data-f="peak"`)}${irow('m'+i+'eta','Efficiency','%',0.5,'',MOTOR_HELP.eta,` data-m="${i}" data-f="eta"`)}</div>
       <label class="check-inline"><input type="checkbox" id="m${i}inPeak"> Runs simultaneously at peak</label>`;
     box.appendChild(d);
     const nm=d.querySelector('#m'+i+'name'); nm.value=m.name; nm.addEventListener('input',()=>{m.name=nm.value;save();render();});
-    ['cont','peak','eta'].forEach(k=>{const el=d.querySelector('#m'+i+k); el.value=m[k]; el.addEventListener('input',()=>{m[k]=num(el.value,0);save();render();});});
+    ['cont','peak','eta'].forEach(k=>{const el=d.querySelector('#m'+i+k); el.value=m[k]; el.addEventListener('input',()=>{m[k]=num(el.value,0);flagParse(el);save();render();});});
     const cb=d.querySelector('#m'+i+'inPeak'); cb.checked=!!m.inPeak; cb.addEventListener('change',()=>{m.inPeak=cb.checked;save();render();});
-    d.querySelector('button').addEventListener('click',()=>{st.motors.splice(i,1);save();renderMotors();render();});
+    d.querySelector('.del').addEventListener('click',()=>{st.motors.splice(i,1);save();renderMotors();render();});
   });
 }
 
@@ -680,6 +842,7 @@ function tChart(th){
   let g='';
   const yStep=y1-y0>40?10:5;
   for(let y=Math.ceil(y0/yStep)*yStep;y<=y1;y+=yStep){g+=`<line class="grid" x1="${CH_L}" x2="${CH_W-CH_R}" y1="${Y(y)}" y2="${Y(y)}"/><text class="axis" x="${CH_L-6}" y="${Y(y)+4}" text-anchor="end">${y}</text>`;}
+  g+=`<line class="ax" x1="${CH_L}" x2="${CH_W-CH_R}" y1="${CH_H-CH_B}" y2="${CH_H-CH_B}"/>`;
   const xt=x1<=2?0.5:x1<=4?1:2;
   for(let x=0;x<=x1+1e-9;x+=xt){g+=`<text class="axis" x="${X(x)}" y="${CH_H-8}" text-anchor="middle">${x} h</text>`;}
   [[55,'bad','55°C'],[35,'warn','35°C'],[10,'ok','10°C']].filter(l=>l[0]>=y0&&l[0]<=y1).forEach(([v,c,t])=>{
@@ -723,6 +886,7 @@ function mChart(cv){
   const {ymax,X,Y}=mScale(cv); let g='';
   const ys=ymax>600?200:100;
   for(let t=0;t<=ymax;t+=ys)g+=`<line class="grid" x1="${MC.L}" x2="${MC.W-MC.R}" y1="${Y(t)}" y2="${Y(t)}"/><text class="axis" x="${MC.L-6}" y="${Y(t)+4}" text-anchor="end">${t}</text>`;
+  g+=`<line class="ax" x1="${MC.L}" x2="${MC.W-MC.R}" y1="${MC.H-MC.B}" y2="${MC.H-MC.B}"/>`;
   const xs=st.cNmax>6000?2000:1000;
   for(let n=0;n<=st.cNmax-xs*0.35;n+=xs)g+=`<text class="axis" x="${X(n)}" y="${MC.H-10}" text-anchor="middle">${n}</text>`;
   const path=k=>cv.pts.map((p,i)=>(i?'L':'M')+X(p.n).toFixed(1)+' '+Y(p[k]).toFixed(1)).join(' ');
@@ -755,8 +919,8 @@ function renderCurve(r){
   const invLim=invTorque(st.cInvA)<st.cTpk;
   $('curveCard').innerHTML=`<div class="card-top"><h3>Required ${fmt(st.cReqT)} Nm @ ${fmt(st.cReqN)} rpm</h3><span class="pill ${s}">${s==='ok'?'Achieved':s==='warn'?'At limit':'Not achieved'}</span></div>
     <div class="nums"><span>Available ${fmt(cv.avail)} Nm</span><span>Voltage at peak ${fmt(cv.Vp)} V</span><span>Corner speed ${fmt(cv.cornerNow)} rpm (datasheet ${fmt(cv.cornerNom)})</span></div>
-    <div class="legend"><span><i class="k1"></i>Peak, at the battery's peak voltage</span><span><i class="k0"></i>Peak, at datasheet voltage</span><span><i class="k2"></i>Continuous</span><span><i class="kr"></i>Required point</span></div>
     ${mChart(cv)}
+    <div class="legend"><span><i class="k1"></i>Peak, at the battery's peak voltage</span><span><i class="k0"></i>Peak, at datasheet voltage</span><span><i class="k2"></i>Continuous</span><span><i class="kr"></i>Required point</span></div>
     <p>Required shaft power at this point is ${fmt(cv.reqP,1)} kW. ${invLim?'With the inverter at '+fmt(st.cInvA)+' A, peak torque is limited to '+fmt(cv.Tpk)+' Nm. ':''}Curves are for the ${st.T}°C, ${st.SOC}% SOC operating point; move the slider to cold or low SOC to see how torque drops at high speed.</p>
     <div class="src">Model: T = min(T<sub>peak</sub>, P × (V<sub>DC</sub>/V<sub>datasheet</sub>) / ω). Entering the motor maker's voltage-based curve set would be more accurate. Hover over the chart to read values.</div>`;
   bindMChart(cv);
@@ -766,12 +930,12 @@ function renderCurve(r){
 /* duty cycle */
 function renderCycleTable(){
   const t=$('cycTbl');
-  let h='<tr><th>Step<span class="help" style="text-transform:none;letter-spacing:0">Name of the task</span></th><th>Duration (s)<span class="help" style="text-transform:none;letter-spacing:0">Seconds in this step</span></th><th>Shaft power (kW)<span class="help" style="text-transform:none;letter-spacing:0">Sum of all motors</span></th><th>Regen (kW)<span class="help" style="text-transform:none;letter-spacing:0">Returned to battery</span></th><th></th></tr>';
-  st.cycle.forEach((x,i)=>{h+=`<tr><td><input type="text" id="cy${i}n" aria-label="Step name"></td><td class="num"><input type="number" id="cy${i}d" min="0" step="1" aria-label="Duration"></td><td class="num"><input type="number" id="cy${i}p" min="0" step="1" aria-label="Shaft power"></td><td class="num"><input type="number" id="cy${i}g" min="0" step="1" aria-label="Regen"></td><td><button type="button" data-i="${i}" aria-label="Remove step">✕</button></td></tr>`;});
+  let h='<tr><th>Step<span class="help">Name of the task</span></th><th>Duration (s)<span class="help">Seconds in this step</span></th><th>Shaft power (kW)<span class="help">Sum of all motors</span></th><th>Regen (kW)<span class="help">Returned to battery</span></th><th></th></tr>';
+  st.cycle.forEach((x,i)=>{h+=`<tr><td><input type="text" class="v txt" id="cy${i}n" aria-label="Step name"></td><td class="num"><input class="v" inputmode="decimal" data-step="1" id="cy${i}d" aria-label="Duration (s)"></td><td class="num"><input class="v" inputmode="decimal" data-step="1" id="cy${i}p" aria-label="Shaft power (kW)"></td><td class="num"><input class="v" inputmode="decimal" data-step="1" id="cy${i}g" aria-label="Regen (kW)"></td><td><button type="button" class="del" data-i="${i}" aria-label="Remove step" title="Remove">✕</button></td></tr>`;});
   t.innerHTML=h;
   st.cycle.forEach((x,i)=>{
     const n=$('cy'+i+'n'); n.value=x.n; n.addEventListener('input',()=>{x.n=n.value;save();render();});
-    ['d','p','g'].forEach(k=>{const el=$('cy'+i+k); el.value=x[k]; el.addEventListener('input',()=>{x[k]=num(el.value,0);save();render();});});
+    ['d','p','g'].forEach(k=>{const el=$('cy'+i+k); el.value=x[k]; el.addEventListener('input',()=>{x[k]=num(el.value,0);flagParse(el);save();render();});});
   });
   t.querySelectorAll('button[data-i]').forEach(b=>b.addEventListener('click',()=>{st.cycle.splice(+b.dataset.i,1);save();renderCycleTable();render();}));
   $('useCycle').checked=!!st.useCycle;
@@ -823,6 +987,7 @@ function lineChart(id,pts,yi,yLabel,refs,fmtY){
   const X=x=>L+x/x1*(W-L-R), Y=y=>Tp+(1-(y-y0)/(y1-y0))*(H-Tp-B);
   const yst=(y1-y0)>60?20:(y1-y0)>30?10:5; let g='';
   for(let y=Math.ceil(y0/yst)*yst;y<=y1;y+=yst)g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${Y(y)}" y2="${Y(y)}"/><text class="axis" x="${L-6}" y="${Y(y)+4}" text-anchor="end">${y}</text>`;
+  g+=`<line class="ax" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>`;
   const xst=x1<=1?0.25:x1<=3?0.5:x1<=6?1:2;
   for(let x=0;x<=x1+1e-9;x+=xst)g+=`<text class="axis" x="${X(x)}" y="${H-8}" text-anchor="middle">${+x.toFixed(2)}</text>`;
   refs.filter(r=>r[0]>y0&&r[0]<y1).forEach(([v,c,t])=>{g+=`<line class="lim ${c}" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="limt" x="${L+4}" y="${Y(v)-4}">${t}</text>`;});
@@ -927,20 +1092,11 @@ const CARD_HELP=[
   ['Cycle result','How many hours the battery lasts with the entered work cycle, and which step exceeds a limit.']
 ];
 function addHelp(){
-  document.querySelectorAll('.field label[for]').forEach(l=>{
-    if(l.nextElementSibling&&l.nextElementSibling.classList.contains('help'))return;
-    const id=l.getAttribute('for'); let t=FIELD_HELP[id];
-    const m=/^m\d+(cont|peak|eta)$/.exec(id); if(m)t=MOTOR_HELP[m[1]];
-    if(!t)return; const h=document.createElement('span'); h.className='help'; h.textContent=t; l.after(h);
-  });
-  document.querySelectorAll('.slider').forEach(sl=>{const inp=sl.querySelector('input'); const lb=sl.querySelector('.lbl');
-    if(inp&&lb&&!lb.querySelector('.help')&&FIELD_HELP[inp.id]){const h=document.createElement('span');h.className='help';h.textContent=FIELD_HELP[inp.id];lb.appendChild(h);}});
-  document.querySelectorAll('.panel').forEach(pn=>{const h3=pn.querySelector('h3'); if(!h3)return; const t=PANEL_HELP[h3.textContent.trim()];
-    if(!t||pn.querySelector(':scope > .phelp, :scope > summary + .phelp'))return; const p=document.createElement('p'); p.className='phelp'; p.textContent=t;
-    const sum=pn.querySelector(':scope > summary'); if(sum)sum.after(p); else h3.after(p);});
-  document.querySelectorAll('.card').forEach(c=>{const h3=c.querySelector('h3'); if(!h3||c.querySelector('.what'))return;
+  document.querySelectorAll('.card[data-p]').forEach(pn=>{const t=PANEL_HELP[pn.dataset.p]; if(!t||pn.querySelector(':scope > .phelp'))return;
+    const p=document.createElement('p'); p.className='phelp ph-auto'; p.textContent=t; const h=pn.querySelector(':scope > h2'); h.title=t; h.after(p);});
+  document.querySelectorAll('.card').forEach(c=>{const h3=c.querySelector('.card-top h3'); if(!h3||c.querySelector('.what'))return;
     const name=h3.textContent.trim(); const hit=CARD_HELP.find(([k])=>name.startsWith(k)); if(!hit)return;
-    const p=document.createElement('p'); p.className='what'; p.textContent=hit[1]; c.querySelector('.card-top').after(p);});
+    const p=document.createElement('p'); p.className='what'; p.textContent=hit[1]; h3.title=hit[1]; c.querySelector('.card-top').after(p);});
 }
 
 /* input validation */
@@ -959,21 +1115,23 @@ function validate(){
   return e;
 }
 function markInvalid(errs){
-  document.querySelectorAll('[aria-invalid="true"]').forEach(el=>{el.removeAttribute('aria-invalid');el.style.borderColor='';});
-  errs.forEach(([id])=>{const el=$(id); if(el){el.setAttribute('aria-invalid','true'); el.style.borderColor='var(--bad)';}});
+  document.querySelectorAll('[aria-invalid="true"]').forEach(el=>{el.removeAttribute('aria-invalid');});
+  errs.forEach(([id])=>{const el=$(id); if(el){el.setAttribute('aria-invalid','true');}});
 }
 function dcrExtrap(T,soc){ const[r0,r1]=seg(G_SOC,soc),[c0,c1]=seg(G_T,T); return [DCR_RAW[r0][c0],DCR_RAW[r0][c1],DCR_RAW[r1][c0],DCR_RAW[r1][c1]].some(v=>v==null)||T<G_T[0]; }
 
 function render(){
-  $('Tout').textContent=st.T+' °C'; $('SOCout').textContent=st.SOC+'%'; $('sohout').textContent=st.soh+'%';
+  $('Tout').innerHTML=st.T+'<small>°C</small>'; $('SOCout').innerHTML=st.SOC+'<small>%</small>'; $('sohout').innerHTML=st.soh+'<small>%</small>';
+  ['T','SOC','soh'].forEach(k=>{const el=$(k),lo=+el.min,hi=+el.max; el.style.setProperty('--fill',((st[k]-lo)/(hi-lo)*100)+'%');});
+  markChanged();
   const r=evaluate(st.T,st.SOC), c=r.checks;
   // summary
   $('summary').innerHTML=[
-    ['Open-circuit voltage',fmt(r.ps.Voc)+' V','OCV × 192','Battery voltage with no load.'],
-    ['Pack internal resistance',fmt(r.ps.R*1000)+' mΩ','discharge, 30 s','Sets voltage drop and heating under load; rises in the cold.'],
-    ['Usable energy',fmt(r.energy.E,1)+' kWh','SOC '+st.socMin+'–'+st.socMax+'%','Energy available within the selected SOC window.'],
-    ['Estimated run time',r.energy.hours?fmt(r.energy.hours,1)+' h':'—','average '+fmt(r.avgE,0)+' kW','Hours of operation on one charge at the average load.'],
-  ].map(([k,v,s,h])=>`<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div><div class="h">${h}</div></div>`).join('');
+    ['Open-circuit voltage',fmt(r.ps.Voc),'V','OCV × 192','Battery voltage with no load.'],
+    ['Pack internal resistance',fmt(r.ps.R*1000),'mΩ','discharge, 30 s','Sets voltage drop and heating under load; rises in the cold.'],
+    ['Usable energy',fmt(r.energy.E,1),'kWh','SOC '+st.socMin+'–'+st.socMax+'%','Energy available within the selected SOC window.'],
+    ['Estimated run time',r.energy.hours?fmt(r.energy.hours,1):'—',r.energy.hours?'h':'','average '+fmt(r.avgE,0)+' kW','Hours of operation on one charge at the average load.'],
+  ].map(([k,v,u,s,h])=>`<div class="kpi" title="${h}"><div class="k">${k}</div><div class="v">${v}${u?'<small>'+u+'</small>':''}</div><div class="s">${s}</div><div class="h">${h}</div></div>`).join('');
 
   const H=[];
   { const s=status(c.cont.req,c.cont.lim);
@@ -1048,6 +1206,7 @@ function render(){
   renderCycle();
   // top summary banner
   const ERRS=validate(); markInvalid(ERRS);
+  document.querySelectorAll('input.v.invalid').forEach(el=>{const l=document.querySelector('label[for="'+el.id+'"]'); ERRS.push([el.id,'"'+(l?l.textContent:el.getAttribute('aria-label')||el.id)+'" could not be read; the default value is used. Use a number with a point or comma as decimal separator.']);});
   { const names=[]; const warns=[];
     document.querySelectorAll('#cards .card').forEach(el=>{const p=el.querySelector('.pill');const h=el.querySelector('h3').textContent+(['Brake resistor requirement','Life and shift'].includes(el.querySelector('h3').textContent)?' ('+p.textContent.toLowerCase()+')':''); if(p.classList.contains('bad'))names.push(h); else if(p.classList.contains('warn'))warns.push(h);});
     const b=$('banner');
@@ -1101,7 +1260,7 @@ function renderHeat(){
   let ri=-1; m.T.forEach((t,i)=>{if(st.T>=t)ri=i;});
   let h='<tr><th>°C \\ SOC</th>'+m.C.map(c=>`<th>${c}%</th>`).join('')+'</tr>';
   m.T.forEach((t,r)=>{
-    h+=`<tr><th>${t}</th>`+m.C.map((c,i)=>{const v=val(r,i);const p=mx?Math.round(v/mx*78):0;
+    h+=`<tr><th>${t}</th>`+m.C.map((c,i)=>{const v=val(r,i);const p=mx?Math.round(v/mx*62):0;
       return `<td class="${r===ri&&i===ci?'cur':''}" style="background:color-mix(in oklab,var(--heat) ${p}%,var(--tint))">${m.kind==='kw'?fmt(v):fmt(v,2)}</td>`;}).join('')+'</tr>';
   });
   $('heat').innerHTML=h;
@@ -1112,7 +1271,7 @@ document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click'
 $('sohNew').addEventListener('click',()=>{st.soh=100;$('soh').value=100;save();render();});
 $('sohEol').addEventListener('click',()=>{st.soh=80;$('soh').value=80;save();render();});
 $('addMotor').addEventListener('click',()=>{st.motors.push({name:'New motor',cont:10,peak:15,eta:90,inPeak:false});save();renderMotors();render();});
-$('reset').addEventListener('click',()=>{st=JSON.parse(JSON.stringify(DEF));save();SCAL.forEach(k=>{$(k).value=st[k];});renderMotors();renderCycleTable();render();});
+$('reset').addEventListener('click',()=>{if(!confirm('Reset all values (inputs, motors and duty cycle) to defaults? Saved scenarios are kept.'))return;st=JSON.parse(JSON.stringify(DEF));save();SCAL.forEach(k=>{$(k).value=st[k];$(k).classList.remove('invalid');});renderMotors();renderCycleTable();render();});
 $('form').addEventListener('submit',e=>e.preventDefault());
 
 /* ---- scenarios ---- */
@@ -1186,7 +1345,40 @@ function renderCmp(){
   $('cmp').innerHTML=h;
 }
 
-bindScalars(); renderMotors(); renderTabs(); renderScen(); renderCycleTable(); render(); addHelp();
+buildInputs(); bindScalars(); renderMotors(); renderTabs(); renderScen(); renderCycleTable(); render(); addHelp();
+})();
+
+/* ---- tabs, file menu, theme ---- */
+(function(){
+const TKEY='telehandler-batarya-uyum-v1-tab';
+const tabs=[...document.querySelectorAll('#ptabs button')];
+function showTab(t,focus){
+  if(!document.getElementById('p-'+t))t='checks';
+  document.querySelectorAll('section.panel').forEach(p=>p.classList.toggle('active',p.id==='p-'+t));
+  tabs.forEach(b=>{const on=b.dataset.tab===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;});
+  try{localStorage.setItem(TKEY,t);}catch(e){}
+  if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
+}
+tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+document.getElementById('ptabs').addEventListener('keydown',e=>{
+  const vis=tabs.filter(b=>!b.hidden); const i=vis.indexOf(document.activeElement); if(i<0)return; let j=null;
+  if(e.key==='ArrowRight')j=(i+1)%vis.length; else if(e.key==='ArrowLeft')j=(i-1+vis.length)%vis.length; else if(e.key==='Home')j=0; else if(e.key==='End')j=vis.length-1;
+  if(j===null)return; e.preventDefault(); showTab(vis[j].dataset.tab); vis[j].focus();
+});
+window.addEventListener('hashchange',()=>showTab(location.hash.slice(1)));
+let t0='checks'; try{t0=localStorage.getItem(TKEY)||'checks';}catch(e){}
+showTab(location.hash?location.hash.slice(1):t0);
+const fileMenu=document.getElementById('fileMenu');
+fileMenu.querySelectorAll('.mi').forEach(b=>b.addEventListener('click',()=>{fileMenu.open=false;}));
+document.addEventListener('click',e=>{if(!fileMenu.contains(e.target))fileMenu.open=false;});
+fileMenu.addEventListener('keydown',e=>{if(e.key==='Escape'){fileMenu.open=false;fileMenu.querySelector('summary').focus();}});
+document.getElementById('mExport').addEventListener('click',()=>{showTab('scen');document.getElementById('scExport').click();});
+document.getElementById('mImport').addEventListener('click',()=>{showTab('scen');const box=document.getElementById('scImportBox');box.hidden=false;document.getElementById('scImport').focus();});
+document.getElementById('mPrint').addEventListener('click',()=>window.print());
+document.getElementById('btnTheme').addEventListener('click',()=>{
+  const t=document.documentElement.dataset.theme==='dark'?'light':'dark';
+  document.documentElement.dataset.theme=t; try{localStorage.setItem('theme',t);}catch(e){}
+});
 })();
 </script>
 </body>
