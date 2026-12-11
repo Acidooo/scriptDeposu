@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deutz Proto1 – Test Rejim Analizi</title>
+<title>Deutz Proto1 – Test Çalışma Durumu Analizi</title>
 <link rel="icon" href="../favicon.ico" type="image/x-icon">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -87,12 +87,12 @@ select{font:inherit;font-size:14px;padding:4px 8px;border-radius:6px;border:1px 
 <div class="topbar"><a class="toplink" href="../">← Script Listesi</a><button class="theme" id="themeBtn">Açık / koyu</button></div>
 <header>
   <div class="eyebrow">Deutz TCD (EMR5) · Proto1 · J1939 CAN kayıtları</div>
-  <h1>Test kayıtlarının çalışma rejimi analizi</h1>
-  <p class="lede">Projeye yüklenen 5 adet .asc CAN kaydı motor açısından incelendi. Her 0,1 saniyelik örnek <b>rölanti</b>, <b>kısmi yük (kararlı)</b>, <b>transient (geçiş)</b> veya <b>tam yük</b> olarak sınıflandırıldı; her rejim için devir, tork, güç, yakıt ve sıcaklık istatistikleri çıkarıldı. Grafiklerin üzerine gelince o andaki değerler görünür.</p>
+  <h1>Test kayıtlarının çalışma durumu analizi</h1>
+  <p class="lede">Projeye yüklenen 5 adet .asc CAN kaydı motor açısından incelendi. Her 0,1 saniyelik örnek <b>rölanti</b>, <b>kısmi yük (kararlı)</b>, <b>transient (geçiş)</b> veya <b>tam yük</b> olarak sınıflandırıldı; her çalışma durumu için devir, tork, güç, yakıt ve sıcaklık istatistikleri çıkarıldı. Grafiklerin üzerine gelince o andaki değerler görünür.</p>
 </header>
 
 <section class="panel">
-  <h2>Rejimler nasıl ayrıldı?</h2>
+  <h2>Çalışma durumları nasıl ayrıldı?</h2>
   <p class="help">Sınıflandırma sırası: önce tam yük, sonra transient, sonra rölanti; hiçbirine uymayan örnekler kısmi yüktür. Kaynak sinyaller motorun kendi yayınladığı EEC1 / EEC2 mesajlarıdır.</p>
   <div class="defs">
     <div class="def" style="--c:var(--r0)"><b>Rölanti</b><span>Devir &lt; 1100 rpm ve gerçek tork &lt; %26. Hem 870 rpm boş rölanti hem de makine kontrolcüsünün (E4) istediği 1000 rpm "çalışma rölantisi" buraya girer.</span></div>
@@ -105,7 +105,7 @@ select{font:inherit;font-size:14px;padding:4px 8px;border-radius:6px;border:1px 
 
 <section class="panel">
   <h2>Testlerin özeti</h2>
-  <p class="help">Her çubuk bir testin toplam süresinin rejimlere göre dağılımıdır. Sağdaki sayı testin süresidir.</p>
+  <p class="help">Her çubuk bir testin toplam süresinin çalışma durumlarına göre dağılımıdır. Sağdaki sayı testin süresidir.</p>
   <div class="legend" id="legendTop"></div>
   <div class="stack" id="stackAll"></div>
   <h3>Tüm testler birlikte</h3>
@@ -123,21 +123,21 @@ select{font:inherit;font-size:14px;padding:4px 8px;border-radius:6px;border:1px 
 
 <section class="panel">
   <h2>Test detayı</h2>
-  <p class="help">Bir test seçin. Kartlar, rejim tablosu, zaman grafikleri, bölüm listesi ve olay listesi seçilen teste göre değişir.</p>
+  <p class="help">Bir test seçin. Kartlar, çalışma durumu tablosu, zaman grafikleri, bölüm listesi ve olay listesi seçilen teste göre değişir.</p>
   <div class="tabs" id="tabs"></div>
   <p class="note" id="testInfo"></p>
   <div class="tiles" id="tilesTest"></div>
-  <h3>Rejimlere göre istatistik</h3>
-  <p class="help">Her satır o rejimdeki tüm örneklerin istatistiğidir (ortalama / en yüksek). Sıcaklıklar ortalamadır; DOC giriş = egzoz son işlem girişi.</p>
+  <h3>Çalışma durumlarına göre istatistik</h3>
+  <p class="help">Her satır o çalışma durumundaki tüm örneklerin istatistiğidir (ortalama / en yüksek). Sıcaklıklar ortalamadır; DOC giriş = egzoz son işlem girişi.</p>
   <div class="scroll"><table id="regTable"></table></div>
   <h3>Zaman grafikleri</h3>
-  <p class="help">Arka plan renkleri o anki rejimi gösterir. Grafik üzerinde fareyi gezdirin; dört grafik aynı imleci paylaşır. Kesikli çizgi: makine kontrolcüsünün (E4, TSC1) istediği devir.</p>
+  <p class="help">Arka plan renkleri o anki çalışma durumunu gösterir. Grafik üzerinde fareyi gezdirin; dört grafik aynı imleci paylaşır. Kesikli çizgi: makine kontrolcüsünün (E4, TSC1) istediği devir.</p>
   <div class="legend" id="legendBands"></div>
   <div class="ctitle">Motor devri <span>rpm · düz: gerçek, kesikli: istenen</span></div><div class="chart"><canvas id="cRpm" height="200"></canvas></div>
   <div class="ctitle">Gerçek motor torku <span>% (EEC1, 100 % = 568 Nm)</span></div><div class="chart"><canvas id="cTq" height="150"></canvas></div>
   <div class="ctitle">Net güç <span>kW</span></div><div class="chart"><canvas id="cKw" height="150"></canvas></div>
   <div class="ctitle">Araç hızı <span>km/h (şanzıman CCVS)</span></div><div class="chart"><canvas id="cV" height="110"></canvas></div>
-  <details><summary>Bölüm listesi (rejimin değiştiği her aralık)</summary>
+  <details><summary>Bölüm listesi (çalışma durumunun değiştiği her aralık)</summary>
   <p class="help">1 saniyeden kısa parçalar okunabilirlik için komşu bölüme katıldı; bu yüzden bu listedeki süreler yukarıdaki tablodan biraz farklı olabilir.</p>
   <div class="scroll"><table id="segTable"></table></div></details>
   <details open><summary>Transient olayları</summary>
@@ -207,10 +207,10 @@ function renderTest(){
     tile('Soğutma suyu',f(t.clt_max,0),'°C',`Maks; ortalama ${f(t.clt_mean,1)} °C`)+
     tile('Emme manifoldu',f(t.imt_max,0),'°C',`Maks; ortam ${f(T.amb,1)} °C`)+
     tile('DOC girişi',f(t.doc_max),'°C',`Maks egzoz son işlem girişi`);
-  const hdr=['Rejim','Süre','Pay %','Devir ort (min–maks)','Tork % ort / maks','Güç kW ort / maks','Yakıt L/h ort','Yakıt L','BSFC','Su °C','Emme °C','DOC °C','Hız km/h ort'];
+  const hdr=['Çalışma durumu','Süre','Pay %','Devir ort (min–maks)','Tork % ort / maks','Güç kW ort / maks','Yakıt L/h ort','Yakıt L','BSFC','Su °C','Emme °C','DOC °C','Hız km/h ort'];
   document.getElementById('regTable').innerHTML='<tr>'+hdr.map(h=>`<th>${h}</th>`).join('')+'</tr>'+RK.map((k,i)=>{const p=T.per[k];if(!p)return `<tr><td><i class="sw" style="background:${rc(i)}"></i>${REG[i]}</td><td colspan="12" class="note">Bu testte yok</td></tr>`;
     return `<tr><td><i class="sw" style="background:${rc(i)}"></i>${REG[i]}</td><td class="num">${fmtT(p.dur)}</td><td class="num">${f(p.share,1)}</td><td class="num">${f(p.rpm_mean)} (${f(p.rpm_min)}–${f(p.rpm_max)})</td><td class="num">${f(p.tq_mean,1)} / ${f(p.tq_max)}</td><td class="num">${f(p.kW_mean,1)} / ${f(p.kW_max,1)}</td><td class="num">${f(p.lph_mean,1)}</td><td class="num">${f(p.fuel_L,3)}</td><td class="num">${f(p.bsfc)}</td><td class="num">${f(p.clt_mean,1)}</td><td class="num">${f(p.imt_mean,1)}</td><td class="num">${f(p.doc_mean)}</td><td class="num">${f(p.v_mean,1)}</td></tr>`}).join('');
-  document.getElementById('segTable').innerHTML='<tr><th>Başlangıç s</th><th>Bitiş s</th><th>Süre</th><th>Rejim</th><th>Devir ort</th><th>Tork % ort / maks</th><th>Güç kW ort / maks</th><th>L/h ort</th><th>Hız km/h</th></tr>'+T.segs.map(s=>{const i=RK.indexOf(s.reg);
+  document.getElementById('segTable').innerHTML='<tr><th>Başlangıç s</th><th>Bitiş s</th><th>Süre</th><th>Çalışma durumu</th><th>Devir ort</th><th>Tork % ort / maks</th><th>Güç kW ort / maks</th><th>L/h ort</th><th>Hız km/h</th></tr>'+T.segs.map(s=>{const i=RK.indexOf(s.reg);
     return `<tr><td class="num">${f(s.s,1)}</td><td class="num">${f(s.e,1)}</td><td class="num">${f(s.dur,1)} s</td><td style="text-align:left"><i class="sw" style="background:${rc(i)}"></i>${REG[i]}</td><td class="num">${f(s.rpm_mean)}</td><td class="num">${f(s.tq_mean,0)} / ${f(s.tq_max)}</td><td class="num">${f(s.kW_mean,1)} / ${f(s.kW_max,1)}</td><td class="num">${f(s.lph_mean,1)}</td><td class="num">${f(s.v_mean,1)}</td></tr>`}).join('');
   document.getElementById('evTable').innerHTML='<tr><th>Zaman s</th><th style="text-align:left">Olay</th><th style="text-align:left">Ayrıntı</th><th>Ulaşma / toparlanma</th><th>Aşma / düşüm</th><th>Maks tork %</th></tr>'+(T.events.length?T.events.map(e=>{
     if(e.kind==='Yük adımı') return `<tr><td class="num">${f(e.t,1)}</td><td style="text-align:left">${e.kind}</td><td style="text-align:left">Tork %${e.tq0} → %${e.tq1} (${f(e.rise_s,1)} s), istenen ${e.tsc} rpm</td><td class="num">${e.rec_s==null?'—':f(e.rec_s,1)+' s'}</td><td class="num">${e.dip} rpm (%${f(e.dip_pct,1)})</td><td class="num">${e.tq1}</td></tr>`;
@@ -247,7 +247,7 @@ charts.forEach(c=>{const cv=document.getElementById(c.id);
   cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left;if(x<c.L||x>c.L+c.pw){hide();return}
     hoverX=x;const T=D.tests[cur],S=T.series,t=c.t0+(x-c.L)/c.pw*(c.t1-c.t0);let i=Math.round((t-c.t0)/(S.t[1]-S.t[0]));i=Math.max(0,Math.min(S.t.length-1,i));
     drawCharts();
-    tip.innerHTML=`<div class="r"><span>Zaman</span><b>${f(S.t[i],1)} s</b></div><div class="r"><span>Rejim</span><b><i class="sw" style="background:${rc(S.reg[i])}"></i>${REG[S.reg[i]]}</b></div><div class="r"><span>Devir</span><b>${S.rpm[i]} rpm</b></div><div class="r"><span>İstenen devir</span><b>${S.tsc[i]} rpm</b></div><div class="r"><span>Tork</span><b>%${S.tq[i]}</b></div><div class="r"><span>Net güç</span><b>${f(S.kW[i],1)} kW</b></div><div class="r"><span>Yakıt</span><b>${f(S.lph[i],1)} L/h</b></div><div class="r"><span>Hız / vites</span><b>${f(S.v[i],1)} km/h · ${S.gear[i]}</b></div><div class="r"><span>Su / emme</span><b>${f(S.clt[i],0)} / ${f(S.imt[i],0)} °C</b></div>`;
+    tip.innerHTML=`<div class="r"><span>Zaman</span><b>${f(S.t[i],1)} s</b></div><div class="r"><span>Durum</span><b><i class="sw" style="background:${rc(S.reg[i])}"></i>${REG[S.reg[i]]}</b></div><div class="r"><span>Devir</span><b>${S.rpm[i]} rpm</b></div><div class="r"><span>İstenen devir</span><b>${S.tsc[i]} rpm</b></div><div class="r"><span>Tork</span><b>%${S.tq[i]}</b></div><div class="r"><span>Net güç</span><b>${f(S.kW[i],1)} kW</b></div><div class="r"><span>Yakıt</span><b>${f(S.lph[i],1)} L/h</b></div><div class="r"><span>Hız / vites</span><b>${f(S.v[i],1)} km/h · ${S.gear[i]}</b></div><div class="r"><span>Su / emme</span><b>${f(S.clt[i],0)} / ${f(S.imt[i],0)} °C</b></div>`;
     tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=(e.clientX+16+tw>innerWidth?e.clientX-tw-16:e.clientX+16)+'px';tip.style.top=(e.clientY+12)+'px'});
   cv.addEventListener('mouseleave',hide)});
 function hide(){hoverX=null;tip.style.display='none';drawCharts()}

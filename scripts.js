@@ -83,7 +83,7 @@ const toolDescriptions = {
         category: "engineering"
     },
     "deutz_rejim_analizi": {
-        title: "Deutz Test Rejim Analizi",
+        title: "Deutz Test Çalışma Durumu Analizi",
         description: "Proto1 CAN kayıtlarında rölanti, kısmi yük, transient ve tam yük süreleri, devir/tork/yakıt istatistikleri",
         category: "engineering"
     }
