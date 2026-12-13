@@ -28,14 +28,14 @@ Birden fazla Excel dosyasındaki okuma verilerini (PÖ veya HCA sayfaları) tek 
   - Birleştirilmiş rapor oluşturma
 
 ### 4. CSV Sıralama Aracı (`csv_sort`)
-CSV dosyalarını "Zip code" sütununa göre sıralayan ve düzenleyen bir araçtır.
+CSV dosyalarını "Zip code" sütununa göre sıralayan ve düzenleyen bir araçtır. Birleştirmede şehir sütunundan silinecek kelimeler sayfadan girilir ve tarayıcıda saklanır.
 - **Özellikler:**
   - CSV dosyalarını işleme
   - Zip code'a göre sıralama
   - Boş Zip code değerlerini temizleme
   - Toplu işlem ve ZIP olarak indirme
 
-### 5. Gift Code Tool (`gift_code`)
+### 5. Oyun Hediye Kodu Aracı (`gift_code`)
 Bir mobil oyun için birden fazla hesapta hediye kodlarını (gift codes) aktif etmek için kullanılan bir araçtır.
 - **Özellikler:**
   - Çoklu hesap ID desteği
@@ -45,7 +45,7 @@ Bir mobil oyun için birden fazla hesapta hediye kodlarını (gift codes) aktif 
 ### 6. Görselden Metne Dönüştürücü (`image_text_extractor`)
 Görsellerden (PNG, JPG) metin çıkaran ve sonuçları Excel veya Word formatında dışa aktaran bir araçtır.
 - **Özellikler:**
-  - Tesseract.js ile tarayıcı tabanlı OCR
+  - Tarayıcı tabanlı OCR
   - Türkçe ve İngilizce dil desteği
   - Toplu işlem yapabilme
   - Excel (.xlsx) ve Word (.docx) olarak indirme

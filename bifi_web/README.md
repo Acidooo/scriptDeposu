@@ -42,7 +42,7 @@ This is a JavaScript web application that processes BIFI Excel files, filters re
 
 ## Technical Details
 
-- The application uses the [SheetJS](https://sheetjs.com/) library to read and write Excel files
+- The application uses an open-source spreadsheet library to read and write Excel files
 - Web Workers are used for background processing to keep the UI responsive
 - The application runs entirely in the browser - no server-side processing is required
 - All data processing happens locally on your computer - no data is sent to any server
