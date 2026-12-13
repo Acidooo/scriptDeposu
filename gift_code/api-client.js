@@ -14,6 +14,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const statusElement = document.getElementById('status');
     const logElement = document.getElementById('log');
 
+    // Account IDs are kept only in this browser (localStorage), not in the code
+    const ID_KEY = 'giftCodeAccountIds';
+    const savedIds = localStorage.getItem(ID_KEY);
+    if (savedIds && !accountIdsInput.value) accountIdsInput.value = savedIds;
+    accountIdsInput.addEventListener('input', () => localStorage.setItem(ID_KEY, accountIdsInput.value));
+
     // Event Listeners
     activateBtn.addEventListener('click', processAccounts);
 

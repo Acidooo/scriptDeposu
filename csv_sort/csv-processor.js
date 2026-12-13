@@ -8,6 +8,18 @@ document.addEventListener('DOMContentLoaded', function() {
     const downloadLinksContainer = document.getElementById('downloadLinks');
     const downloadAllBtn = document.getElementById('downloadAllBtn');
     const downloadCombinedBtn = document.getElementById('downloadCombinedBtn');
+    const cityWordsInput = document.getElementById('cityWords');
+
+    // Words to strip from the city column are kept only in this browser (localStorage)
+    const CITY_WORDS_KEY = 'csvSortCityWords';
+    cityWordsInput.value = localStorage.getItem(CITY_WORDS_KEY) || '';
+    cityWordsInput.addEventListener('input', () => localStorage.setItem(CITY_WORDS_KEY, cityWordsInput.value));
+    function getCityWordPatterns() {
+        return cityWordsInput.value.split(',')
+            .map(w => w.trim())
+            .filter(w => w)
+            .map(w => new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'));
+    }
     
     // Store processed files data
     let processedFiles = [];
@@ -197,6 +209,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             
             updateLog(`"city" sütunu ${cityColumnIndex !== -1 ? 'bulundu' : 'bulunamadı'}.`);
+            const cityPatterns = getCityWordPatterns();
             
             let combinedContent = headers + '\n'; // Start with headers
             
@@ -221,11 +234,10 @@ document.addEventListener('DOMContentLoaded', function() {
                         if (cityColumnIndex !== -1) {
                             let values = line.split(';');
                             if (values.length > cityColumnIndex) {
-                                // Remove the configured words from the city column
-                                values[cityColumnIndex] = values[cityColumnIndex]
-                                    .replace(/KELIME1/gi, '')
-                                    .replace(/KELIME2/gi, '')
-                                    .trim();
+                                // Remove the user-defined words from the city column
+                                let city = values[cityColumnIndex];
+                                cityPatterns.forEach(re => { city = city.replace(re, ''); });
+                                values[cityColumnIndex] = city.trim();
                                 line = values.join(';');
                             }
                         }
@@ -251,7 +263,7 @@ document.addEventListener('DOMContentLoaded', function() {
             tempLink.click();
             document.body.removeChild(tempLink);
             
-            updateLog(`Tüm dosyalar "${combinedFileName}" olarak birleştirilip indirildi (city sütununda belirtilen kelimeler kaldırıldı).`);
+            updateLog(`Tüm dosyalar "${combinedFileName}" olarak birleştirilip indirildi ${cityPatterns.length ? '(city sütunundan girilen kelimeler kaldırıldı)' : ''}.`);
         } catch (error) {
             updateLog(`Dosyalar birleştirilirken hata: ${error.message}`);
         }
