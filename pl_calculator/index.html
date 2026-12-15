@@ -28,7 +28,7 @@ header button{background:rgba(255,255,255,.1);color:var(--hdr-text);border:1px s
 header button:hover{background:rgba(255,255,255,.22)}
 header .sep{width:1px;height:22px;background:rgba(255,255,255,.25);margin:0 4px}
 main{flex:1;display:flex;min-height:0}
-#treePane{width:340px;min-width:240px;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:6px 0}
+#treePane{width:clamp(340px,30vw,520px);min-width:240px;flex:none;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:6px 0}
 #editPane{flex:1;overflow:auto;padding:16px 22px 60px}
 .tree ul{list-style:none;margin:0;padding-left:16px}
 .tree>ul{padding-left:4px}
