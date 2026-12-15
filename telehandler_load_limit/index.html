@@ -66,6 +66,7 @@ th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
 th:first-child,td:first-child{text-align:left}
 th{font-weight:600;font-size:14px;color:var(--mut)}
 td.d{color:var(--red)}
+.redkey{color:var(--red);font-size:15px;max-width:72ch;margin:14px 0 4px}
 .fixes{list-style:none;padding:0;margin:0;display:grid;gap:12px}
 .fixes li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
 .fixes input{width:20px;height:20px;margin-top:4px;accent-color:var(--red)}
@@ -157,6 +158,8 @@ svg text{font-family:Literata,Georgia,serif}
 <section class="band" id="errors" style="background:var(--panel)"><div class="wrap">
   <h2 data-t="hErr">Errors found in the sheet</h2>
   <p data-t="pErr">Each switch applies one correction. "Corrected" turns all of them on; the red line under each shows what that fix alone changes at the current boom position.</p>
+  <p class="redkey" data-lang="en"><b>What red means on this page:</b> the red line under each switch is what that fix alone changes; in tables, a red value is a corrected value that differs from Excel; a red value in the summary boxes is a warning (load above the tipping load, or fork angle over 3°); in the drawing, red is the load on the forks and the tipping line; in the charts, the red dashed line is the load on the forks; on the hydraulic drawing, the red circle and red text mark the crossed connection and why it does not work.</p>
+  <p class="redkey" data-lang="tr"><b>Sayfadaki kırmızı renkler:</b> her anahtarın altındaki kırmızı satır, sadece o düzeltmenin neyi değiştirdiğini gösterir; tablolarda kırmızı değer, Excel'den farklı çıkan düzeltilmiş değerdir; özet kutularında kırmızı değer bir uyarıdır (yük devrilme yükünün üstünde ya da çatal açısı 3°'nin üstünde); çizimde kırmızı, çataldaki yük ve devrilme çizgisidir; grafiklerde kırmızı kesikli çizgi çataldaki yüktür; hidrolik şemada kırmızı daire ve kırmızı yazı, çapraz bağlantıyı ve neden çalışmadığını gösterir.</p>
   <ul class="fixes" id="fixList"></ul>
   <h3 data-t="hOther">Other findings (notes only, not in the calculation)</h3>
   <ul class="notes" id="notes"></ul>
@@ -671,7 +674,7 @@ function mechSVG(o, g, sid, mini) {
   const P = o.p;
   // width: whole boom range (steady horizontal scale); height: the pose on screen (no empty band above a low boom)
   const W = svg.clientWidth || 600, H = svg.clientHeight || 400, pad = [30, 64, 22, 64];
-  const fa = -P.frontAxle, ra = -(P.frontAxle - P.B27), wy = -1128, gy = -1128 - 650;
+  const fa = -P.frontAxle, ra = -(P.frontAxle - P.B27), wy = -1128, gy = -1128 - 600;
   const box = (r, xs, ys) => { const m = 260; [r.C, r.C1, r.B, r.B1, r.E, r.D1lift, r.COGtot, r.Flift].forEach(q => { xs.push(q[0]); ys.push(q[1]); }); [[0, 0], r.D].forEach(q => { xs.push(q[0] - m, q[0] + m); ys.push(q[1] + m); }); ys.push(r.Flift[1] + 1600 + 250); };
   const xs = [fa - 700, ra + 700, o.E19], ys = [gy - 80], dum = [];
   [P.B21, P.B22, P.B28].forEach(L => { box(M.compute(Object.assign({}, P, { B28: L }), o.flags || {}), xs, dum); if (g) box(M.compute(Object.assign({}, P, { B28: L }), {}), xs, dum); });
@@ -686,7 +689,7 @@ function mechSVG(o, g, sid, mini) {
   const dot = (p, r, col) => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${r}" fill="${col}"/>`;
   let s = '';
   s += `<line x1="0" y1="${Y(gy)}" x2="${W}" y2="${Y(gy)}" stroke="${css('line')}" stroke-width="2"/>`;
-  s += `<circle cx="${X(fa)}" cy="${Y(wy)}" r="${650 * k}" fill="none" stroke="${css('ghost')}" stroke-width="2"/><circle cx="${X(ra)}" cy="${Y(wy)}" r="${650 * k}" fill="none" stroke="${css('ghost')}" stroke-width="2"/>`;
+  s += `<circle cx="${X(fa)}" cy="${Y(wy)}" r="${600 * k}" fill="none" stroke="${css('ghost')}" stroke-width="2"/><circle cx="${X(ra)}" cy="${Y(wy)}" r="${600 * k}" fill="none" stroke="${css('ghost')}" stroke-width="2"/>`;
   const tipAt = s.length; // the tipping line goes here once its label has a place
   if (g && !mini) s += ln([0, 0], g.D, css('ghost'), 3, '7 6') + ln(g.D1lift, g.Flift, css('ghost'), 3, '7 6') + dot(g.Flift, 4, css('ghost'));
   const bw = Math.max(6, 420 * k), boom = css('boom');
