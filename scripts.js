@@ -96,6 +96,11 @@ const toolDescriptions = {
         title: "PL Hesaplayıcı (ISO 13849-1)",
         description: "Safety Function / Subsystem / Channel yapısıyla PLr ve ulaşılan PL hesabı; Table K.1, CCF, DCavg, rapor (telehandler örnekli)",
         category: "engineering"
+    },
+    "telehandler_load_limit": {
+        title: "Telehandler Yük Limiti ve Çatal Kompanzasyonu",
+        description: "Bom/teleskop kinematiği, devrilme yükü, silindir kuvvet ve basınçları, çatal açısı; Excel ile düzeltilmiş hesap karşılaştırması (TR/EN)",
+        category: "engineering"
     }
 };
 

@@ -73,6 +73,15 @@ Makine güvenlik fonksiyonları için Required Performance Level (PLr) ve ulaş�
   - MTTFd / B10d / FIT girişleri, DCavg, CCF puanlaması, Table K.1 ile PFHd
   - JSON kaydet/aç, yazdırılabilir rapor, terim sözlüğü
 
+### 10. Telehandler Yük Limiti ve Çatal Kompanzasyonu (`telehandler_load_limit`)
+Teleskopik yükleyicinin bom ve teleskop kinematiğini hesaplayan Excel analizinin web sürümü. "Excel'deki gibi" ve "Düzeltilmiş" modları arasında geçiş yapılabilir.
+- **Özellikler:**
+  - Bom silindiri ve teleskop çubuklarıyla canlı mekanizma çizimi
+  - Devrilme yükü, aks yükleri, pim kuvvetleri, silindir kuvvet ve basınçları
+  - Kompanzasyon devresiyle çatal açısı ve bom açısına göre kayma
+  - Bulunan hesap hataları, bağımsız ikinci kontrol, Excel/düzeltilmiş karşılaştırma sekmesi
+  - Türkçe/İngilizce
+
 ## Kurulum ve Kullanım
 
 Bu proje statik web sayfalarından oluşmaktadır. Kullanmak için:
