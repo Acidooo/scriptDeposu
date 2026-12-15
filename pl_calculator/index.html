@@ -275,6 +275,9 @@ const TELEHANDLER_SFS = [
   {key:"t48a", par:"4.8", plr:"b", sil:1, name:"4.8 Stabilizing devices (1st indent) – stabilizatörlerin konumunda tutulması", sftype:"Interlocking function",
    trigger:"Hortum patlaması veya yağ kaçağı", reaction:"Her stabilizatör silindirindeki yük tutma valfi ayağı konumunda tutar", safestate:"Stabilizatör konumunda", opmode:"Stabilizatörlü çalışma",
    note:"Stabilizing devices shall be fitted with interlocking devices, e.g. load holding valves which keep them in position in case of hose failure or oil leakage."},
+  {key:"t48b", par:"4.8", plr:"b", sil:1, name:"4.8 Stabilizing devices (2nd indent) – sürüşte stabilizatörlerin toplu (seyir) konumu göstergesi", sftype:"Monitoring of parameters (speed, temperature, pressure, load)",
+   trigger:"Makine hareket ederken stabilizatörler seyir konumunda değil", reaction:"Her stabilizatörün seyir konumunda olup olmadığı operatöre görsel olarak gösterilir", safestate:"Operatör stabilizatörlerin toplu olduğunu biliyor", opmode:"Sürüş",
+   note:"A visual indication shall be given to the operator (e.g. light in the dash-board, painted marks visible from the operator's station) when each stabilizing device is in the travelling position as defined by the manufacturer when moving the truck."},
   {key:"t48d", par:"4.8", plr:"b", sil:1, name:"4.8 Stabilizing devices (4th indent) – stabilizatör konum göstergesi", sftype:"Monitoring of parameters (speed, temperature, pressure, load)",
    trigger:"Her iki stabilizatör ayağı yere tam basıyor (ayak basınç sensörleri)", reaction:"Kabin ekranında stabilizatör durumu gösterilir; sensör arızası da ekranda gösterilir", safestate:"Operatör stabilizatör durumunu biliyor", opmode:"Stabilizatörlü çalışma",
    note:"An indication shall be given to the operator when each stabilizing device is extended to level and/or support the truck in conformity with the load chart(s)."}
@@ -308,6 +311,7 @@ function estimateTH(key){
     case "t4513": return io("Control lockout push button", "1", [sw("Control lockout push button", 100000, 1800)], "Pilot pressure cut-off", "1", [pilot()]);
     case "t455":  return io("Steering mode selection (touch screen)", "B", [el("Touch screen – steering mode selection", {mode:"mttfd", mttfd:50, doc:EST + " (elektronik, tipik)"})], "Steering mode indication (display)", "B", [lamp("Cab display – selected steering mode")]);
     case "t48a":  return [ss(1, "O – Stabilizer load holding valves", "O", "1", [hyd("Load holding valve – stabilizer L cylinder", 1200), hyd("Load holding valve – stabilizer R cylinder", 1200)])];
+    case "t48b":  return io("Stabilizer travelling position sensors", "1", [sw("Stabilizer L up (travelling) proximity switch", 20000000, 1800), sw("Stabilizer R up (travelling) proximity switch", 20000000, 1800)], "Cab display (stabilizer travelling position)", "B", [lamp("Cab display – stabilizer travelling position")]);
     case "t48d":  return io("Stabilizer foot pressure sensors", "B", [el("Stabilizer L foot pressure sensor", {mode:"mttfd", mttfd:50, dc:60, dcMeasure:"Monitoring of sensor characteristics (analog sinyal aralığı) – sensör arızası ekranda gösterilir", doc:EST + " (basınç sensörü, tipik – üretici MTTFd ile değiştirin)"}), el("Stabilizer R foot pressure sensor", {mode:"mttfd", mttfd:50, dc:60, dcMeasure:"Monitoring of sensor characteristics (analog sinyal aralığı) – sensör arızası ekranda gösterilir", doc:EST + " (basınç sensörü, tipik – üretici MTTFd ile değiştirin)"})], "Cab display (stabilizer status / fault)", "B", [lamp("Cab display – stabilizer status and sensor fault")]);
   }
   return [];
@@ -1011,7 +1015,7 @@ function exampleProject(){
   const mkBl = (name, els) => Object.assign(newBL(1), {name, els});
   const sf1 = Object.assign(newSF(1), {name:"SF1 – Load Moment Control (LLMC) – devrilme yönündeki hareketlerin kesilmesi", sftype:"Load moment limitation",
     trigger:"Yük momenti %90'a ulaşıyor (ayarlanabilir eşik)", reaction:"Yük momenti indikatörde sürekli gösterilir (operatör uyarı ve kesmeye kadar her aşamayı izler); %90'da uyarı verilir, indikatör kesme durumunu CAN ile ECU'ya gönderir ve ECU moment artıran hareketlerin valf solenoidlerinin ve pilot kesme / dump valfinin enerjisini keser", safestate:"Momenti artıran hareketler durdurulmuş", opmode:"Normal çalışma", responsetime:"≤ 300 ms",
-    S:"S2", F:"F1", P:"P2", plrDoc:"Örnek – kendi risk değerlendirmenize göre güncelleyin."});
+    plrMode:"direct", plrDirect:"d", plrDoc:"EN 15000:2008, 5.3.2: LLMC, LLMI ile ortak bileşen (yük sensörü, indikatör) kullandığı için PL d. Ortak bileşen olmasaydı PL c yeterli olurdu. EN 1459-1:2025, 4.14: LLMI ve LLMC EN 15000'e uygun olmalı."});
   const s1 = Object.assign(newSS(1), {name:"I – Yük sensörü (yedekli, 2 kanal)", role:"I", method:"direct", directPL:"c", directPFH:"", directCat:"3", manufacturer:"Üretici veri föyü: Redundant Performance Level PL c (EN ISO 13849-1)", desc:"Tek gövdede iki ölçüm kanalı. Arıza tespiti (indikatörde): kanal başına alt/üst limit, iki kanal arasında %30'dan fazla fark (redundancy error), kalibrasyon hataları. PFHd verilmemiş."});
   const sInd = Object.assign(newSS(2), {name:"L – Yük moment indikatörü", role:"L", method:"direct", directPL:"d", directPFH:"", directCat:"3", manufacturer:"Üretici veri föyü: Redundant Performance Level PL d (EN ISO 13849-1)", desc:"Yük yüzdesini hesaplar ve LED'lerle gösterir (yeşil %49–79, turuncu %89, kırmızı %95); kesme durumunu CAN ile ECU'ya gönderir (mesaj sayaçlı). Arıza tespiti: cut-off donanım hatası, ECU haberleşme hatası, bellek (CRC) hatası. PFHd verilmemiş."});
   const sEcu = Object.assign(newSS(3), {name:"L – Araç kontrol ünitesi (ECU) – CAN'den kesme", role:"L", method:"direct", directPL:"d", directPFH:"", directCat:"", manufacturer:"Üretici verisi: PL d (PFHd veri föyünden girilmeli)", desc:"Kesme yalnız ECU üzerinden: indikatörün CAN kesme mesajını alır ve iki hidrolik yolun enerjisini keser. CAN mesajının kaybı / sayaç hatası durumunda da kesme yapmalıdır."});
@@ -1031,6 +1035,15 @@ function exampleProject(){
   p.sfs = [sf1, sf2];
   // Telehandler listesindeki diğer Safety Function'lar (şablon – Subsystem ve PLr girilecek)
   TELEHANDLER_SFS.filter(t => t.key !== "t425a").forEach(t => p.sfs.push(telehandlerSF(t, p.sfs.length + 1)));
+  // EN 15000 – LLMI (uyarı) ayrı Safety Function
+  const nL = p.sfs.length + 1;
+  const sfL = Object.assign(newSF(nL), {name:`SF${nL} – Load Moment Indicator (LLMI) – sürekli sesli ve görsel uyarı`, thKey:"llmi", sftype:"Monitoring of parameters (speed, temperature, pressure, load)",
+    trigger:"Yük momenti önceden belirlenen uyarı eşiğine ulaşıyor", reaction:"Sesli ve görsel uyarı; moment eşiğin altına inene kadar sürer. Yük momenti indikatörde sürekli gösterilir. Sistem arızası operatöre gösterilir.", safestate:"Operatör uyarılmış", opmode:"Normal çalışma",
+    plrMode:"direct", plrDirect:"c", plrDoc:"EN 15000:2008, 5.2.2 (LLMI uyarısı PL c), 5.2.3.1 (gösterge PL c), 5.1.6 (arıza uyarısı PL c)."});
+  const l1 = Object.assign(newSS(1), {name:"I – Yük sensörü (yedekli, 2 kanal)", role:"I", method:"direct", directPL:"c", directPFH:"", directCat:"3", manufacturer:"Üretici veri föyü: Redundant Performance Level PL c (EN ISO 13849-1)"});
+  const l2 = Object.assign(newSS(2), {name:"L/O – Yük moment indikatörü (LED + buzzer)", role:"I/L/O", method:"direct", directPL:"d", directPFH:"", directCat:"3", manufacturer:"Üretici veri föyü: Redundant Performance Level PL d (EN ISO 13849-1)"});
+  sfL.sss = [l1, l2];
+  p.sfs.push(sfL);
   return p;
 }
 
