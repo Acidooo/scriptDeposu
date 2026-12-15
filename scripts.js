@@ -67,6 +67,11 @@ const toolDescriptions = {
         description: "Sinyal kolu, ikaz anahtarı ve LED flaşör bağlantı şeması",
         category: "engineering"
     },
+    "telehandler_plr": {
+        title: "Telehandler Güvenlik Gereksinimleri (PLr)",
+        description: "Kontrol yazılımı güvenlik gereksinimleri: koşul/tepki kuralları, öncelik sırası ve parametreler (İngilizce)",
+        category: "engineering"
+    },
     "starter_release": {
         title: "Marş İzin Koşulları",
         description: "Dizel motor marşına izin veren koşullar ve sinyal akışı (İngilizce)",
