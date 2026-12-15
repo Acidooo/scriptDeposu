@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#faf7f0,#0f1217);--ink:light-dark(#10131a,#ede8dd);--mut:light-dark(#5b6170,#9aa1b0);--line:light-dark(#d9dce3,#2a2f3a);--panel:light-dark(#f1ece2,#161a22);--red:light-dark(#d10a1a,#ff3b47);--blue:light-dark(#0056b8,#3fa3ff);--ghost:light-dark(#b8bdc8,#4a5160);--ok:light-dark(#187a2e,#4fe06a);--pin:light-dark(#a35f00,#ffbb1a);--cog:light-dark(#7a2fe0,#b583ff)}
+:root{color-scheme:light dark;--bg:light-dark(#faf7f0,#0f1217);--ink:light-dark(#10131a,#ede8dd);--mut:light-dark(#5b6170,#9aa1b0);--line:light-dark(#d9dce3,#2a2f3a);--panel:light-dark(#f1ece2,#161a22);--red:light-dark(#d10a1a,#ff3b47);--blue:light-dark(#0056b8,#3fa3ff);--ghost:light-dark(#b8bdc8,#4a5160);--ok:light-dark(#187a2e,#4fe06a);--pin:light-dark(#a35f00,#ffbb1a);--cog:light-dark(#7a2fe0,#b583ff);--boom:light-dark(#3a4150,#d9d4c9)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -669,62 +669,72 @@ function frame(svg, xs, ys, pad, keepAspect) {
 function mechSVG(o, g, sid, mini) {
   const svg = $(sid || 'mech');
   const P = o.p;
-  // bounds over the whole boom range (so the scale does not jump), incl. load arrow, boom width, wheels and ground
-  const pts = [], fa0 = -P.frontAxle, ra0 = -(P.frontAxle - P.B27), gy0 = -1128 - 650;
-  const add = (r) => { const m = 260; [r.C, r.C1, r.B, r.B1, r.E, r.D1lift, r.COGtot].forEach(q => pts.push(q)); [[0, 0], r.D].forEach(q => pts.push([q[0] - m, q[1] - m], [q[0] + m, q[1] + m])); pts.push(r.Flift, [r.Flift[0], r.Flift[1] + 1600 + 250]); };
-  [P.B21, P.B22, P.B28].forEach(L => { add(M.compute(Object.assign({}, P, { B28: L }), o.flags || {})); if (g) add(M.compute(Object.assign({}, P, { B28: L }), {})); });
-  pts.push([fa0 - 700, gy0 - 80], [ra0 + 700, gy0 - 80], [o.E19, 2500]);
-  const f = frame(svg, pts.map(p => p[0]), pts.map(p => p[1]), [34, 70, 26, 70], true);
-  const X = f.X, Y = y => f.H - f.t - (y - f.y0) * f.sy - ((f.H - f.t - f.b) - (f.y1 - f.y0) * f.sy) / 2;
+  // width: whole boom range (steady horizontal scale); height: the pose on screen (no empty band above a low boom)
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 400, pad = [30, 64, 22, 64];
+  const fa = -P.frontAxle, ra = -(P.frontAxle - P.B27), wy = -1128, gy = -1128 - 650;
+  const box = (r, xs, ys) => { const m = 260; [r.C, r.C1, r.B, r.B1, r.E, r.D1lift, r.COGtot, r.Flift].forEach(q => { xs.push(q[0]); ys.push(q[1]); }); [[0, 0], r.D].forEach(q => { xs.push(q[0] - m, q[0] + m); ys.push(q[1] + m); }); ys.push(r.Flift[1] + 1600 + 250); };
+  const xs = [fa - 700, ra + 700, o.E19], ys = [gy - 80], dum = [];
+  [P.B21, P.B22, P.B28].forEach(L => { box(M.compute(Object.assign({}, P, { B28: L }), o.flags || {}), xs, dum); if (g) box(M.compute(Object.assign({}, P, { B28: L }), {}), xs, dum); });
+  box(o, xs, ys); if (g) box(g, xs, ys);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const k = Math.min((W - pad[1] - pad[3]) / (x1 - x0), (H - pad[0] - pad[2]) / (y1 - y0));
+  const ox = pad[3] + ((W - pad[1] - pad[3]) - (x1 - x0) * k) / 2;
+  const X = x => ox + (x - x0) * k, Y = y => H - pad[2] - (y - y0) * k;
+  const f = { sx: k };
   const ln = (a, b, col, w, dash) => `<line x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
   const halo = `stroke="${css('panel')}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"`;
-  const lab = (p, t, dx, dy, col) => `<text x="${X(p[0]) + dx}" y="${Y(p[1]) + dy}" font-size="13" fill="${col || css('ink')}" ${halo}>${t}</text>`;
   const dot = (p, r, col) => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${r}" fill="${col}"/>`;
   let s = '';
-  // ground and tipping line
-  const gy = -1128 - 650;
-  s += ln([f.x0 - 5e4, gy], [f.x1 + 5e4, gy], css('line'), 2);
-  s += ln([o.E19, gy - 400], [o.E19, 2500], css('red'), 1.5, '6 5');
-  const wy = -1128, fa = -P.frontAxle, ra = -(P.frontAxle - P.B27);
-  s += `<circle cx="${X(fa)}" cy="${Y(wy)}" r="${650 * f.sx}" fill="none" stroke="${css('ghost')}" stroke-width="2"/><circle cx="${X(ra)}" cy="${Y(wy)}" r="${650 * f.sx}" fill="none" stroke="${css('ghost')}" stroke-width="2"/>`;
-  if (g && !mini) { // Excel geometry ghost
-    s += ln([0, 0], g.D, css('ghost'), 3, '7 6') + ln(g.D1lift, g.Flift, css('ghost'), 3, '7 6') + dot(g.Flift, 4, css('ghost'));
-  }
-  const bw = Math.max(6, 420 * f.sx);
-  s += ln([0, 0], o.D, css('ink'), bw) ;
-  s += ln(o.B, o.B1, css('blue'), Math.max(4, 160 * f.sx)) + ln(o.C, o.C1, css('blue'), Math.max(3, 90 * f.sx));
+  s += `<line x1="0" y1="${Y(gy)}" x2="${W}" y2="${Y(gy)}" stroke="${css('line')}" stroke-width="2"/>`;
+  s += `<circle cx="${X(fa)}" cy="${Y(wy)}" r="${650 * k}" fill="none" stroke="${css('ghost')}" stroke-width="2"/><circle cx="${X(ra)}" cy="${Y(wy)}" r="${650 * k}" fill="none" stroke="${css('ghost')}" stroke-width="2"/>`;
+  const tipAt = s.length; // the tipping line goes here once its label has a place
+  if (g && !mini) s += ln([0, 0], g.D, css('ghost'), 3, '7 6') + ln(g.D1lift, g.Flift, css('ghost'), 3, '7 6') + dot(g.Flift, 4, css('ghost'));
+  const bw = Math.max(6, 420 * k), boom = css('boom');
+  s += ln([0, 0], o.D, boom, bw);
+  s += ln(o.B, o.B1, css('blue'), Math.max(4, 160 * k)) + ln(o.C, o.C1, css('blue'), Math.max(3, 90 * k));
   s += ln([0, 0], o.B, css('mut'), 2) + ln([0, 0], o.C, css('mut'), 2) + ln(o.B1, [0, 0], css('mut'), 1);
-  s += ln(o.D, o.E, css('mut'), 2) + ln(o.D, o.D1lift, css('blue'), Math.max(3, 120 * f.sx)) + ln(o.E, o.D1lift, css('ink'), 3) + ln(o.D1lift, o.Flift, css('ink'), 4);
-  // load arrow
+  s += ln(o.D, o.E, css('mut'), 2) + ln(o.D, o.D1lift, css('blue'), Math.max(3, 120 * k)) + ln(o.E, o.D1lift, boom, 3) + ln(o.D1lift, o.Flift, boom, 4);
   const Fp = o.Flift; s += ln([Fp[0], Fp[1] + 1600], Fp, css('red'), 3) + `<path d="M${X(Fp[0]) - 6},${Y(Fp[1]) - 10} L${X(Fp[0])},${Y(Fp[1])} L${X(Fp[0]) + 6},${Y(Fp[1]) - 10}" fill="none" stroke="${css('red')}" stroke-width="3"/>`;
-  // COGs
-  // markers first, labels placed afterwards so they avoid the boom, the cylinders and each other
-  const cogs = [[o.COG1, 'COG1', P.T23], [o.COG2, 'COG2', P.T24], [o.COG3, 'COG3', P.T25], [o.COG4, 'COG4', P.T26], [o.FCOG, T('Forklift COG'), P.T27]];
+  // markers: each part's COG is a fixed-size centre-of-gravity symbol (quartered circle), drawn over the boom
+  const cogs = [[o.COG1, 'COG1'], [o.COG2, 'COG2'], [o.COG3, 'COG3'], [o.COG4, 'COG4'], [o.FCOG, T('Forklift COG')]];
   const pins = [[[0, 0], 'A'], [o.B, 'B'], [o.B1, 'B1'], [o.C, 'C'], [o.C1, 'C1'], [o.D, 'D'], [o.E, 'E'], [o.D1lift, 'D1'], [o.Flift, 'F']];
-  const tc = o.COGtot, cogC = css('cog'), pinC = css('pin');
-  if (!mini) cogs.forEach(([p, n, m]) => { s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${3 + Math.sqrt(m) / 8}" fill="none" stroke="${cogC}" stroke-width="2"/>`; });
+  const tc = o.COGtot, cogC = css('cog'), pinC = css('pin'), CR = 5;
+  const cogSym = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${css('panel')}" stroke="${cogC}" stroke-width="1.8"/><path d="M${x},${y} L${x + r},${y} A${r},${r} 0 0 0 ${x},${y - r} Z M${x},${y} L${x - r},${y} A${r},${r} 0 0 0 ${x},${y + r} Z" fill="${cogC}"/>`;
+  if (!mini) cogs.forEach(([p]) => { s += cogSym(X(p[0]), Y(p[1]), CR); });
   s += `<circle cx="${X(tc[0])}" cy="${Y(tc[1])}" r="7" fill="${cogC}"/>`;
   if (!mini) pins.forEach(([p]) => s += dot(p, 4, pinC));
-  const W0 = f.W, H0 = f.H, sc = q => [X(q[0]), Y(q[1])];
-  const segs = [[sc([0, 0]), sc(o.D), bw / 2 + 2], [sc(o.B), sc(o.B1), Math.max(4, 160 * f.sx) / 2 + 2], [sc(o.C), sc(o.C1), Math.max(3, 90 * f.sx) / 2 + 2], [sc(o.D), sc(o.D1lift), Math.max(3, 120 * f.sx) / 2 + 2], [sc(o.D1lift), sc(o.Flift), 4], [sc(o.E), sc(o.D1lift), 3], [sc(o.D), sc(o.E), 2], [sc(Fp), sc([Fp[0], Fp[1] + 1600]), 3]];
-  const marks = [...(g && !mini ? [[...sc(g.Flift), 5]] : []), ...pins.map(([p]) => [...sc(p), 5]), ...cogs.map(([p, , m]) => [...sc(p), 4 + Math.sqrt(m) / 8]), [...sc(tc), 8]];
+  const sc = q => [X(q[0]), Y(q[1])];
+  const segs = [[sc([0, 0]), sc(o.D), bw / 2 + 2], [sc(o.B), sc(o.B1), Math.max(4, 160 * k) / 2 + 2], [sc(o.C), sc(o.C1), Math.max(3, 90 * k) / 2 + 2], [sc(o.D), sc(o.D1lift), Math.max(3, 120 * k) / 2 + 2], [sc(o.D1lift), sc(o.Flift), 4], [sc(o.E), sc(o.D1lift), 3], [sc(o.D), sc(o.E), 2], [sc(Fp), sc([Fp[0], Fp[1] + 1600]), 3]];
+  if (g && !mini) segs.push([sc(g.D1lift), sc(g.Flift), 3], [sc([0, 0]), sc(g.D), 3]);
+  const tx = X(o.E19), gyS = Y(gy - 400), tipSeg = [[tx, 0], [tx, gyS], 3]; if (!mini) segs.push(tipSeg);
+  const marks = [...(g && !mini ? [[...sc(g.Flift), 6]] : []), ...pins.map(([p]) => [...sc(p), 6]), ...(mini ? [] : cogs.map(([p]) => [...sc(p), CR + 2])), [...sc(tc), 9]];
   const dseg = (x, y, [a, b]) => { const vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1; const t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / L2)); return Math.hypot(x - a[0] - t * vx, y - a[1] - t * vy); };
-  const boxes = [];
-  const hits = (bx) => { let n = 0; const [x0, y0, w, h] = bx; if (x0 < 2 || y0 < 2 || x0 + w > W0 - 2 || y0 + h > H0 - 2) n += 5;
-    const smp = []; for (let i = 0; i <= 4; i++) for (let k = 0; k <= 2; k++) smp.push([x0 + w * i / 4, y0 + h * k / 2]);
+  const boxes = [], TW = t => [...t].reduce((w, c) => w + (c === ' ' ? 3.6 : /[A-ZÇĞİÖŞÜ]/.test(c) ? 9.4 : /[0-9]/.test(c) ? 7.4 : 7.1), 5), TH = 15;
+  const hits = (bx) => { let n = 0; const [bx0, by0, w, h] = bx; if (bx0 < 2 || by0 < 2 || bx0 + w > W - 2 || by0 + h > H - 2) n += 20;
+    const smp = []; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) smp.push([bx0 + w * i / 4, by0 + h * j / 2]);
     for (const sg of segs) if (smp.some(([x, y]) => dseg(x, y, sg) < sg[2])) n += 3;
-    for (const [mx, my, mr] of marks) if (mx > x0 - mr && mx < x0 + w + mr && my > y0 - mr && my < y0 + h + mr) n += 2;
-    for (const b of boxes) if (x0 < b[0] + b[2] && b[0] < x0 + w && y0 < b[1] + b[3] && b[1] < y0 + h) n += 4;
+    for (const [mx, my, mr] of marks) if (mx > bx0 - mr && mx < bx0 + w + mr && my > by0 - mr && my < by0 + h + mr) n += 4;
+    for (const b of boxes) if (bx0 < b[0] + b[2] + 3 && b[0] < bx0 + w + 3 && by0 < b[1] + b[3] + 2 && b[1] < by0 + h + 2) n += 6;
     return n; };
-  const place = (p, t, col, r0) => { const [px, py] = sc(p), w = t.length * 7.3 + 2, h = 14; let best = null;
-    for (const rr of [r0, r0 + 8, r0 + 18, r0 + 32]) { for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; const cx = px + Math.cos(a) * (rr + w / 2), cy = py - Math.sin(a) * (rr + h / 2); const bx = [cx - w / 2, cy - h / 2, w, h]; const sco = hits(bx) * 100 + rr + k * 0.01; if (!best || sco < best[0]) best = [sco, bx]; } if (best[0] < 100) break; }
-    boxes.push(best[1]); s += `<text x="${best[1][0] + 1}" y="${best[1][1] + h - 3}" font-size="13" font-weight="600" fill="${col}" ${halo}>${t}</text>`; };
+  const put = (bx, t, col) => { boxes.push(bx); s += `<text x="${bx[0] + 2}" y="${bx[1] + TH - 4}" font-size="13" font-weight="600" fill="${col}" ${halo}>${t}</text>`; };
+  // label search around a point; lead = draw a thin leader line when the label ends up away from its point
+  const place = (p, t, col, r0, lead) => { const [px, py] = sc(p), w = TW(t), h = TH; let best = null;
+    for (const rr of [r0, r0 + 8, r0 + 18, r0 + 32, r0 + 50, r0 + 75, ...(lead ? [r0 + 105, r0 + 140] : [])]) { for (let j = 0; j < 16; j++) { const a = j * Math.PI / 8; const cx = px + Math.cos(a) * (rr + w / 2), cy = py - Math.sin(a) * (rr + h / 2); const bx = [cx - w / 2, cy - h / 2, w, h]; const sco = hits(bx) * 100 + rr + j * 0.01; if (!best || sco < best[0]) best = [sco, bx, rr]; } if (best[0] < 100) break; }
+    const bx = best[1];
+    if (lead && best[2] > r0 + 6) { const qx = Math.max(bx[0], Math.min(px, bx[0] + bx[2])), qy = Math.max(bx[1], Math.min(py, bx[1] + bx[3])); s += `<line x1="${px}" y1="${py}" x2="${qx}" y2="${qy}" stroke="${col}" stroke-width="1" opacity=".7"/>`; }
+    put(bx, t, col); };
   place([Fp[0], Fp[1] + 1600], nf(P.B58) + ' kg', css('red'), 4);
-  if (!mini) place([o.E19, 2500], T('tipping line'), css('red'), 4);
+  // tipping line: the label sits at the line's top end, beside it, as high as it fits; the line stops at the label
+  if (!mini) { const t = T('tipping line'), w = TW(t); let best = null;
+    for (let yy = Math.max(6, Math.min(Y(y1) - 8, Y(gy) - 90)); yy < Y(gy) - 60; yy += 6) for (const side of [1, -1]) { const bx = [side > 0 ? tx + 4 : tx - 4 - w, yy, w, TH]; const sc2 = hits(bx) * 1000 + yy + (side < 0 ? 3 : 0); if (!best || sc2 < best[0]) best = [sc2, bx]; }
+    const bx = best[1]; put(bx, t, css('red'));
+    s = s.slice(0, tipAt) + `<line x1="${tx}" y1="${gyS}" x2="${tx}" y2="${bx[1] + 2}" stroke="${css('red')}" stroke-width="1.5" stroke-dasharray="6 5"/>` + s.slice(tipAt);
+    tipSeg[0] = [tx, bx[1]];
+  } else s = s.slice(0, tipAt) + `<line x1="${tx}" y1="${gyS}" x2="${tx}" y2="0" stroke="${css('red')}" stroke-width="1.5" stroke-dasharray="6 5"/>` + s.slice(tipAt);
   if (!mini) pins.forEach(([p, t]) => place(p, t, pinC, 5));
-  if (!mini) place(tc, T('total COG'), cogC, 9);
-  if (g && !mini) place(g.Flift, 'F (Excel)', css('mut'), 6);
-  if (!mini) cogs.forEach(([p, n, m]) => place(p, n, cogC, 4 + Math.sqrt(m) / 8));
+  if (!mini) place(tc, T('total COG'), cogC, 10);
+  if (g && !mini) place(g.Flift, 'F (Excel)', css('mut'), 7, true);
+  if (!mini) cogs.forEach(([p, n]) => place(p, n, cogC, CR + 3, true));
   svg.innerHTML = s;
 }
 
