@@ -269,8 +269,6 @@ const TELEHANDLER_SFS = [
   {key:"t4513", par:"4.5.1.3", plr:"b", sil:1, name:"4.5.1.3 Inadvertent activation – kumandaların istenmeden etkinleşmesinin önlenmesi (deactivation device varsa)", sftype:"Interlocking function",
    trigger:"Deactivation device devre dışı konumda", reaction:"İlgili kumandalar etkisiz", safestate:"Hareket yok", opmode:"Tüm modlar",
    note:"Only when the deactivation device is provided."},
-  {key:"t45421", par:"4.5.4.2.1", plr:"b", sil:1, name:"4.5.4.2.1 Control with detents – General", sftype:"Hold-to-run",
-   trigger:"Detent (kilitli) konumdaki kumanda", reaction:"Detent yalnız standardın izin verdiği koşullarda tutulur / bırakılır", safestate:"İstenmeyen sürekli hareket yok", opmode:"Normal çalışma"},
   {key:"t455", par:"4.5.5", plr:"b", sil:1, name:"4.5.5 Multi-function controls – seçili modun görsel gösterimi", sftype:"Monitoring of parameters (speed, temperature, pressure, load)",
    trigger:"Multi-function kumandada mod seçimi", reaction:"Seçili mod(lar) operatöre görsel olarak gösterilir", safestate:"Operatör seçili modu biliyor", opmode:"Normal çalışma",
    note:"2nd para – Visual indication shall be provided to inform the operator of the selected mode(s) of operation."},
@@ -314,7 +312,6 @@ function estimateTH(key){
     case "t425c": return io("Parking brake switch", "1", [sw("Parking brake switch", 1000000, 1800)], "Transmission F/R solenoids (neutral)", "1", [hyd("Transmission F/R solenoid valve")]);
     case "t426":  return io("Seat switch + parking brake switch", "1", [sw("Seat micro switch", 1000000, 600), sw("Parking brake switch", 1000000, 1800)], "Warning buzzer / lamp", "B", [lamp("Buzzer + warning lamp")]);
     case "t4513": return io("Control lockout (deactivation) switch", "1", [sw("Control lockout switch", 1000000, 1800)], "Pilot pressure cut-off", "1", [pilot()]);
-    case "t45421":return io("Joystick detent position switch", "1", [sw("Detent position switch", 5000000, 120)], "Detent holding coil / valve", "1", [hyd("Detent holding solenoid / proportional valve")]);
     case "t455":  return io("Mode selector switch", "1", [sw("Mode selector switch", 1000000, 1800)], "Mode indicator (display / lamp)", "B", [lamp("Display / mode indicator lamp")]);
     case "t458":  return io("Lock condition proximity sensor", "1", [sw("Inductive proximity switch (low load)", 20000000, 120)], "Axle oscillation lock valves", "1", [hyd("Axle oscillation lock solenoid valve")]);
     case "t46":   return io("Cab / remote selector key switch", "1", [sw("Selector key switch", 1000000, 3600)], "Cab controls cut-off relay", "1", [sw("Cab control cut-off relay (low load)", 20000000, 3600)]);
