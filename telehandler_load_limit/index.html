@@ -902,11 +902,16 @@ function renderLCOne(svg, st, G, ext, flags, o) {
   Object.keys(cells).forEach(z => { z = +z; const cs = cells[z]; if (cs.length < 6) return; const mx = cs.reduce((a, p) => a + p[0], 0) / cs.length; const dX = (-(inp.frontAxle + 600) - o.Flift[0]) / 1000, dY = (o.Flift[1] + 1728) / 1000, clear = p => !(Math.abs(p[0] - dX) < 0.45 && Math.abs(p[1] - dY) < 50 / k + 0.2); const near = cs.filter(p => Math.abs(p[0] - mx) < 0.35 && clear(p)).sort((a, b) => a[1] - b[1]); const alt = cs.filter(clear).sort((a, b) => Math.abs(a[0] - mx) - Math.abs(b[0] - mx)); const c = near.length ? near[Math.floor(near.length / 2)] : alt.length ? alt[0] : cs[0];
     s += `<text transform="translate(${X(c[0]) + 5} ${Y(c[1])}) rotate(-90)" text-anchor="middle" font-size="14" font-weight="700" fill="${css('ink')}" stroke="${z % 2 ? css('ghost') : css('panel')}" stroke-width="3" paint-order="stroke">${z ? nf(LC_TH[z - 1]) : '&lt; ' + nf(LC_TH[0])} kg</text>`; });
   // machine: front wheel and ground
-  { // stabilizer: pad below the stabilizer line (frontAxle + stabOffset), on the ground or lifted
-    const sx = (inp.stabOffset - 600) / 1000, py = st ? 0 : 0.45, pw = 0.36, ph = 0.09;
-    s += `<line x1="${X(-0.25)}" y1="${Y(1.05)}" x2="${X(sx)}" y2="${Y(py + ph)}" stroke="${css('mut')}" stroke-width="${Math.max(4, 0.16 * k)}" stroke-linecap="round"/>`;
-    s += `<rect x="${X(sx + pw / 2)}" y="${Y(py + ph)}" width="${pw * k}" height="${ph * k}" rx="2" fill="${css('mut')}"/>`;
-    s += `<circle cx="${X(-0.25)}" cy="${Y(1.05)}" r="${Math.max(3, 0.07 * k)}" fill="${css('bg')}" stroke="${css('mut')}" stroke-width="2"/>`;
+  { // stabilizer: on the ground (pad below frontAxle + stabOffset) or fully raised, pointing straight up
+    const sx = (inp.stabOffset - 600) / 1000, pw = 0.36, ph = 0.09, px = -0.25, pyv = 1.05, L = Math.hypot(sx - px, pyv - ph), lw = Math.max(4, 0.16 * k);
+    if (st) {
+      s += `<line x1="${X(px)}" y1="${Y(pyv)}" x2="${X(sx)}" y2="${Y(ph)}" stroke="${css('mut')}" stroke-width="${lw}" stroke-linecap="round"/>`;
+      s += `<rect x="${X(sx + pw / 2)}" y="${Y(ph)}" width="${pw * k}" height="${ph * k}" rx="2" fill="${css('mut')}"/>`;
+    } else {
+      s += `<line x1="${X(px)}" y1="${Y(pyv)}" x2="${X(px)}" y2="${Y(pyv + L)}" stroke="${css('mut')}" stroke-width="${lw}" stroke-linecap="round"/>`;
+      s += `<rect x="${X(px + pw / 2)}" y="${Y(pyv + L + ph)}" width="${pw * k}" height="${ph * k}" rx="2" fill="${css('mut')}"/>`;
+    }
+    s += `<circle cx="${X(px)}" cy="${Y(pyv)}" r="${Math.max(3, 0.07 * k)}" fill="${css('bg')}" stroke="${css('mut')}" stroke-width="2"/>`;
   }
   s += `<circle cx="${X(-0.6)}" cy="${Y(0.6)}" r="${0.6 * k}" fill="none" stroke="${css('mut')}" stroke-width="2"/><circle cx="${X(-0.6)}" cy="${Y(0.6)}" r="${0.12 * k}" fill="none" stroke="${css('mut')}" stroke-width="2"/>`;
   // current position (only when the chart shows the support in use)
