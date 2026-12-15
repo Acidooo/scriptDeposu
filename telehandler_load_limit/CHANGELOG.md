@@ -2,6 +2,9 @@
 
 Sürüm numarası sayfanın üstünde, başlığın altında görünür. Her yayında küçük sürüm bir artar (v1.0 → v1.1 …).
 
+## v1.3 · 15.12.2026
+- Yük diyagramı bölümüne "Rakipler" kapalı bölmesi eklendi: iki rakibin yük diyagramları, marka ve model adları kapatılmış.
+
 ## v1.2 · 15.12.2026
 - Paralellik seçenekleri bağımsız bir kontrolle gözden geçirildi, sayılar doğrulandı.
 - Düzeltme: "geri yatırma payı" yazan değer aslında tepede kalan öne yatırma payıydı; etiketler düzeltildi.
