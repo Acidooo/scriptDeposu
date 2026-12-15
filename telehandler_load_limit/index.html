@@ -908,8 +908,9 @@ function renderLCOne(svg, st, G, ext, flags, o) {
       s += `<line x1="${X(px)}" y1="${Y(pyv)}" x2="${X(sx)}" y2="${Y(ph)}" stroke="${css('mut')}" stroke-width="${lw}" stroke-linecap="round"/>`;
       s += `<rect x="${X(sx + pw / 2)}" y="${Y(ph)}" width="${pw * k}" height="${ph * k}" rx="2" fill="${css('mut')}"/>`;
     } else {
-      s += `<line x1="${X(px)}" y1="${Y(pyv)}" x2="${X(px)}" y2="${Y(pyv + L)}" stroke="${css('mut')}" stroke-width="${lw}" stroke-linecap="round"/>`;
-      s += `<rect x="${X(px + pw / 2)}" y="${Y(pyv + L + ph)}" width="${pw * k}" height="${ph * k}" rx="2" fill="${css('mut')}"/>`;
+      const tl = 15 * Math.PI / 180, ex = px + L * Math.sin(tl), ey = pyv + L * Math.cos(tl); // leans a little toward the load (left)
+      s += `<line x1="${X(px)}" y1="${Y(pyv)}" x2="${X(ex)}" y2="${Y(ey)}" stroke="${css('mut')}" stroke-width="${lw}" stroke-linecap="round"/>`;
+      s += `<rect x="${X(ex) - pw * k / 2}" y="${Y(ey) - ph * k}" width="${pw * k}" height="${ph * k}" rx="2" fill="${css('mut')}" transform="rotate(-15 ${X(ex)} ${Y(ey)})"/>`;
     }
     s += `<circle cx="${X(px)}" cy="${Y(pyv)}" r="${Math.max(3, 0.07 * k)}" fill="${css('bg')}" stroke="${css('mut')}" stroke-width="2"/>`;
   }
