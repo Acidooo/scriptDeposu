@@ -547,7 +547,7 @@ const TR = {
   'Cabin':'Kabin','Wheel+Rim+Axle':'Teker+Jant+Aks','Shaft':'Şaft','Chassis':'Şasi','Stabilizers':'Ayaklar','Boom Cylinder':'Bom silindiri','Compensation Cylinder':'Kompanzasyon silindiri','Bodywork':'Kaporta','Engine+Oil':'Motor+Yağ','Turner':'Turner','Transmission':'Şanzıman','Pump':'Pompa','Radiator+coolant':'Radyatör+antifriz','Fuel Tank+Fuel':'Yakıt deposu+yakıt','Hydraulic Tank+Oil':'Hidrolik tank+yağ','AdBlue Tank+AdBlue':'AdBlue deposu+AdBlue','System Hydraulic Oil':'Sistem hidrolik yağı','Paint':'Boya','Support Weight':'Karşı ağırlık',
   // drawing, charts
   'no tipping':'devrilme yok','tipping line':'devrilme çizgisi','total COG':'toplam COG','Forklift COG':'Forklift COG','Excel':'Excel',
-  'Boom angle above ground (°)':'Bomun zeminle açısı (°)','Telescopic cylinder stroke (mm)':'Teleskopik silindir stroke (mm)',
+  'Boom angle above ground (°)':'Bomun zeminle açısı (°)','Telescopic cylinder stroke (mm)':'Teleskopik silindir stroke (mm)','Fork angle to ground (°)':'Çatalın zeminle açısı (°)','Tipping load at F (kg)':'F noktasında devrilme yükü (kg)',
   'Lifting':'Kaldırma','Lowering':'İndirme','As in Excel':"Excel'deki gibi",'Corrected':'Düzeltilmiş','Load B58':'Yük B58','Value':'Değer','Cell':'Hücre',
   'Stroke mm':'Stroke mm','Fork x mm':'Çatal x mm','Tipping load kg':'Devrilme yükü kg','Excel kg':'Excel kg',
   'Section':'Kesit','Moment kN·m':'Moment kN·m','Bending MPa':'Eğilme MPa','Axial MPa':'Eksenel MPa','Total MPa':'Toplam MPa',
@@ -739,7 +739,7 @@ function mechSVG(o, g, sid, mini) {
 }
 
 function lineChart(svg, series, opt) {
-  const W = svg.clientWidth || 600, H = svg.clientHeight || 300, l = 54, r = 14, t = 12, b = 40;
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 300, l = 72, r = 14, t = 12, b = 40;
   const xs = series.flatMap(s => s.pts.map(p => p[0])), ys = series.flatMap(s => s.pts.map(p => p[1])).concat(opt.yExtra || []);
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (opt.yMin !== undefined) y0 = Math.min(y0, opt.yMin); if (opt.yMax !== undefined) y1 = Math.min(y1, opt.yMax);
@@ -750,6 +750,7 @@ function lineChart(svg, series, opt) {
   nice(y0, y1, 5).forEach(v => s += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css(v === 0 ? 'mut' : 'line')}" stroke-width="1"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="${css('mut')}">${nf(v, Math.abs(v) < 10 && v % 1 ? 1 : 0)}</text>`);
   nice(x0, x1, 6).forEach(v => s += `<text x="${X(v)}" y="${H - b + 16}" text-anchor="middle" font-size="12" fill="${css('mut')}">${nf(v)}</text>`);
   s += `<text x="${(l + W - r) / 2}" y="${H - 6}" text-anchor="middle" font-size="13" fill="${css('mut')}">${T(opt.xl)}</text>`;
+  if (opt.yl) s += `<text transform="translate(15 ${(t + H - b) / 2}) rotate(-90)" text-anchor="middle" font-size="13" fill="${css('mut')}">${T(opt.yl)}</text>`;
   if (opt.hline !== undefined) s += `<line x1="${l}" x2="${W - r}" y1="${Y(opt.hline)}" y2="${Y(opt.hline)}" stroke="${css('red')}" stroke-dasharray="4 4"/>`;
   if (opt.vline !== undefined) s += `<line y1="${t}" y2="${H - b}" x1="${X(opt.vline)}" x2="${X(opt.vline)}" stroke="${css('mut')}" stroke-dasharray="3 4"/>`;
   series.forEach(se => { const d = se.pts.filter(p => isFinite(p[1])).map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(''); s += `<path d="${d}" fill="none" stroke="${se.col}" stroke-width="${se.w || 2.5}"${se.dash ? ` stroke-dasharray="${se.dash}"` : ''}/>`; });
@@ -789,13 +790,13 @@ function render() {
   const [fl, fw] = sweep(flags);
   const fs = [{ pts: fl, col: css('red') }, { pts: fw, col: css('blue') }];
   if (cmp) { const [xa, xb] = sweep({}); fs.unshift({ pts: xa, col: css('red'), dash: '5 5', w: 1.5 }, { pts: xb, col: css('blue'), dash: '5 5', w: 1.5 }); }
-  lineChart($('forkChart'), fs, { xl: 'Boom angle above ground (°)', yExtra: [0], vline: o.boomAngleDeg });
+  lineChart($('forkChart'), fs, { xl: 'Boom angle above ground (°)', yl: 'Fork angle to ground (°)', yExtra: [0], vline: o.boomAngleDeg });
   $('forkLeg').innerHTML = `<span><i style="color:var(--red)"></i>${T('Lifting')}</span><span><i style="color:var(--blue)"></i>${T('Lowering')}</span>${cmp ? `<span><i style="color:var(--mut);border-top-style:dashed"></i>${T('As in Excel')}</span>` : ''}`;
   renderIdeal(o);
   // tipping chart + table
   const tp = o.table.map(r => [r.stroke, r.tip]), tx = xl.table.map(r => [r.stroke, r.tip]);
   const ts = [{ pts: tp, col: css('red') }]; if (cmp) ts.unshift({ pts: tx, col: css('mut'), dash: '5 5', w: 1.5 });
-  lineChart($('tipChart'), ts, { xl: 'Telescopic cylinder stroke (mm)', yMin: 0, yMax: 12000, hline: inp.B58, vline: inp.B29 });
+  lineChart($('tipChart'), ts, { xl: 'Telescopic cylinder stroke (mm)', yl: 'Tipping load at F (kg)', yMin: 0, yMax: 12000, hline: inp.B58, vline: inp.B29 });
   $('tipLeg').innerHTML = `<span><i style="color:var(--red)"></i>${T(cmp ? 'Corrected' : 'Excel')}</span>${cmp ? `<span><i style="color:var(--mut);border-top-style:dashed"></i>${T('As in Excel')}</span>` : ''}<span><i style="color:var(--red);border-top-style:dashed"></i>${T('Load B58')}</span>`;
   $('tipTable').innerHTML = `<thead><tr><th>${T('Stroke mm')}</th><th>${T('Fork x mm')}</th><th>${T('Tipping load kg')}</th>${cmp ? `<th>${T('Excel kg')}</th>` : ''}</tr></thead><tbody>${o.table.map((r, i) => `<tr><td>${nf(r.stroke)}</td><td>${nf(r.forkX)}</td><td>${nf(r.tip)}</td>${cmp ? `<td class="mut">${nf(xl.table[i].tip)}</td>` : ''}</tr>`).join('')}</tbody>`;
   // forces
