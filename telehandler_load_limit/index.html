@@ -111,7 +111,7 @@ svg text{font-family:Literata,Georgia,serif}
     <div>
       <h1 data-t="title">Telehandler load limit</h1>
       <p class="mut small" data-t="intro">Web version of the load limit Excel workbook, sheet "Kinematic Analysis". Load at the fork point F, lifting case, stabilizers as set.</p>
-      <p class="ver mut" title="Version">v1.0 · 15.12.2026</p>
+      <p class="ver mut" title="Version">v1.1 · 15.12.2026</p>
     </div>
     <div class="topr">
       <div class="seg" role="group" aria-label="Formula set">
@@ -139,7 +139,7 @@ svg text{font-family:Literata,Georgia,serif}
       <p class="small mut" id="modeNote"></p>
     </div>
   </div>
-  <nav class="navl" id="calcNav" style="margin-top:18px"><a href="#errors" data-t="nErr">Errors found</a><a href="#recheck" data-t="nRe">Verification</a><a href="#forks" data-t="nFork">Fork levelling</a><a href="#field" data-t="nField">Field drift</a><a href="#hydraulic" data-t="nHyd">Hydraulic drawing</a><a href="#reach" data-t="nReach">Load vs stroke</a><a href="#limit" data-t="nLim">Tipping limit</a><a href="#loadchart" data-t="nLC">Load chart</a><a href="#forces" data-t="nForce">Forces</a><a href="#stress" data-t="nStress">Boom stress</a><a href="#calib" data-t="nCal">Calibration</a><a href="#inputs" data-t="nIn">All inputs</a><a href="#picture" data-t="nPic">Excel picture</a></nav>
+  <nav class="navl" id="calcNav" style="margin-top:18px"><a href="#errors" data-t="nErr">Errors found</a><a href="#recheck" data-t="nRe">Verification</a><a href="#forks" data-t="nFork">Fork levelling</a><a href="#field" data-t="nField">Field drift</a><a href="#parallel" data-t="nPar">Keeping forks parallel</a><a href="#hydraulic" data-t="nHyd">Hydraulic drawing</a><a href="#reach" data-t="nReach">Load vs stroke</a><a href="#limit" data-t="nLim">Tipping limit</a><a href="#loadchart" data-t="nLC">Load chart</a><a href="#forces" data-t="nForce">Forces</a><a href="#stress" data-t="nStress">Boom stress</a><a href="#calib" data-t="nCal">Calibration</a><a href="#inputs" data-t="nIn">All inputs</a><a href="#picture" data-t="nPic">Excel picture</a></nav>
 </div></section>
 
 <aside class="dock" id="dock" hidden aria-label="Controls">
@@ -230,19 +230,39 @@ svg text{font-family:Literata,Georgia,serif}
       <p>On the machine the forks follow the boom, but at some boom angles they drift by about 10°. With all corrections on, the model gives the drift below for the current cylinders: zero on the ground, largest at about 40–45° boom, and still about 5° at the top. That matches what you see.</p>
       <p>Likely causes of the remaining 1–2°:</p>
       <ul class="notes"><li>The two oil lines have slightly different ratios (0.351 piston, 0.347 rod side), so pressure builds up and is released as the boom moves.</li><li>B15 is 763 mm, but the value consistent with B14 is about 766 mm. 1 mm of tilt length is about 0.26° of fork angle.</li><li>Pin clearances, oil compressibility and hose expansion.</li></ul>
-      <p><b>How to reduce it.</b> A constant ratio near 0.32 gives the smallest total drift with the current pins (table). With the 135/75 tilt cylinder that is a compensation bore of about 76.5 mm and rod of about 42.5 mm, which keeps both lines on the same ratio. Below about 6° needs changes to the pin positions C, C1, D or E, because the linkage is not linear.</p>
+      <p><b>How to reduce it.</b> A constant ratio near 0.32 gives the smallest total drift with the current pins (table). With the 135/75 tilt cylinder that is a compensation bore of about 76.5 mm and rod of about 42.5 mm, which keeps both lines on the same ratio. Below about 6° needs changes to the pin positions C, C1, D or E, because the linkage is not linear. See <a href="#parallel">Keeping forks parallel</a>.</p>
     </div>
     <div data-lang="tr">
       <p>Makinede çatal bomu takip ediyor ama bazı bom açılarında yaklaşık 10° kayıyor. Tüm düzeltmeler açıkken model, mevcut silindirlerle aşağıdaki kaymayı veriyor: zeminde sıfır, yaklaşık 40–45° bom açısında en büyük, tepede hâlâ yaklaşık 5°. Bu gözleminizle uyumlu.</p>
       <p>Kalan 1–2° farkın muhtemel nedenleri:</p>
       <ul class="notes"><li>İki yağ hattının oranı biraz farklı (piston 0,351, mil tarafı 0,347), bu yüzden bom hareket ederken basınç birikip boşalıyor.</li><li>B15 763 mm, ama B14 ile tutarlı değer yaklaşık 766 mm. Tilt boyunda 1 mm, çatal açısında yaklaşık 0,26° demek.</li><li>Pim boşlukları, yağın sıkışması ve hortumların genleşmesi.</li></ul>
-      <p><b>Nasıl azaltılır.</b> Mevcut pimlerle en küçük toplam kaymayı 0,32 civarında sabit bir oran veriyor (tablo). 135/75 tilt silindiriyle bu, yaklaşık 76,5 mm kompanzasyon piston çapı ve 42,5 mm mil çapı demek; böylece iki hat da aynı oranda kalır. 6°'nin altına inmek için C, C1, D veya E pim konumlarını değiştirmek gerekir, çünkü mekanizma doğrusal değil.</p>
+      <p><b>Nasıl azaltılır.</b> Mevcut pimlerle en küçük toplam kaymayı 0,32 civarında sabit bir oran veriyor (tablo). 135/75 tilt silindiriyle bu, yaklaşık 76,5 mm kompanzasyon piston çapı ve 42,5 mm mil çapı demek; böylece iki hat da aynı oranda kalır. 6°'nin altına inmek için C, C1, D veya E pim konumlarını değiştirmek gerekir, çünkü mekanizma doğrusal değil. Bkz. <a href="#parallel">Paralellik seçenekleri</a>.</p>
     </div>
   </div>
   <div>
     <div id="driftNow"></div>
     <div class="scroll"><table id="ratioTable"></table></div>
     <p class="small mut" data-t="pRatio">Same ratio on both lines, B15 made consistent with B14, all corrections on, telescope as set. Total drift = largest minus smallest fork angle over the boom range.</p>
+  </div>
+</div></section>
+<section class="band" id="parallel"><div class="wrap grid2">
+  <div>
+    <h2 data-t="hPar">Keeping the forks parallel with standard cylinders</h2>
+    <div data-lang="en">
+      <p>Bores and rods come in standard sizes only (90 mm yes, 92.5 mm no), so the ratio cannot be tuned freely. The drift is mostly not a ratio problem: the angle D–E–D1 at the carriage pivot E goes from about 136° with the boom down to 57° at the top, so the same tilt stroke turns the carriage a lot low down and little up high. A constant ratio cannot follow that curve; a pin position can.</p>
+    </div>
+    <div data-lang="tr">
+      <p>Piston ve mil çapları sadece standart ölçülerde yapılabiliyor (90 mm olur, 92,5 mm olmaz), oran serbestçe ayarlanamıyor. Kaymanın asıl sebebi de oran değil: taşıyıcı pimi E'deki D–E–D1 açısı bom yerdeyken yaklaşık 136°, tepedeyken 57°. Bu yüzden tilt aynı stroke'ta altta çok, üstte az döndürüyor. Sabit bir oran bu eğriyi takip edemez, pim konumu edebilir.</p>
+    </div>
+    <div class="scroll"><table id="parTable"></table></div>
+    <p class="small mut" data-t="pPar">Total drift = largest minus smallest fork angle while lifting over the full boom range, all corrections on, inputs as set. C/C1 values are from an offline search (pin moves up to 50–100 mm). Model result with the pin positions from Excel and phi0 = 1.08°: check clashes and carriage strength in CAD before changing anything.</p>
+  </div>
+  <div>
+    <h3 data-t="hParD1">Try it: move D1 around E</h3>
+    <div class="ctl"><label for="parS"><span data-t="lParS">D1 move along its arc about E (mm)</span> <output id="parSo"></output></label><input type="range" id="parS" min="0" max="120" step="5" value="100"></div>
+    <svg class="chart" id="parChart" role="img" aria-label="Fork angle with D1 moved"></svg>
+    <div class="legend" id="parLeg"></div>
+    <div id="parOut"></div>
   </div>
 </div></section>
 <section class="band" id="hydraulic" style="background:var(--panel)"><div class="wrap">
@@ -591,7 +611,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 let lang = (() => { try { const v = localStorage.getItem('tl-lang'); if (v) return v; } catch (e) {} return (navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en'; })();
 const TR = {
   // labels
-  'Difference':'Fark','Boom cylinder':'Bom silindiri',
+  'Difference':'Fark', 'Now':'Şu an', 'Excel pins, all fixes on':'Excel\'deki pimler, tüm düzeltmeler açık', 'Standard bores only':'Sadece standart çaplar', 'Ratio right on average; the curve stays':'Oran ortalamada doğru; eğri kalıyor', 'Move compensation pins C, C1 by 50–100 mm':'Kompanzasyon pimleri C, C1\'i 50–100 mm kaydırmak', 'Limited effect':'Etkisi sınırlı', 'Move D1 around E by':'D1\'i E etrafında kaydırmak:', 'Same cylinders, lower tilt pressure':'Aynı silindirler, tilt basıncı düşer', 'Shift where the cylinder works on its stroke':'Silindirin stroke\'ta çalıştığı yeri kaydırmak', 'No effect while the pins stay':'Pimler aynı kaldıkça etkisiz', 'Electronic levelling (angle sensor + proportional valve)':'Elektronik seviyeleme (açı sensörü + oransal valf)', 'Fixes any rest, most expensive':'Kalanı da kapatır, en pahalısı', 'Option':'Seçenek', 'Total drift':'Toplam kayma', 'Note':'Not', 'D1 moved':'D1 kaydırılmış', 'Tilt length, boom down, forks level':'Tilt boyu, bom yerde, çatal düz', 'Tilt length range while lifting':'Kaldırırken tilt boyu aralığı', 'Spare stroke to tilt back at the top':'Tepede geri yatırma payı', 'Spare stroke to tilt forward at the bottom':'Altta öne yatırma payı', 'Highest tilt pressure (load and telescope as set)':'En yüksek tilt basıncı (seçili yük ve teleskop)', 'The tilt cylinder stroke is not enough for this move; a cylinder with the same bore and other lengths is needed.':'Bu kaydırma için tilt silindirinin stroke\'u yetmiyor; aynı çapta, boyları farklı bir silindir gerekir.', 'Boom cylinder':'Bom silindiri',
   'Model':'Model','Measured':'Ölçülen','Total':'Toplam','Front axle':'Ön aks','Rear axle':'Arka aks','Reference pose: boom retracted and lowered, no load, stabilizers up.':'Referans konum: bom kapalı ve aşağıda, yüksüz, ayaklar kalkık.','Correction':'Düzeltme','forward of A':'A noktasının önünde','behind the front axle':'ön aksın arkasında','midway between the axles (assumed, no axle loads entered)':'iki aksın ortasında (varsayım, aks yükü girilmedi)','from the axle loads':'aks yüklerinden','Tipping load at F now':'Şu anki konumda F noktasında devrilme yükü','without calibration':'kalibrasyonsuz','with calibration':'kalibrasyonlu','The correction is negative: the model is heavier than the weighed machine. Check the masses list.':'Düzeltme negatif: model, tartılan makineden ağır. Kütle listesini kontrol et.','The correction falls outside the wheelbase. Check the axle weighing.':'Düzeltme dingil mesafesinin dışına düşüyor. Aks tartımını kontrol et.','Both axle loads are entered, so their sum is used and the total field is ignored.':'İki aks yükü girildiği için toplamları kullanılıyor, toplam kütle alanı dikkate alınmıyor.','Enter the total mass, or both axle loads, to calibrate.':'Kalibrasyon için toplam kütleyi ya da iki aks yükünü gir.','Calibration is off. Values shown for reference.':'Kalibrasyon kapalı. Değerler bilgi için gösteriliyor.','Only one axle load is entered. Enter both to locate the missing mass.':'Sadece bir aks yükü girildi. Eksik kütlenin yerini bulmak için ikisini de gir.',
   'Comp. cyl. retracted':'Komp. silindiri kapalı boy','Comp. cyl. at ground':'Komp. silindiri zeminde','Comp. cyl. extended':'Komp. silindiri açık boy','Comp. cyl. at top (unused)':'Komp. silindiri üstte (kullanılmıyor)','Comp. piston dia.':'Komp. piston çapı','Comp. rod dia.':'Komp. mil çapı',
   'Tilt cyl. retracted':'Tilt silindiri kapalı boy','Tilt cyl. at ground':'Tilt silindiri zeminde','Tilt cyl. at top':'Tilt silindiri üstte','Tilt cyl. extended':'Tilt silindiri açık boy','Tilt piston dia.':'Tilt piston çapı','Tilt rod dia.':'Tilt mil çapı',
@@ -657,7 +677,7 @@ const TRS = {
   hIn:'Tüm girdiler', pIn:'Varsayılanlar dosyadaki değerlerdir. Değişiklikler bu tarayıcıda saklanır. Excel\'deki formüllü girdiler (örneğin kabin 649+75) sonuç değeriyle girilmiştir.',
   reset:'Dosya değerlerine dön',
   vCalc:'Analiz', vCmp:'Karşılaştırma', hCmp:'Excel ve düzeltilmiş hesap yan yana', pCmp:'Modelin hesapladığı her değer, yukarıda seçilen girdilerle. "Düzeltilmiş" 13 düzeltmenin hepsi açık demek. "Sebep" sütunu, tek başına açıldığında değeri değiştiren düzeltmeleri gösterir; "birlikte" ise değerin sadece düzeltmeler birlikteyken değiştiği anlamına gelir.', cmpOnly:'Sadece değişen değerleri göster', hCmpSweep:'Bom açısına göre (teleskop seçili konumda)', hCmpStroke:'Teleskop stroke değerine göre (bom seçili konumda)',
-  nRe:'Doğrulama', nField:'Sahadaki kayma', nHyd:'Hidrolik şema', hRe:'Hataların doğrulanması', hField:'Saha gözlemi: yaklaşık 10° çatal kayması', hHyd:'Hidrolik şema ile Excel karşılaştırması', pRatio:'İki hatta aynı oran, B15 B14 ile tutarlı, tüm düzeltmeler açık, teleskop seçili konumda. Toplam kayma = bom aralığında en büyük eksi en küçük çatal açısı.',
+  nRe:'Doğrulama', nField:'Sahadaki kayma', nHyd:'Hidrolik şema', hRe:'Hataların doğrulanması', hField:'Saha gözlemi: yaklaşık 10° çatal kayması', hHyd:'Hidrolik şema ile Excel karşılaştırması', nPar:'Paralellik seçenekleri', hPar:'Standart silindirlerle çatal paralelliğini korumak', hParD1:'Dene: D1 pimini E etrafında kaydır', lParS:'D1 piminin E etrafındaki yay boyunca kayması (mm)', pPar:'Toplam kayma = kaldırırken tüm bom aralığında en büyük eksi en küçük çatal açısı, tüm düzeltmeler açık, girdiler seçili. C/C1 değerleri ayrı bir taramadan (50–100 mm pim kaydırma). Excel\'deki pim ölçüleri ve phi0 = 1,08° ile model sonucu: değiştirmeden önce CAD\'de çarpışma ve taşıyıcı dayanımı kontrol edilmeli.', pRatio:'İki hatta aynı oran, B15 B14 ile tutarlı, tüm düzeltmeler açık, teleskop seçili konumda. Toplam kayma = bom aralığında en büyük eksi en küçük çatal açısı.',
   hPic:'Excel\'deki resim', pPic:'Dosyaya gömülü CAD resmi ve üzerindeki nokta etiketleri.',
 };
 function setLang(l, first) {
@@ -1005,6 +1025,7 @@ function render() {
   lineChart($('forkChart'), fs, { xl: 'Boom angle above ground (°)', yl: 'Fork angle to ground (°)', yExtra: [0], vline: o.boomAngleDeg });
   $('forkLeg').innerHTML = `<span><i style="color:var(--red)"></i>${T('Lifting')}</span><span><i style="color:var(--blue)"></i>${T('Lowering')}</span>${cmp ? `<span><i style="color:var(--mut);border-top-style:dashed"></i>${T('As in Excel')}</span>` : ''}`;
   renderIdeal(o);
+  renderPar();
   // tipping chart + table
   const tp = o.table.map(r => [r.stroke, r.tip]), tx = xl.table.map(r => [r.stroke, r.tip]);
   const ts = [{ pts: tp, col: css('red') }]; if (cmp) ts.unshift({ pts: tx, col: css('mut'), dash: '5 5', w: 1.5 });
@@ -1052,6 +1073,54 @@ function renderIdeal(o) {
     `<p class="small mut">Uses the rigid-carriage fork angle (fix "Fork angle"), boom on the ground as the level reference, and the bores in "All inputs". Ground and top comp. lengths from geometry: ${nf(o.compGround, 1)} mm and ${nf(o.compTop, 1)} mm (Excel B8 says 1990).</p>`);
 }
 
+// ---------- keeping forks parallel ----------
+let parKey = '', parBase = null, parRows = null;
+function parSweep(over) {
+  const all = allOn(), i2 = Object.assign({}, inp, over), pts = [];
+  let mn = 1e9, mx = -1e9, Lmin = 1e9, Lmax = -1e9, pmax = 0;
+  for (let k = 0; k <= 40; k++) {
+    const o = M.compute(Object.assign({}, i2, { B28: i2.B21 + (i2.B22 - i2.B21) * k / 40 }), all);
+    pts.push([o.boomAngleDeg, o.B40]); mn = Math.min(mn, o.B40); mx = Math.max(mx, o.B40);
+    Lmin = Math.min(Lmin, o.K9); Lmax = Math.max(Lmax, o.K9); if (isFinite(o.B68)) pmax = Math.max(pmax, o.B68);
+  }
+  return { pts, pp: mx - mn, Lmin, Lmax, pmax };
+}
+function d1Over(sMM) {
+  const a = inp.J8, b = inp.J11, eg = Math.acos((a * a + b * b - inp.B14 ** 2) / (2 * a * b)) - sMM / b;
+  return { B14: Math.sqrt(a * a + b * b - 2 * a * b * Math.cos(eg)) };
+}
+function renderPar() {
+  const sMM = +$('parS').value; $('parSo').textContent = nf(sMM) + ' mm';
+  const key = JSON.stringify(inp) + lang;
+  if (key !== parKey) {
+    parKey = key; parBase = parSweep({});
+    const std = parSweep({ B10: 80, B11: 40, B18: 140, B19: 70 }), deg = v => nf(v, 1) + '°';
+    parRows = [
+      [T('Now') + ` (${inp.B10}/${inp.B11} + ${inp.B18}/${inp.B19})`, deg(parBase.pp), T('Excel pins, all fixes on')],
+      [T('Standard bores only') + ' (80/40 + 140/70)', deg(std.pp), T('Ratio right on average; the curve stays')],
+      [T('Move compensation pins C, C1 by 50–100 mm'), lang === 'tr' ? '3,3–4,7°' : '3.3–4.7°', T('Limited effect')],
+      ...[50, 75, 100].map(m => [T('Move D1 around E by') + ` ${m} mm`, deg(parSweep(d1Over(m)).pp), m === 100 ? T('Same cylinders, lower tilt pressure') : '']),
+      [T('Shift where the cylinder works on its stroke'), '–', T('No effect while the pins stay')],
+      [T('Electronic levelling (angle sensor + proportional valve)'), '≈ 0°', T('Fixes any rest, most expensive')],
+    ];
+  }
+  $('parTable').innerHTML = `<tr><th>${T('Option')}</th><th>${T('Total drift')}</th><th>${T('Note')}</th></tr>` +
+    parRows.map((r, i) => `<tr${i === 5 ? ' class="hl"' : ''}><td>${r[0]}</td><td><b>${r[1]}</b></td><td class="mut">${r[2]}</td></tr>`).join('');
+  const mv = sMM ? parSweep(d1Over(sMM)) : parBase, nb = d1Over(sMM).B14;
+  lineChart($('parChart'), [{ pts: parBase.pts, col: css('mut'), dash: '5 5', w: 1.5 }, { pts: mv.pts, col: css('red') }],
+    { xl: 'Boom angle above ground (°)', yl: 'Fork angle to ground (°)', yExtra: [0] });
+  $('parLeg').innerHTML = `<span><i style="color:var(--mut);border-top-style:dashed"></i>${T('Now')}</span><span><i style="color:var(--red)"></i>${T('D1 moved')} ${nf(sMM)} mm</span>`;
+  const row = (k, a, b, u, d = 0) => `<tr><td>${T(k)}</td><td>${nf(a, d)}${u}</td><td><b>${nf(b, d)}${u}</b></td></tr>`;
+  const bad = mv.Lmin < inp.B13 || mv.Lmax > inp.B16;
+  $('parOut').innerHTML = `<table class="efft" style="margin-top:6px"><thead><tr><th></th><th>${T('Now')}</th><th>${T('D1 moved')}</th></tr></thead><tbody>` +
+    row('Total drift', parBase.pp, mv.pp, '°', 1) +
+    row('Tilt length, boom down, forks level', inp.B14, nb, ' mm') +
+    `<tr><td>${T('Tilt length range while lifting')}</td><td>${nf(parBase.Lmin)}–${nf(parBase.Lmax)} mm</td><td><b>${nf(mv.Lmin)}–${nf(mv.Lmax)} mm</b></td></tr>` +
+    row('Spare stroke to tilt back at the top', parBase.Lmin - inp.B13, mv.Lmin - inp.B13, ' mm') +
+    row('Spare stroke to tilt forward at the bottom', inp.B16 - parBase.Lmax, inp.B16 - mv.Lmax, ' mm') +
+    row('Highest tilt pressure (load and telescope as set)', parBase.pmax, mv.pmax, ' bar') + `</tbody></table>` +
+    (bad ? `<p class="small redtxt">${T('The tilt cylinder stroke is not enough for this move; a cylinder with the same bore and other lengths is needed.')}</p>` : '');
+}
 function renderDrift() {
   const all = allOn(), B6 = inp.B6, B7 = inp.B7;
   const run = (over) => { const i2 = Object.assign({}, inp, over); let mx = -1e9, mn = 1e9, at = 0, mxw = -1e9, atw = 0, mnw = 1e9;
@@ -1226,6 +1295,7 @@ $('lcF').onchange = () => render();
 document.querySelectorAll('a[href="#picture"]').forEach(a => a.addEventListener('click', () => { $('picDet').open = true; }));
 if (location.hash === '#picture') $('picDet').open = true;
 document.querySelectorAll('.lcsvg').forEach(el => { el.addEventListener('pointermove', lcHover); el.addEventListener('pointerleave', () => { el.nextElementSibling.hidden = true; }); });
+$('parS').oninput = () => renderPar();
 $('lTR').onclick = () => setLang('tr');
 $('lEN').onclick = () => setLang('en');
 $('mXL').onclick = () => { flags = {}; render(); };
