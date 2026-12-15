@@ -273,7 +273,7 @@ svg text{font-family:Literata,Georgia,serif}
     <label class="lcm"><span data-t="lcM">Load shown</span> <select id="lcF"><option value="1" data-t="lcF1">Tipping load (100%)</option><option value="0.9">90%</option><option value="0.8">80%</option><option value="0.75">75%</option></select></label>
   </div>
   <div class="lcgrid"><div class="lcwrap"><h3 class="lch" id="lchT"><span data-t="lcT">On tyres</span><span class="lcuse" data-t="lcUse"> (in use)</span></h3><svg id="lcChartT" class="lcsvg" role="img" aria-label="Load chart on tyres"></svg><div class="lctip" hidden></div></div><div class="lcwrap"><h3 class="lch" id="lchS"><span data-t="lcS">On stabilizers</span><span class="lcuse" data-t="lcUse"> (in use)</span></h3><svg id="lcChartS" class="lcsvg" role="img" aria-label="Load chart on stabilizers"></svg><div class="lctip" hidden></div></div></div>
-  <p id="lcNow" class="small"></p>
+  <p id="lcNow" class="small" style="text-align:center;max-width:none;margin-top:8px"></p>
 </div></section>
 <section class="band" id="forces"><div class="wrap grid2">
   <div><h2 data-t="hForce">Forces and pressures</h2><div class="scroll"><table id="forceTable" class="stack"></table></div>
@@ -902,6 +902,12 @@ function renderLCOne(svg, st, G, ext, flags, o) {
   Object.keys(cells).forEach(z => { z = +z; const cs = cells[z]; if (cs.length < 6) return; const mx = cs.reduce((a, p) => a + p[0], 0) / cs.length; const dX = (-(inp.frontAxle + 600) - o.Flift[0]) / 1000, dY = (o.Flift[1] + 1728) / 1000, clear = p => !(Math.abs(p[0] - dX) < 0.45 && Math.abs(p[1] - dY) < 50 / k + 0.2); const near = cs.filter(p => Math.abs(p[0] - mx) < 0.35 && clear(p)).sort((a, b) => a[1] - b[1]); const alt = cs.filter(clear).sort((a, b) => Math.abs(a[0] - mx) - Math.abs(b[0] - mx)); const c = near.length ? near[Math.floor(near.length / 2)] : alt.length ? alt[0] : cs[0];
     s += `<text transform="translate(${X(c[0]) + 5} ${Y(c[1])}) rotate(-90)" text-anchor="middle" font-size="14" font-weight="700" fill="${css('ink')}" stroke="${z % 2 ? css('ghost') : css('panel')}" stroke-width="3" paint-order="stroke">${z ? nf(LC_TH[z - 1]) : '&lt; ' + nf(LC_TH[0])} kg</text>`; });
   // machine: front wheel and ground
+  { // stabilizer: pad below the stabilizer line (frontAxle + stabOffset), on the ground or lifted
+    const sx = (inp.stabOffset - 600) / 1000, py = st ? 0 : 0.45, pw = 0.36, ph = 0.09;
+    s += `<line x1="${X(-0.25)}" y1="${Y(1.05)}" x2="${X(sx)}" y2="${Y(py + ph)}" stroke="${css('mut')}" stroke-width="${Math.max(4, 0.16 * k)}" stroke-linecap="round"/>`;
+    s += `<rect x="${X(sx + pw / 2)}" y="${Y(py + ph)}" width="${pw * k}" height="${ph * k}" rx="2" fill="${css('mut')}"/>`;
+    s += `<circle cx="${X(-0.25)}" cy="${Y(1.05)}" r="${Math.max(3, 0.07 * k)}" fill="${css('bg')}" stroke="${css('mut')}" stroke-width="2"/>`;
+  }
   s += `<circle cx="${X(-0.6)}" cy="${Y(0.6)}" r="${0.6 * k}" fill="none" stroke="${css('mut')}" stroke-width="2"/><circle cx="${X(-0.6)}" cy="${Y(0.6)}" r="${0.12 * k}" fill="none" stroke="${css('mut')}" stroke-width="2"/>`;
   // current position (only when the chart shows the support in use)
   const cx = -(inp.frontAxle + 600) - o.Flift[0], cy = o.Flift[1] + 1728, okNow = !(o.B43 * fac < inp.B58);
