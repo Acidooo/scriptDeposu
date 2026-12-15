@@ -275,9 +275,6 @@ const TELEHANDLER_SFS = [
   {key:"t458", par:"4.5.8", plr:"b", sil:1, name:"4.5.8 Axle oscillation locking – otomatik lock / unlock", sftype:"Interlocking function",
    trigger:"Aks salınım kilidini gerektiren koşul", reaction:"Aks salınım kilidi otomatik olarak kilitlenir / açılır", safestate:"Yanal stabilite korunmuş", opmode:"Normal çalışma",
    note:"For trucks equipped with axle oscillation locking, the lock/unlock shall be automatic."},
-  {key:"t46", par:"4.6", plr:"c", sil:1, name:"4.6 Remote control – remote kullanımda kabin kumandalarının devre dışı olması", sftype:"Interlocking function",
-   trigger:"Remote control seçili / aktif", reaction:"Normal operatör konumundaki kumandalar devre dışı (emergency stop hariç)", safestate:"Tek kumanda noktası", opmode:"Remote control",
-   note:"The use of the remote control shall preclude the use of the controls at the normal operating position, except the emergency stop at the normal operating position."},
   {key:"t48a", par:"4.8", plr:"b", sil:1, name:"4.8 Stabilizing devices (1st indent) – stabilizatörlerin konumunda tutulması", sftype:"Interlocking function",
    trigger:"Hortum patlaması veya yağ kaçağı", reaction:"Load holding valves stabilizatörü konumunda tutar", safestate:"Stabilizatör konumunda", opmode:"Stabilizatörlü çalışma",
    note:"Stabilizing devices shall be fitted with interlocking devices, e.g. load holding valves which keep them in position in case of hose failure or oil leakage."},
@@ -314,7 +311,6 @@ function estimateTH(key){
     case "t4513": return io("Control lockout (deactivation) switch", "1", [sw("Control lockout switch", 1000000, 1800)], "Pilot pressure cut-off", "1", [pilot()]);
     case "t455":  return io("Mode selector switch", "1", [sw("Mode selector switch", 1000000, 1800)], "Mode indicator (display / lamp)", "B", [lamp("Display / mode indicator lamp")]);
     case "t458":  return io("Lock condition proximity sensor", "1", [sw("Inductive proximity switch (low load)", 20000000, 120)], "Axle oscillation lock valves", "1", [hyd("Axle oscillation lock solenoid valve")]);
-    case "t46":   return io("Cab / remote selector key switch", "1", [sw("Selector key switch", 1000000, 3600)], "Cab controls cut-off relay", "1", [sw("Cab control cut-off relay (low load)", 20000000, 3600)]);
     case "t48a":  return [ss(1, "O – Stabilizer load holding valves", "O", "1", [hyd("Pilot-operated check valve on stabilizer cylinder", 1200)])];
     case "t48d":  return io("Stabilizer position sensors", "1", [sw("Stabilizer L down proximity switch", 20000000, 1800), sw("Stabilizer R down proximity switch", 20000000, 1800)], "Stabilizer indicator (display / lamp)", "B", [lamp("Stabilizer indicator lamp")]);
   }
@@ -328,7 +324,7 @@ const PL_INFO = [
   {pl:"b", pfh:"≥ 3×10⁻⁶ … < 1×10⁻⁵", sil:"SIL 1", risk:"Düşük risk. Genellikle hafif yaralanma veya kaçınmanın mümkün olduğu durumlar.",
    arch:"Category B (MTTFd Medium); Category 1; Category 2/3 (MTTFd Low)", th:"EN 1459-1: 4.2.3 Unintended movement, 4.5.5 mod göstergesi, 4.5.8 axle locking, 4.8 stabilizer."},
   {pl:"c", pfh:"≥ 1×10⁻⁶ … < 3×10⁻⁶", sil:"SIL 1", risk:"Orta risk. Ciddi yaralanma mümkün ama maruziyet seyrek ve kaçınma imkânı var (S2 F1 P1).",
-   arch:"Category 1 (MTTFd High); Category 2 (DC Low–Medium, MTTFd Medium–High); Category 3 (MTTFd Low–Medium)", th:"EN 1459-1: 4.2.5 operatör yokken sürüş engeli, park freni → neutral, 4.6 remote control."},
+   arch:"Category 1 (MTTFd High); Category 2 (DC Low–Medium, MTTFd Medium–High); Category 3 (MTTFd Low–Medium)", th:"EN 1459-1: 4.2.5 operatör yokken sürüş engeli, park freni → neutral."},
   {pl:"d", pfh:"≥ 1×10⁻⁷ … < 1×10⁻⁶", sil:"SIL 2", risk:"Yüksek risk. Ciddi yaralanma veya ölüm; kaçınmak zor ya da maruziyet sık (S2 F1 P2 / S2 F2 P1).",
    arch:"Category 2 (DC Medium, MTTFd High); Category 3 (DC Low–Medium, MTTFd Medium–High)", th:"Tipik olarak Load Moment Control (LLMC) – devrilme riski."},
   {pl:"e", pfh:"≥ 1×10⁻⁸ … < 1×10⁻⁷", sil:"SIL 3", risk:"En yüksek risk. Ciddi yaralanma veya ölüm, sık maruziyet, kaçınmak neredeyse imkânsız (S2 F2 P2).",
