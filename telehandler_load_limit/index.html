@@ -66,6 +66,7 @@ th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
 th:first-child,td:first-child{text-align:left}
 th{font-weight:600;font-size:14px;color:var(--mut)}
 td.d{color:var(--red)}
+.limnow{font-size:16px;margin:6px 0 14px}.limnow b{font-size:20px}
 .redkey{color:var(--red);font-size:15px;max-width:72ch;margin:14px 0 4px}
 .fixes{list-style:none;padding:0;margin:0;display:grid;gap:12px}
 .fixes li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -129,7 +130,7 @@ svg text{font-family:Literata,Georgia,serif}
       <p class="small mut" id="modeNote"></p>
     </div>
   </div>
-  <nav class="navl" id="calcNav" style="margin-top:18px"><a href="#errors" data-t="nErr">Errors found</a><a href="#recheck" data-t="nRe">Verification</a><a href="#forks" data-t="nFork">Fork levelling</a><a href="#field" data-t="nField">Field drift</a><a href="#hydraulic" data-t="nHyd">Hydraulic drawing</a><a href="#reach" data-t="nReach">Load vs stroke</a><a href="#forces" data-t="nForce">Forces</a><a href="#stress" data-t="nStress">Boom stress</a><a href="#inputs" data-t="nIn">All inputs</a><a href="#picture" data-t="nPic">Sheet picture</a></nav>
+  <nav class="navl" id="calcNav" style="margin-top:18px"><a href="#errors" data-t="nErr">Errors found</a><a href="#recheck" data-t="nRe">Verification</a><a href="#forks" data-t="nFork">Fork levelling</a><a href="#field" data-t="nField">Field drift</a><a href="#hydraulic" data-t="nHyd">Hydraulic drawing</a><a href="#reach" data-t="nReach">Load vs stroke</a><a href="#limit" data-t="nLim">Tipping limit</a><a href="#forces" data-t="nForce">Forces</a><a href="#stress" data-t="nStress">Boom stress</a><a href="#inputs" data-t="nIn">All inputs</a><a href="#picture" data-t="nPic">Sheet picture</a></nav>
 </div></section>
 
 <aside class="dock" id="dock" hidden aria-label="Controls">
@@ -158,8 +159,8 @@ svg text{font-family:Literata,Georgia,serif}
 <section class="band" id="errors" style="background:var(--panel)"><div class="wrap">
   <h2 data-t="hErr">Errors found in the sheet</h2>
   <p data-t="pErr">Each switch applies one correction. "Corrected" turns all of them on; the red line under each shows what that fix alone changes at the current boom position.</p>
-  <p class="redkey" data-lang="en"><b>What red means on this page:</b> the red line under each switch is what that fix alone changes; in tables, a red value is a corrected value that differs from Excel; a red value in the summary boxes is a warning (load above the tipping load, or fork angle over 3°); in the drawing, red is the load on the forks and the tipping line; in the charts, the red dashed line is the load on the forks; on the hydraulic drawing, the red circle and red text mark the crossed connection and why it does not work.</p>
-  <p class="redkey" data-lang="tr"><b>Sayfadaki kırmızı renkler:</b> her anahtarın altındaki kırmızı satır, sadece o düzeltmenin neyi değiştirdiğini gösterir; tablolarda kırmızı değer, Excel'den farklı çıkan düzeltilmiş değerdir; özet kutularında kırmızı değer bir uyarıdır (yük devrilme yükünün üstünde ya da çatal açısı 3°'nin üstünde); çizimde kırmızı, çataldaki yük ve devrilme çizgisidir; grafiklerde kırmızı kesikli çizgi çataldaki yüktür; hidrolik şemada kırmızı daire ve kırmızı yazı, çapraz bağlantıyı ve neden çalışmadığını gösterir.</p>
+  <p class="redkey" data-lang="en"><b>What red means on this page:</b> the red line under each switch is what that fix alone changes; in tables, a red value is a corrected value that differs from Excel; a red value in the summary boxes is a warning (load above the tipping load, or fork angle over 3°); in the drawing, red is the load on the forks and the tipping line; in the charts, the red dashed line is the load on the forks and the red shaded area is the tipping zone; on the hydraulic drawing, the red circle and red text mark the crossed connection and why it does not work.</p>
+  <p class="redkey" data-lang="tr"><b>Sayfadaki kırmızı renkler:</b> her anahtarın altındaki kırmızı satır, sadece o düzeltmenin neyi değiştirdiğini gösterir; tablolarda kırmızı değer, Excel'den farklı çıkan düzeltilmiş değerdir; özet kutularında kırmızı değer bir uyarıdır (yük devrilme yükünün üstünde ya da çatal açısı 3°'nin üstünde); çizimde kırmızı, çataldaki yük ve devrilme çizgisidir; grafiklerde kırmızı kesikli çizgi çataldaki yük, kırmızı taralı alan devrilme bölgesidir; hidrolik şemada kırmızı daire ve kırmızı yazı, çapraz bağlantıyı ve neden çalışmadığını gösterir.</p>
   <ul class="fixes" id="fixList"></ul>
   <h3 data-t="hOther">Other findings (notes only, not in the calculation)</h3>
   <ul class="notes" id="notes"></ul>
@@ -253,6 +254,15 @@ svg text{font-family:Literata,Georgia,serif}
   <div class="scroll" style="max-height:420px;overflow-y:auto"><table id="tipTable"></table></div>
 </div></section>
 
+<section class="band" id="limit"><div class="wrap grid2">
+  <div>
+    <h2 data-t="hLim">Tipping limit</h2>
+    <p class="small mut" data-t="pLim">The longest telescope stroke at each boom angle before the machine tips with the extra load (B58) on the forks, in the selected mode. Load at fork point F; dynamic effects and sloped ground are not included. The shaded area is the tipping zone for the stabilizer setting in use; the dot is the machine's current position.</p>
+    <svg class="chart" id="limChart" role="img" aria-label="Tipping limit chart"></svg>
+    <div class="legend" id="limLeg"></div>
+  </div>
+  <div><p id="limNow" class="limnow"></p><div class="scroll" style="max-height:380px;overflow-y:auto"><table id="limTable"></table></div></div>
+</div></section>
 <section class="band" id="forces"><div class="wrap grid2">
   <div><h2 data-t="hForce">Forces and pressures</h2><div class="scroll"><table id="forceTable" class="stack"></table></div>
   <p class="small mut" data-t="pForce">Pin forces are forces on the chassis, +x toward the rear (right in the drawing), +y up. In "As in Excel" the signs are the sheet's own.</p></div>
@@ -550,7 +560,7 @@ const TR = {
   'Cabin':'Kabin','Wheel+Rim+Axle':'Teker+Jant+Aks','Shaft':'Şaft','Chassis':'Şasi','Stabilizers':'Ayaklar','Boom Cylinder':'Bom silindiri','Compensation Cylinder':'Kompanzasyon silindiri','Bodywork':'Kaporta','Engine+Oil':'Motor+Yağ','Turner':'Turner','Transmission':'Şanzıman','Pump':'Pompa','Radiator+coolant':'Radyatör+antifriz','Fuel Tank+Fuel':'Yakıt deposu+yakıt','Hydraulic Tank+Oil':'Hidrolik tank+yağ','AdBlue Tank+AdBlue':'AdBlue deposu+AdBlue','System Hydraulic Oil':'Sistem hidrolik yağı','Paint':'Boya','Support Weight':'Karşı ağırlık',
   // drawing, charts
   'no tipping':'devrilme yok','tipping line':'devrilme çizgisi','total COG':'toplam COG','Forklift COG':'Forklift COG','Excel':'Excel',
-  'Boom angle above ground (°)':'Bomun zeminle açısı (°)','Telescopic cylinder stroke (mm)':'Teleskopik silindir stroke (mm)','Fork angle to ground (°)':'Çatalın zeminle açısı (°)','Tipping load at F (kg)':'F noktasında devrilme yükü (kg)',
+  'Boom angle above ground (°)':'Bomun zeminle açısı (°)','Telescopic cylinder stroke (mm)':'Teleskopik silindir stroke (mm)','Fork angle to ground (°)':'Çatalın zeminle açısı (°)','Max telescope stroke (mm)':'En fazla teleskop stroke (mm)','Stabilizers down':'Ayaklar basılı','Stabilizers up':'Ayaklar kalkık','Tipping zone':'Devrilme bölgesi','Current position':'Şu anki konum','Boom angle':'Bom açısı','full stroke':'tam açık','Limit at the current boom angle':'Şu anki bom açısında sınır','current stroke':'şu anki stroke','inside the limit':'sınırın içinde','over the limit, the machine tips':'sınırın dışında, makine devrilir','Tipping load at F (kg)':'F noktasında devrilme yükü (kg)',
   'Lifting':'Kaldırma','Lowering':'İndirme','As in Excel':"Excel'deki gibi",'Corrected':'Düzeltilmiş','Load B58':'Yük B58','Value':'Değer','Cell':'Hücre',
   'Stroke mm':'Stroke mm','Fork x mm':'Çatal x mm','Tipping load kg':'Devrilme yükü kg','Excel kg':'Excel kg',
   'Section':'Kesit','Moment kN·m':'Moment kN·m','Bending MPa':'Eğilme MPa','Axial MPa':'Eksenel MPa','Total MPa':'Toplam MPa',
@@ -594,7 +604,7 @@ const TRS = {
   hOther:'Diğer bulgular (sadece not, hesabı değiştirmez)',
   hFork:'Bom açısına göre çatal açısı', pFork:'Kaldırmada (K9 kolu) ve indirmede (K10 kolu) çatalın zeminle açısı, teleskop seçili konumda. Pozitif = öne eğilme (tablodaki "Dumping").',
   hIdeal:'Kompanzasyon devresinden beklenen',
-  hTip:'Teleskop stroke değerine göre devrilme yükü', pTip:'Mevcut bom açısı ve tilt boyunda B86:C124 stroke tablosu. Yük F çatal noktasında. 12 000 kg üzeri kırpıldı.',
+  nLim:'Devrilme sınırı', hLim:'Devrilme sınırı', pLim:'Her bom açısında, makine çataldaki ekstra yükle (B58) devrilmeden önce teleskopun en fazla ne kadar açılabileceği, seçili modda. Yük F çatal noktasında; dinamik etkiler ve eğimli zemin dahil değil. Taralı alan, kullanılan ayak durumu için devrilme bölgesi; nokta makinenin şu anki konumu.', hTip:'Teleskop stroke değerine göre devrilme yükü', pTip:'Mevcut bom açısı ve tilt boyunda B86:C124 stroke tablosu. Yük F çatal noktasında. 12 000 kg üzeri kırpıldı.',
   hForce:'Kuvvetler ve basınçlar', pForce:'Pim kuvvetleri şasiye etkiyen kuvvetlerdir, +x arkaya doğru (çizimde sağ), +y yukarı. "Excel\'deki gibi" modunda işaretler tablonun kendi işaretleridir.',
   hStress:'Bom gerilmesi', pStress:'İki modda da aynı formüller (bulgulara bakın: moment kolları kaba ve pimdeki kesit kritik kesit değil).',
   hIn:'Tüm girdiler', pIn:'Varsayılanlar dosyadaki değerlerdir. Değişiklikler bu tarayıcıda saklanır. Tablodaki formüllü girdiler (örneğin kabin 649+75) sonuç değeriyle girilmiştir.',
@@ -754,14 +764,43 @@ function lineChart(svg, series, opt) {
   nice(x0, x1, 6).forEach(v => s += `<text x="${X(v)}" y="${H - b + 16}" text-anchor="middle" font-size="12" fill="${css('mut')}">${nf(v)}</text>`);
   s += `<text x="${(l + W - r) / 2}" y="${H - 6}" text-anchor="middle" font-size="13" fill="${css('mut')}">${T(opt.xl)}</text>`;
   if (opt.yl) s += `<text transform="translate(15 ${(t + H - b) / 2}) rotate(-90)" text-anchor="middle" font-size="13" fill="${css('mut')}">${T(opt.yl)}</text>`;
+  if (opt.shade) { const sp = opt.shade.filter(p => isFinite(p[1])); if (sp.length) s += `<path d="M${X(sp[0][0])},${t} ${sp.map(p => 'L' + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' ')} L${X(sp[sp.length - 1][0])},${t} Z" fill="${css('red')}" fill-opacity=".13"/>`; }
   if (opt.hline !== undefined) s += `<line x1="${l}" x2="${W - r}" y1="${Y(opt.hline)}" y2="${Y(opt.hline)}" stroke="${css('red')}" stroke-dasharray="4 4"/>`;
   if (opt.vline !== undefined) s += `<line y1="${t}" y2="${H - b}" x1="${X(opt.vline)}" x2="${X(opt.vline)}" stroke="${css('mut')}" stroke-dasharray="3 4"/>`;
   series.forEach(se => { const d = se.pts.filter(p => isFinite(p[1])).map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(''); s += `<path d="${d}" fill="none" stroke="${se.col}" stroke-width="${se.w || 2.5}"${se.dash ? ` stroke-dasharray="${se.dash}"` : ''}/>`; });
+  if (opt.pt) s += `<circle cx="${X(opt.pt[0])}" cy="${Y(opt.pt[1])}" r="6.5" fill="${opt.pt[2]}" stroke="${css('panel')}" stroke-width="2"/>`;
   svg.innerHTML = s;
 }
 
 // ---------- render ----------
 let last;
+// tipping limit: longest stroke before tipping, per boom angle; cached because it does not depend on B28/B29
+let limKey = '', limCache = null;
+function limitCurves(flags) {
+  const base = Object.assign({}, inp); delete base.B28; delete base.B29;
+  const key = JSON.stringify([base, flags]); if (key === limKey) return limCache;
+  const N = 30, smax = 3770, out = { down: [], up: [] };
+  for (const st of [true, false]) for (let i = 0; i <= N; i++) {
+    const L = inp.B21 + (inp.B22 - inp.B21) * i / N, p = Object.assign({}, inp, { B28: L, stabilizers: st });
+    const safe = s => !(M.compute(Object.assign({}, p, { B29: s }), flags).B43 < p.B58);
+    let v; if (!safe(0)) v = 0; else { let a = 0; v = null; for (let s = 100; s <= smax; s += 100) { if (!safe(s)) { let lo = a, hi = s; for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; safe(m) ? lo = m : hi = m; } v = lo; break; } a = s; } if (v === null) v = safe(smax) ? smax : a; }
+    (st ? out.down : out.up).push([M.compute(Object.assign({}, p, { B29: 0 }), flags).boomAngleDeg, v]);
+  }
+  limKey = key; limCache = out; return out;
+}
+function renderLimit(flags, o) {
+  if (!$('limChart')) return;
+  const c = limitCurves(flags), act = inp.stabilizers ? c.down : c.up, smax = 3770;
+  const ser = [{ pts: c.up, col: css('pin'), w: inp.stabilizers ? 1.8 : 3, dash: inp.stabilizers ? '6 5' : '' }, { pts: c.down, col: css('blue'), w: inp.stabilizers ? 3 : 1.8, dash: inp.stabilizers ? '' : '6 5' }];
+  const a = o.boomAngleDeg, ok = !(o.B43 < inp.B58);
+  let lim = act[act.length - 1][1]; for (let i = 1; i < act.length; i++) if (a <= act[i][0]) { const [x0, y0] = act[i - 1], [x1, y1] = act[i]; lim = y0 + (y1 - y0) * (a - x0) / ((x1 - x0) || 1); break; }
+  lineChart($('limChart'), ser, { xl: 'Boom angle above ground (°)', yl: 'Max telescope stroke (mm)', yMin: 0, yExtra: [smax], shade: act, pt: [a, inp.B29, ok ? css('ok') : css('red')] });
+  $('limLeg').innerHTML = `<span><i style="color:var(--blue)"></i>${T('Stabilizers down')}</span><span><i style="color:var(--pin)"></i>${T('Stabilizers up')}</span><span><i style="color:var(--red);border-top-width:8px;opacity:.35"></i>${T('Tipping zone')}</span><span><i style="color:${ok ? 'var(--ok)' : 'var(--red)'};border-top-width:8px;width:8px;border-radius:4px"></i>${T('Current position')}</span>`;
+  $('limNow').innerHTML = `${T('Limit at the current boom angle')} (${nf(a, 1)}°): <b>${lim >= smax - 1 ? T('full stroke') : nf(lim) + ' mm'}</b><br><span style="color:${ok ? 'var(--ok)' : 'var(--red)'}">${T('current stroke')} ${nf(inp.B29)} mm, ${T(ok ? 'inside the limit' : 'over the limit, the machine tips')}</span>`;
+  const fmt = v => v >= smax - 1 ? T('full stroke') : nf(v) + ' mm';
+  $('limTable').innerHTML = `<thead><tr><th>${T('Boom angle')}</th><th>${T('Stabilizers down')}</th><th>${T('Stabilizers up')}</th></tr></thead><tbody>${c.down.filter((_, i) => i % 3 === 0).map((d, j) => `<tr><td>${nf(d[0], 1)}°</td><td>${fmt(d[1])}</td><td>${fmt(c.up[j * 3][1])}</td></tr>`).join('')}</tbody>`;
+}
+
 function render() {
   syncTop();
   const xl = M.compute(inp, {}), o = M.compute(inp, flags), cmp = !isXL();
@@ -802,6 +841,7 @@ function render() {
   lineChart($('tipChart'), ts, { xl: 'Telescopic cylinder stroke (mm)', yl: 'Tipping load at F (kg)', yMin: 0, yMax: 12000, hline: inp.B58, vline: inp.B29 });
   $('tipLeg').innerHTML = `<span><i style="color:var(--red)"></i>${T(cmp ? 'Corrected' : 'Excel')}</span>${cmp ? `<span><i style="color:var(--mut);border-top-style:dashed"></i>${T('As in Excel')}</span>` : ''}<span><i style="color:var(--red);border-top-style:dashed"></i>${T('Load B58')}</span>`;
   $('tipTable').innerHTML = `<thead><tr><th>${T('Stroke mm')}</th><th>${T('Fork x mm')}</th><th>${T('Tipping load kg')}</th>${cmp ? `<th>${T('Excel kg')}</th>` : ''}</tr></thead><tbody>${o.table.map((r, i) => `<tr><td>${nf(r.stroke)}</td><td>${nf(r.forkX)}</td><td>${nf(r.tip)}</td>${cmp ? `<td class="mut">${nf(xl.table[i].tip)}</td>` : ''}</tr>`).join('')}</tbody>`;
+  renderLimit(flags, o);
   // forces
   const FR = [['B61', 'Boom cylinder force', 'N'], ['B62', 'Boom cylinder pressure', 'bar'], ['B67', 'Tilt cylinder force', 'N'], ['B68', 'Tilt cylinder pressure (piston)', 'bar'], ['B65', 'Comp. pressure, lowering', 'bar'], ['B66', 'Comp. pressure, lifting', 'bar'], ['B63', 'Comp. force, lowering', 'N'], ['B64', 'Comp. force, lifting', 'N'], ['B44', 'Pin A, x', 'N'], ['B45', 'Pin A, y', 'N'], ['B46', 'Pin B, x', 'N'], ['B47', 'Pin B, y', 'N'], ['B48', 'Pin C lifting, x', 'N'], ['B49', 'Pin C lifting, y', 'N'], ['B50', 'Pin C lowering, x', 'N'], ['B51', 'Pin C lowering, y', 'N'], ['B52', 'Front axle load (on wheels)', 'N'], ['B53', 'Rear axle load (on wheels)', 'N'], ['T29', 'Total mass', 'kg'], ['R29', 'Total COG behind tipping line', 'mm']];
   $('forceTable').innerHTML = `<thead><tr><th>${T('Item')}</th><th>${T('Cell')}</th><th>${T(cmp ? 'Corrected' : 'Value')}</th>${cmp ? `<th>${T('Excel')}</th>` : ''}</tr></thead><tbody>${FR.map(([c, n, u]) => { const dif = cmp && Math.abs(o[c] - xl[c]) > 1e-6 * Math.max(1, Math.abs(xl[c])); return `<tr><td>${T(n)}</td><td class="mut">${c}</td><td${dif ? ' class="d"' : ''}>${nf(o[c], u === 'bar' ? 1 : 0)} ${u}</td>${cmp ? `<td class="mut">${nf(xl[c], u === 'bar' ? 1 : 0)} ${u}</td>` : ''}</tr>`; }).join('')}</tbody>`;
