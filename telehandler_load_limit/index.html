@@ -31,8 +31,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 @media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
 .fig{background:var(--panel);border-radius:6px;position:relative}
 .dock{position:fixed;z-index:30;background:var(--bg);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.25);display:flex;gap:10px}
+[hidden]{display:none!important}
 .dock[hidden]{display:none!important}
-.dock.cmp .seg:not(.lang){display:none}
 .dock .ctl label{font-size:14px}
 .dock .dk{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
 .dock .dk div{border-top:2px solid var(--ink);padding-top:3px;font-size:12px;color:var(--mut);line-height:1.25}
@@ -98,6 +98,7 @@ svg text{font-family:Literata,Georgia,serif}
 .cmpg td.n{text-align:left}.cmpg td.c{color:var(--mut);font-size:13px;text-align:left}.cmpg tr.same td{color:var(--mut)}.cmpg td.cause{text-align:left;font-size:13px;color:var(--blue)}
 .navl{display:flex;flex-wrap:wrap;gap:8px;font-size:15px;white-space:nowrap}
 .navl a{color:var(--ink);text-decoration:none;border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 15px;min-height:38px;display:inline-flex;align-items:center;transition:border-color .15s,background .15s,color .15s}.navl a:hover{border-color:var(--ink)}.navl a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.navl[hidden]{display:none!important}
 @media(max-width:600px){.navl a{padding:6px 12px;font-size:14px;min-height:36px}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
 </style>
@@ -1157,7 +1158,7 @@ function renderCmp() {
   $('cmpStroke').innerHTML = `<thead><tr><th>${T('Stroke mm')}</th><th>${T('Fork x mm')} Excel</th><th>${T('Fork x mm')} ${T('Corrected')}</th><th>${T('Tipping load kg')} Excel</th><th>${T('Tipping load kg')} ${T('Corrected')}</th><th>${T('Change')}</th></tr></thead><tbody>${xl.table.map((r1, i) => { const r2 = co.table[i], dv = r2.tip - r1.tip; return `<tr><td>${nf(r1.stroke)}</td><td class="mut">${nf(r1.forkX)}</td><td>${nf(r2.forkX)}</td><td class="mut">${nf(r1.tip)}</td><td class="d">${nf(r2.tip)}</td><td>${isFinite(dv) ? (dv > 0 ? '+' : '') + nf(dv) : '–'}</td></tr>`; }).join('')}</tbody>`;
 }
 function setView(c) {
-  cmpOn = c; $('cmpView').hidden = !c; $('calcView').hidden = c; $('calcNav').hidden = c; $('dock').classList.toggle('cmp', c);
+  cmpOn = c; $('cmpView').hidden = !c; $('calcView').hidden = c; $('calcNav').hidden = c;
   $('vCalc').setAttribute('aria-pressed', !c); $('vCmp').setAttribute('aria-pressed', c);
   renderCmp();
 }
