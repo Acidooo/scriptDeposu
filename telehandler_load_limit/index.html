@@ -128,7 +128,7 @@ svg text{font-family:Literata,Georgia,serif}
       <p class="small mut" id="modeNote"></p>
     </div>
   </div>
-  <nav class="navl" id="calcNav" style="margin-top:18px"><a href="#errors" data-t="nErr">Errors found</a><a href="#recheck" data-t="nRe">Second check</a><a href="#forks" data-t="nFork">Fork levelling</a><a href="#field" data-t="nField">Field drift</a><a href="#hydraulic" data-t="nHyd">Hydraulic drawing</a><a href="#reach" data-t="nReach">Load vs stroke</a><a href="#forces" data-t="nForce">Forces</a><a href="#stress" data-t="nStress">Boom stress</a><a href="#inputs" data-t="nIn">All inputs</a><a href="#picture" data-t="nPic">Sheet picture</a></nav>
+  <nav class="navl" id="calcNav" style="margin-top:18px"><a href="#errors" data-t="nErr">Errors found</a><a href="#recheck" data-t="nRe">Verification</a><a href="#forks" data-t="nFork">Fork levelling</a><a href="#field" data-t="nField">Field drift</a><a href="#hydraulic" data-t="nHyd">Hydraulic drawing</a><a href="#reach" data-t="nReach">Load vs stroke</a><a href="#forces" data-t="nForce">Forces</a><a href="#stress" data-t="nStress">Boom stress</a><a href="#inputs" data-t="nIn">All inputs</a><a href="#picture" data-t="nPic">Sheet picture</a></nav>
 </div></section>
 
 <aside class="dock" id="dock" hidden aria-label="Controls">
@@ -164,10 +164,10 @@ svg text{font-family:Literata,Georgia,serif}
 
 
 <section class="band" id="recheck"><div class="wrap">
-  <h2 data-t="hRe">Second check with independent methods</h2>
+  <h2 data-t="hRe">Verification of the errors</h2>
   <div data-lang="en"><p>Each error was checked again with a different method from the one used to find it: rigid-body geometry, virtual work, free-body sums and Excel's own saved numbers. All 13 are confirmed. Only the explanation of the compensation moment (B61) changed: the error is in its lever arm, not its direction.</p><p class="small"><b>How to read the numbers:</b> each row is at the default inputs (57° boom, full telescope) with <b>only that one fix on</b>, so each error is measured alone. "Corrected" elsewhere on the page and on the Comparison tab has all 13 fixes on, so its numbers differ. Example: tipping load is 3736 kg with the tipping fix alone and 4279 kg with all fixes; fork angle when lifting is 7.85° with the fork-angle fix alone and 7.22° once the area-ratio fix is added.</p></div>
   <div data-lang="tr"><p>Her hata, bulunduğu yöntemden farklı bir yöntemle tekrar kontrol edildi: rijit cisim geometrisi, virtüel iş, serbest cisim dengesi ve Excel'in kendi kayıtlı sonuçları. 13 hatanın hepsi doğrulandı. Sadece kompanzasyon momentinin (B61) açıklaması değişti: hata yönde değil, moment kolunda.</p><p class="small"><b>Sayılar nasıl okunmalı:</b> her satır varsayılan girdilerde (57° bom, teleskop tam açık) ve <b>sadece o düzeltme açıkken</b> hesaplandı; böylece her hata tek başına ölçülüyor. Sayfanın diğer yerlerindeki ve Karşılaştırma sekmesindeki "Düzeltilmiş" değerlerde 13 düzeltmenin hepsi açık, bu yüzden sayılar farklı. Örnek: devrilme yükü sadece devrilme düzeltmesiyle 3736 kg, tüm düzeltmelerle 4279 kg; kaldırırken çatal açısı sadece çatal açısı düzeltmesiyle 7,85°, alan oranı düzeltmesi de eklenince 7,22°.</p></div>
-  <div class="scroll"><table class="stack chk2" data-lang="en"><thead><tr><th>Error</th><th>Independent check</th><th>Result</th></tr></thead><tbody>
+  <div class="scroll"><table class="stack chk2" data-lang="en"><thead><tr><th>Error</th><th>Check method</th><th>Result</th></tr></thead><tbody>
   <tr><td>Fork angle (E14/E15)</td><td>Carriage solved as a rigid body turning about E until |D–D1| equals the tilt length</td><td>Confirmed: 7.85° lifting at 57° boom, same as the model with this fix on</td></tr>
   <tr><td>Tilt force (B67)</td><td>Virtual work: lever arm = dK/dφ of the carriage</td><td>Confirmed: arm 225.5 mm, force 110 761 N</td></tr>
   <tr><td>Telescope extension (E5, R24–R27)</td><td>Distance of Excel's points from the boom axis, from its saved coordinates</td><td>Confirmed: D's offset grows 302 → 898 mm, COG2's 210 → 485 mm; should be constant. Size depends on the 1.08° axis assumption</td></tr>
@@ -182,7 +182,7 @@ svg text{font-family:Literata,Georgia,serif}
   <tr><td>Pin forces (B45…)</td><td>Force sum on the whole boom</td><td>Confirmed: same as the model with this fix on, to the newton</td></tr>
   <tr><td>Stroke table (H86:H124)</td><td>Saved H values</td><td>Confirmed: 2323.87, 2324.87 … 2361.87</td></tr>
   </tbody></table>
-  <table class="stack chk2" data-lang="tr"><thead><tr><th>Hata</th><th>Bağımsız kontrol</th><th>Sonuç</th></tr></thead><tbody>
+  <table class="stack chk2" data-lang="tr"><thead><tr><th>Hata</th><th>Kontrol yöntemi</th><th>Sonuç</th></tr></thead><tbody>
   <tr><td>Çatal açısı (E14/E15)</td><td>Taşıyıcı E etrafında dönen rijit cisim olarak, |D–D1| tilt boyuna eşit olana kadar çözüldü</td><td>Doğrulandı: 57° bomda kaldırırken 7,85°, bu düzeltme açıkken modelle aynı</td></tr>
   <tr><td>Tilt kuvveti (B67)</td><td>Virtüel iş: moment kolu = taşıyıcının dK/dφ değeri</td><td>Doğrulandı: kol 225,5 mm, kuvvet 110 761 N</td></tr>
   <tr><td>Teleskop açılması (E5, R24–R27)</td><td>Excel'in kayıtlı koordinatlarından noktaların bom eksenine uzaklığı</td><td>Doğrulandı: D'nin mesafesi 302 → 898 mm, COG2'ninki 210 → 485 mm büyüyor; sabit olmalı. Büyüklük 1,08° eksen varsayımına bağlı</td></tr>
@@ -583,21 +583,21 @@ const T = s => (lang === 'tr' && TR[s]) || s;
 const pc = v => lang === 'tr' ? '%' + nf(v) : nf(v) + ' %';
 const TRS = {
   title:'Telehandler yük limiti',
-  intro:'Yük limiti Excel dosyasının "Kinematic Analysis" sayfasının web sürümü. Yük F çatal noktasında, kaldırma durumu, ayaklar seçildiği gibi.',
+  intro:'Yük limiti Excel dosyasının "Kinematic Analysis" sayfasının web sürümü. Yük F çatal noktasında, kaldırma durumu, ayaklar seçili konumda.',
   mXL:"Excel'deki gibi", mFX:'Düzeltilmiş',
   lB28:'Bom silindiri boyu (B28)', lB29:'Teleskopik silindir stroke (B29)', lB58:'Çataldaki ekstra yük (B58), kg', lStab:'Ayaklar basılı (devrilme çizgisi ayaklarda)',
   nErr:'Bulunan hatalar', nFork:'Çatal paralelliği', nReach:'Yük - stroke', nForce:'Kuvvetler', nStress:'Bom gerilmesi', nIn:'Tüm girdiler', nPic:'Tablodaki resim',
   hErr:'Tabloda bulunan hatalar', pErr:'Her anahtar bir düzeltmeyi uygular. "Düzeltilmiş" hepsini açar; her birinin altındaki kırmızı satır, mevcut bom konumunda o düzeltmenin tek başına neyi değiştirdiğini gösterir.',
   hOther:'Diğer bulgular (sadece not, hesabı değiştirmez)',
-  hFork:'Bom aralığı boyunca çatal açısı', pFork:'Kaldırmada (K9 kolu) ve indirmede (K10 kolu) çatalın zeminle açısı, teleskop seçildiği gibi. Pozitif = öne eğilme (tablodaki "Dumping").',
-  hIdeal:'Kompanzasyon devresinin ihtiyacı',
+  hFork:'Bom açısına göre çatal açısı', pFork:'Kaldırmada (K9 kolu) ve indirmede (K10 kolu) çatalın zeminle açısı, teleskop seçili konumda. Pozitif = öne eğilme (tablodaki "Dumping").',
+  hIdeal:'Kompanzasyon devresinden beklenen',
   hTip:'Teleskop stroke değerine göre devrilme yükü', pTip:'Mevcut bom açısı ve tilt boyunda B86:C124 stroke tablosu. Yük F çatal noktasında. 12 000 kg üzeri kırpıldı.',
   hForce:'Kuvvetler ve basınçlar', pForce:'Pim kuvvetleri şasiye etkiyen kuvvetlerdir, +x arkaya doğru (çizimde sağ), +y yukarı. "Excel\'deki gibi" modunda işaretler tablonun kendi işaretleridir.',
   hStress:'Bom gerilmesi', pStress:'İki modda da aynı formüller (bulgulara bakın: moment kolları kaba ve pimdeki kesit kritik kesit değil).',
   hIn:'Tüm girdiler', pIn:'Varsayılanlar dosyadaki değerlerdir. Değişiklikler bu tarayıcıda saklanır. Tablodaki formüllü girdiler (örneğin kabin 649+75) sonuç değeriyle girilmiştir.',
   reset:'Dosya değerlerine dön',
-  vCalc:'Analiz', vCmp:'Karşılaştırma', hCmp:'Excel ile düzeltilmiş, yan yana', pCmp:'Modelin hesapladığı her değer, yukarıda seçilen girdilerle. "Düzeltilmiş" 13 düzeltmenin hepsi açık demek. "Sebep" sütunu, tek başına açıldığında değeri değiştiren düzeltmeleri gösterir; "birlikte" ise değerin sadece düzeltmeler birlikteyken değiştiği anlamına gelir.', cmpOnly:'Sadece değişen değerleri göster', hCmpSweep:'Bom aralığı boyunca (teleskop seçildiği gibi)', hCmpStroke:'Teleskop stroke boyunca (bom seçildiği gibi)',
-  nRe:'İkinci kontrol', nField:'Sahadaki kayma', nHyd:'Hidrolik şema', hRe:'Bağımsız yöntemlerle ikinci kontrol', hField:'Saha gözlemi: yaklaşık 10° çatal kayması', hHyd:'Hidrolik şema ile tablo karşılaştırması', pRatio:'İki hatta aynı oran, B15 B14 ile tutarlı, tüm düzeltmeler açık, teleskop seçildiği gibi. Toplam kayma = bom aralığında en büyük eksi en küçük çatal açısı.',
+  vCalc:'Analiz', vCmp:'Karşılaştırma', hCmp:'Excel ve düzeltilmiş hesap yan yana', pCmp:'Modelin hesapladığı her değer, yukarıda seçilen girdilerle. "Düzeltilmiş" 13 düzeltmenin hepsi açık demek. "Sebep" sütunu, tek başına açıldığında değeri değiştiren düzeltmeleri gösterir; "birlikte" ise değerin sadece düzeltmeler birlikteyken değiştiği anlamına gelir.', cmpOnly:'Sadece değişen değerleri göster', hCmpSweep:'Bom açısına göre (teleskop seçili konumda)', hCmpStroke:'Teleskop stroke değerine göre (bom seçili konumda)',
+  nRe:'Doğrulama', nField:'Sahadaki kayma', nHyd:'Hidrolik şema', hRe:'Hataların doğrulanması', hField:'Saha gözlemi: yaklaşık 10° çatal kayması', hHyd:'Hidrolik şema ile tablo karşılaştırması', pRatio:'İki hatta aynı oran, B15 B14 ile tutarlı, tüm düzeltmeler açık, teleskop seçili konumda. Toplam kayma = bom aralığında en büyük eksi en küçük çatal açısı.',
   hPic:'Tablodaki resim', pPic:'Dosyaya gömülü CAD resmi ve üzerindeki nokta etiketleri.',
 };
 function setLang(l, first) {
