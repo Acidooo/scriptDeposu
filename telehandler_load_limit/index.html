@@ -82,7 +82,7 @@ td.d{color:var(--red)}
 .notes li{margin-bottom:10px;max-width:80ch}
 details{border-top:1px solid var(--line);padding:10px 0}
 summary{cursor:pointer;font-weight:600;min-height:32px}
-.inputs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 18px;margin-top:10px}
+.calon{display:flex;align-items:center;gap:8px;align-self:end;padding-bottom:8px}.calon label{font-size:15px;color:var(--ink)}#calOut table{margin-top:12px}#calOut p{margin:8px 0 0}.inputs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 18px;margin-top:10px}
 .inputs label{font-size:14px;color:var(--mut);display:block}
 .btn{font:inherit;font-size:16px;border:1.5px solid var(--ink);background:none;color:var(--ink);border-radius:4px;padding:8px 16px;min-height:44px;cursor:pointer}
 .pic{position:relative;max-width:1240px}
@@ -135,7 +135,7 @@ svg text{font-family:Literata,Georgia,serif}
       <p class="small mut" id="modeNote"></p>
     </div>
   </div>
-  <nav class="navl" id="calcNav" style="margin-top:18px"><a href="#errors" data-t="nErr">Errors found</a><a href="#recheck" data-t="nRe">Verification</a><a href="#forks" data-t="nFork">Fork levelling</a><a href="#field" data-t="nField">Field drift</a><a href="#hydraulic" data-t="nHyd">Hydraulic drawing</a><a href="#reach" data-t="nReach">Load vs stroke</a><a href="#limit" data-t="nLim">Tipping limit</a><a href="#loadchart" data-t="nLC">Load chart</a><a href="#forces" data-t="nForce">Forces</a><a href="#stress" data-t="nStress">Boom stress</a><a href="#inputs" data-t="nIn">All inputs</a><a href="#picture" data-t="nPic">Sheet picture</a></nav>
+  <nav class="navl" id="calcNav" style="margin-top:18px"><a href="#errors" data-t="nErr">Errors found</a><a href="#recheck" data-t="nRe">Verification</a><a href="#forks" data-t="nFork">Fork levelling</a><a href="#field" data-t="nField">Field drift</a><a href="#hydraulic" data-t="nHyd">Hydraulic drawing</a><a href="#reach" data-t="nReach">Load vs stroke</a><a href="#limit" data-t="nLim">Tipping limit</a><a href="#loadchart" data-t="nLC">Load chart</a><a href="#forces" data-t="nForce">Forces</a><a href="#stress" data-t="nStress">Boom stress</a><a href="#calib" data-t="nCal">Calibration</a><a href="#inputs" data-t="nIn">All inputs</a><a href="#picture" data-t="nPic">Sheet picture</a></nav>
 </div></section>
 
 <aside class="dock" id="dock" hidden aria-label="Controls">
@@ -282,6 +282,17 @@ svg text{font-family:Literata,Georgia,serif}
   <p class="small mut" data-t="pStress">Same formulas in both modes (see findings: the lever arms are crude and the section at the pivot is not the critical one).</p></div>
 </div></section>
 
+<section class="band" id="calib"><div class="wrap">
+  <h2 data-t="hCal">Calibration</h2>
+  <p class="small mut" data-t="pCal">Weigh the machine with the attachment and forks fitted, the boom fully retracted and lowered, no load and the stabilizers up. With both axle loads the model finds how much mass is missing and where it sits; with the total only, it puts the difference midway between the axles. The correction is added as one chassis mass and applies in both modes.</p>
+  <div class="inputs calin">
+    <div><label for="cTot" data-t="cTot">Measured total mass (kg)</label><input type="number" step="any" min="0" id="cTot" data-cal="total"></div>
+    <div><label for="cFr" data-t="cFr">Front axle load (kg)</label><input type="number" step="any" min="0" id="cFr" data-cal="front"></div>
+    <div><label for="cRe" data-t="cRe">Rear axle load (kg)</label><input type="number" step="any" min="0" id="cRe" data-cal="rear"></div>
+    <div class="calon"><input type="checkbox" id="cOn"><label for="cOn" data-t="cOn">Apply calibration</label></div>
+  </div>
+  <div id="calOut"></div>
+</div></section>
 <section class="band" id="inputs" style="background:var(--panel)"><div class="wrap">
   <h2 data-t="hIn">All inputs</h2>
   <p class="small mut" data-t="pIn">Defaults are the values in the workbook. Changes are kept in this browser. Typed formulas in the sheet (for example cabin 649+75) are entered as their result.</p>
@@ -362,9 +373,25 @@ const FIXES = {
   table:    'Stroke table: constant A_COG1 and true COG distances',
 };
 
+// calibration: an extra chassis mass that makes the model match a weighing with the boom retracted and lowered,
+// no load, stabilizers up. Both axle loads give mass and position; the total alone puts it midway between the axles.
+let calKey = '', calVal = null;
+function calibration(p, f) {
+  const c = p.cal; if (!c || !c.on) return null;
+  const both = c.front > 0 && c.rear > 0; if (!both && !(c.total > 0)) return null;
+  const base = Object.assign({}, p, { B28: p.B21, B29: 0, B58: 0, stabilizers: false, cal: null });
+  const key = JSON.stringify([base, f, c]); if (key === calKey) return calVal;
+  const r = compute(base, f), M0 = r.T29, mom = r.R29 * r.T29, WB = p.B27; // mom: kg*mm behind the front axle
+  const tot = both ? c.front + c.rear : c.total, m = tot - M0;
+  const located = both && Math.abs(m) >= 1, d = located ? (c.rear * WB - mom) / m : WB / 2;
+  calVal = { mass: m, R: p.frontAxle - d, behindFront: d, located, both, tot, modelTotal: M0, modelRear: mom / WB, modelFront: M0 - mom / WB };
+  calKey = key; return calVal;
+}
 function compute(inp, flags) {
   const f = Object.assign({}, flags || {});
   const p = inp, o = {};
+  const cal = calibration(p, f); o.cal = cal;
+  const masses = cal ? p.masses.concat([['Calibration', cal.R, -1128, cal.mass]]) : p.masses;
   const E19 = -(p.frontAxle + (p.stabilizers ? p.stabOffset : 0)); o.E19 = E19;
   const N2 = p.O2 * DR, N7 = p.O7 * DR, N10 = p.O10 * DR, N12 = p.O12 * DR, N22 = p.O22 * DR;
   const K15 = p.B28;
@@ -440,14 +467,14 @@ function compute(inp, flags) {
   Object.assign(o, { COG1, COG2, COG3, COG4, FCOG });
   const boomM = [[COG1, p.T23], [COG2, p.T24], [COG3, p.T25], [COG4, p.T26], [FCOG, p.T27]];
   // moments about tipping line (U column): positive = stabilising
-  const chassisU = p.masses.map(m => -(m[1] + E19) * m[3]);
-  const chassisV = p.masses.map(m => m[2] * m[3]);
+  const chassisU = masses.map(m => -(m[1] + E19) * m[3]);
+  const chassisV = masses.map(m => m[2] * m[3]);
   const boomU = boomM.map(([P, m]) => -(-P[0] + E19) * m);
   const boomV = boomM.map(([P, m]) => P[1] * m);
   const load = Flift, U28 = -(-load[0] + E19) * p.B58, V28 = load[1] * p.B58;
   const chainT = p.chainMasses.reduce((t, c) => t + c[1], 0);
   const sum = a => a.reduce((t, x) => t + x, 0);
-  const Tch = sum(p.masses.map(m => m[3])), Tboom = sum(boomM.map(x => x[1]));
+  const Tch = sum(masses.map(m => m[3])), Tboom = sum(boomM.map(x => x[1]));
   const T29 = Tch + (f.chains ? 0 : chainT) + Tboom + p.B58;
   const Umach = sum(chassisU) + sum(boomU);
   const R29 = (Umach + U28) / T29, S29 = (sum(chassisV) + sum(boomV) + V28) / T29;
@@ -552,12 +579,14 @@ const KEY = 'tl-load-limit-v1';
 let inp = JSON.parse(JSON.stringify(D0));
 let flags = {};
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { Object.assign(inp, s.inp || {}); flags = s.flags || {}; } } catch (e) {}
+if (!inp.cal) inp.cal = { on: false, total: null, front: null, rear: null };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ inp, flags })); } catch (e) {} };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let lang = (() => { try { const v = localStorage.getItem('tl-lang'); if (v) return v; } catch (e) {} return (navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en'; })();
 const TR = {
   // labels
+  'Model':'Model','Measured':'Ölçülen','Total':'Toplam','Front axle':'Ön aks','Rear axle':'Arka aks','Reference pose: boom retracted and lowered, no load, stabilizers up.':'Referans konum: bom kapalı ve aşağıda, yüksüz, ayaklar kalkık.','Correction':'Düzeltme','forward of A':'A noktasının önünde','behind the front axle':'ön aksın arkasında','midway between the axles (assumed, no axle loads entered)':'iki aksın ortasında (varsayım, aks yükü girilmedi)','from the axle loads':'aks yüklerinden','Tipping load at F now':'Şu anki konumda F noktasında devrilme yükü','without calibration':'kalibrasyonsuz','with calibration':'kalibrasyonlu','The correction is negative: the model is heavier than the weighed machine. Check the masses list.':'Düzeltme negatif: model, tartılan makineden ağır. Kütle listesini kontrol et.','The correction falls outside the wheelbase. Check the axle weighing.':'Düzeltme dingil mesafesinin dışına düşüyor. Aks tartımını kontrol et.','Both axle loads are entered, so their sum is used and the total field is ignored.':'İki aks yükü girildiği için toplamları kullanılıyor, toplam kütle alanı dikkate alınmıyor.','Enter the total mass, or both axle loads, to calibrate.':'Kalibrasyon için toplam kütleyi ya da iki aks yükünü gir.','Calibration is off. Values shown for reference.':'Kalibrasyon kapalı. Değerler bilgi için gösteriliyor.','Only one axle load is entered. Enter both to locate the missing mass.':'Sadece bir aks yükü girildi. Eksik kütlenin yerini bulmak için ikisini de gir.',
   'Comp. cyl. retracted':'Komp. silindiri kapalı boy','Comp. cyl. at ground':'Komp. silindiri zeminde','Comp. cyl. extended':'Komp. silindiri açık boy','Comp. cyl. at top (unused)':'Komp. silindiri üstte (kullanılmıyor)','Comp. piston dia.':'Komp. piston çapı','Comp. rod dia.':'Komp. mil çapı',
   'Tilt cyl. retracted':'Tilt silindiri kapalı boy','Tilt cyl. at ground':'Tilt silindiri zeminde','Tilt cyl. at top':'Tilt silindiri üstte','Tilt cyl. extended':'Tilt silindiri açık boy','Tilt piston dia.':'Tilt piston çapı','Tilt rod dia.':'Tilt mil çapı',
   'Boom cyl. retracted':'Bom silindiri kapalı boy','Boom cyl. extended':'Bom silindiri açık boy','Boom cyl. piston dia.':'Bom silindiri piston çapı','Boom cyl. rod dia.':'Bom silindiri mil çapı','Boom count':'Bom sayısı','Axle distance':'Ön-arka aks arası mesafe',
@@ -616,7 +645,7 @@ const TRS = {
   hOther:'Diğer bulgular (sadece not, hesabı değiştirmez)',
   hFork:'Bom açısına göre çatal açısı', pFork:'Kaldırmada (K9 kolu) ve indirmede (K10 kolu) çatalın zeminle açısı, teleskop seçili konumda. Pozitif = öne eğilme (tablodaki "Dumping").',
   hIdeal:'Kompanzasyon devresinden beklenen',
-  nLim:'Devrilme sınırı', nLC:'Yük diyagramı', hLC:'Yük diyagramı', pLC:'Çatal noktası F nereye gidebilir ve orada ne kadar yük tutabilir, seçili modda. Menzil ön tekerin ön yüzünden (ön aksın 600 mm önü) ileri doğru, yükseklik zeminden ölçülür. Sol kenardan gelen çizgiler bom açılarıdır. Her bant, listedeki yüklerden makinenin orada devrilmeden tutabileceği en büyüğünü gösterir; kırmızı alan en küçük yükle bile devrilir. Noktayı kaydırma çubuklarıyla taşıyabilir, grafiğin üstüne gelerek bir konumu okuyabilirsin.', pLC2:'Üretici yük diyagramları anma kapasitesini gösterir: devrilme yükünün altında bir emniyet payı bırakır ve standart bir yük merkezi (çoğunlukla çatal topuğundan 500 mm) kullanır. Bu diyagram modelin F noktasındaki devrilme yükünü gösterir; pay %100 iken üretici diyagramından yüksek okunur.', lcT:'Tekerler üzerinde', lcS:'Ayaklar üzerinde', lcUse:' (kullanımda)', lcM:'Gösterilen yük', lcF1:'Devrilme yükü (%100)', hLim:'Devrilme sınırı', pLim:'Her bom açısında, makine çataldaki ekstra yükle (B58) devrilmeden önce teleskopun en fazla ne kadar açılabileceği, seçili modda. Yük F çatal noktasında; dinamik etkiler ve eğimli zemin dahil değil. Taralı alan, kullanılan ayak durumu için devrilme bölgesi; nokta makinenin şu anki konumu.', hTip:'Teleskop stroke değerine göre devrilme yükü', pTip:'Mevcut bom açısı ve tilt boyunda B86:C124 stroke tablosu. Yük F çatal noktasında. 12 000 kg üzeri kırpıldı.',
+  nLim:'Devrilme sınırı', nCal:'Kalibrasyon', hCal:'Kalibrasyon', pCal:'Makineyi ataşman ve çatallar takılıyken, bom tamamen kapalı ve aşağıda, yüksüz ve ayaklar kalkıkken tart. İki aks yükü girilirse model eksik kütleyi ve yerini bulur; sadece toplam girilirse farkı iki aksın ortasına koyar. Düzeltme şasiye tek bir kütle olarak eklenir ve iki modda da geçerlidir.', cTot:'Ölçülen toplam kütle (kg)', cFr:'Ön aks yükü (kg)', cRe:'Arka aks yükü (kg)', cOn:'Kalibrasyonu uygula', nLC:'Yük diyagramı', hLC:'Yük diyagramı', pLC:'Çatal noktası F nereye gidebilir ve orada ne kadar yük tutabilir, seçili modda. Menzil ön tekerin ön yüzünden (ön aksın 600 mm önü) ileri doğru, yükseklik zeminden ölçülür. Sol kenardan gelen çizgiler bom açılarıdır. Her bant, listedeki yüklerden makinenin orada devrilmeden tutabileceği en büyüğünü gösterir; kırmızı alan en küçük yükle bile devrilir. Noktayı kaydırma çubuklarıyla taşıyabilir, grafiğin üstüne gelerek bir konumu okuyabilirsin.', pLC2:'Üretici yük diyagramları anma kapasitesini gösterir: devrilme yükünün altında bir emniyet payı bırakır ve standart bir yük merkezi (çoğunlukla çatal topuğundan 500 mm) kullanır. Bu diyagram modelin F noktasındaki devrilme yükünü gösterir; pay %100 iken üretici diyagramından yüksek okunur.', lcT:'Tekerler üzerinde', lcS:'Ayaklar üzerinde', lcUse:' (kullanımda)', lcM:'Gösterilen yük', lcF1:'Devrilme yükü (%100)', hLim:'Devrilme sınırı', pLim:'Her bom açısında, makine çataldaki ekstra yükle (B58) devrilmeden önce teleskopun en fazla ne kadar açılabileceği, seçili modda. Yük F çatal noktasında; dinamik etkiler ve eğimli zemin dahil değil. Taralı alan, kullanılan ayak durumu için devrilme bölgesi; nokta makinenin şu anki konumu.', hTip:'Teleskop stroke değerine göre devrilme yükü', pTip:'Mevcut bom açısı ve tilt boyunda B86:C124 stroke tablosu. Yük F çatal noktasında. 12 000 kg üzeri kırpıldı.',
   hForce:'Kuvvetler ve basınçlar', pForce:'Pim kuvvetleri şasiye etkiyen kuvvetlerdir, +x arkaya doğru (çizimde sağ), +y yukarı. "Excel\'deki gibi" modunda işaretler tablonun kendi işaretleridir.',
   hStress:'Bom gerilmesi', pStress:'İki modda da aynı formüller (bulgulara bakın: moment kolları kaba ve pimdeki kesit kritik kesit değil).',
   hIn:'Tüm girdiler', pIn:'Varsayılanlar dosyadaki değerlerdir. Değişiklikler bu tarayıcıda saklanır. Tablodaki formüllü girdiler (örneğin kabin 649+75) sonuç değeriyle girilmiştir.',
@@ -892,6 +921,31 @@ function lcHover(ev) {
   tip.style.left = Math.min(px + 14, r.width - 190) + 'px'; tip.style.top = Math.max(0, py - 90) + 'px';
 }
 
+function renderCal(o) {
+  const c = inp.cal;
+  for (const [id, k] of [['cTot', 'total'], ['cFr', 'front'], ['cRe', 'rear']]) if (document.activeElement !== $(id)) $(id).value = c[k] > 0 ? c[k] : '';
+  $('cOn').checked = !!c.on;
+  const ref = M.compute(Object.assign({}, inp, { B28: inp.B21, B29: 0, B58: 0, stabilizers: false, cal: null }), flags), WB = inp.B27;
+  const mF = ref.T29 - ref.R29 * ref.T29 / WB, mR = ref.R29 * ref.T29 / WB, both = c.front > 0 && c.rear > 0;
+  const meas = both ? [c.front + c.rear, c.front, c.rear] : [c.total > 0 ? c.total : null, c.front > 0 ? c.front : null, c.rear > 0 ? c.rear : null];
+  const cell = v => v === null ? '–' : nf(v) + ' kg';
+  let h = `<div class="scroll"><table><thead><tr><th></th><th>${T('Model')}</th><th>${T('Measured')}</th></tr></thead><tbody>` +
+    [['Total', ref.T29, meas[0]], ['Front axle', mF, meas[1]], ['Rear axle', mR, meas[2]]].map(([n, a, b]) => `<tr><td>${T(n)}</td><td>${nf(a)} kg</td><td>${cell(b)}</td></tr>`).join('') + `</tbody></table></div><p class="small mut">${T('Reference pose: boom retracted and lowered, no load, stabilizers up.')}</p>`;
+  const ready = both || c.total > 0;
+  if (!ready) h += `<p class="small">${T((c.front > 0) !== (c.rear > 0) ? 'Only one axle load is entered. Enter both to locate the missing mass.' : 'Enter the total mass, or both axle loads, to calibrate.')}</p>`;
+  else {
+    const k = M.compute(Object.assign({}, inp, { cal: Object.assign({}, c, { on: true }) }), flags).cal;
+    h += `<p><b>${T('Correction')}: ${k.mass > 0 ? '+' : ''}${nf(k.mass)} kg</b>, R = ${nf(k.R)} mm ${T('forward of A')} (${nf(k.behindFront)} mm ${T('behind the front axle')}), ${T(k.located ? 'from the axle loads' : 'midway between the axles (assumed, no axle loads entered)')}.</p>`;
+    if (!both && (c.front > 0) !== (c.rear > 0)) h += `<p class="small">${T('Only one axle load is entered. Enter both to locate the missing mass.')}</p>`;
+    if (both && c.total > 0 && Math.abs(c.total - c.front - c.rear) > 1) h += `<p class="small mut">${T('Both axle loads are entered, so their sum is used and the total field is ignored.')}</p>`;
+    if (k.mass < 0) h += `<p class="small redtxt">${T('The correction is negative: the model is heavier than the weighed machine. Check the masses list.')}</p>`;
+    if (k.located && (k.behindFront < -300 || k.behindFront > WB + 300)) h += `<p class="small redtxt">${T('The correction falls outside the wheelbase. Check the axle weighing.')}</p>`;
+    const a = M.compute(Object.assign({}, inp, { cal: null }), flags).tipTrue, b = M.compute(Object.assign({}, inp, { cal: Object.assign({}, c, { on: true }) }), flags).tipTrue;
+    h += `<p>${T('Tipping load at F now')}: ${nf(a)} kg ${T('without calibration')}, <b>${nf(b)} kg</b> ${T('with calibration')}${isFinite(a) && isFinite(b) ? ` (${b - a >= 0 ? '+' : ''}${nf(b - a)} kg)` : ''}.</p>`;
+    if (!c.on) h += `<p class="small mut">${T('Calibration is off. Values shown for reference.')}</p>`;
+  }
+  $('calOut').innerHTML = h;
+}
 function render() {
   syncTop();
   const xl = M.compute(inp, {}), o = M.compute(inp, flags), cmp = !isXL();
@@ -939,6 +993,7 @@ function render() {
   $('forceTable').innerHTML = `<thead><tr><th>${T('Item')}</th><th>${T('Cell')}</th><th>${T(cmp ? 'Corrected' : 'Value')}</th>${cmp ? `<th>${T('Excel')}</th>` : ''}</tr></thead><tbody>${FR.map(([c, n, u]) => { const dif = cmp && Math.abs(o[c] - xl[c]) > 1e-6 * Math.max(1, Math.abs(xl[c])); return `<tr><td>${T(n)}</td><td class="mut">${c}</td><td${dif ? ' class="d"' : ''}>${nf(o[c], u === 'bar' ? 1 : 0)} ${u}</td>${cmp ? `<td class="mut">${nf(xl[c], u === 'bar' ? 1 : 0)} ${u}</td>` : ''}</tr>`; }).join('')}</tbody>`;
   if (cmpOn) renderCmp();
   $('stressTable').innerHTML = `<thead><tr><th>${T('Section')}</th><th>${T('Moment kN·m')}</th><th>${T('Bending MPa')}</th><th>${T('Axial MPa')}</th><th>${T('Total MPa')}</th></tr></thead><tbody>${o.stress.map((st, i) => `<tr><td>${T('Boom')} ${i + 1} (B${54 + i})</td><td>${nf(st.M / 1e6, 1)}</td><td>${nf(st.bend, 1)}</td><td>${nf(st.axial, 2)}</td><td>${nf(st.total, 1)}</td></tr>`).join('')}</tbody>`;
+  renderCal(o);
   save();
 }
 
@@ -1122,6 +1177,7 @@ document.addEventListener('input', e => {
   else if (t.dataset.k) { if (t.value !== '' && isFinite(+t.value)) inp[t.dataset.k] = +t.value; else return; clearTimeout(window.__dr); window.__dr = setTimeout(renderDrift, 400); }
   else if (t.dataset.m) { const [i, j] = t.dataset.m.split(',').map(Number); if (t.value !== '') inp.masses[i][j] = +t.value; }
   else if (t.dataset.c) { if (t.value !== '') inp.chainMasses[+t.dataset.c][1] = +t.value; }
+  else if (t.dataset.cal) { const v = t.value === '' ? null : +t.value; if (v !== null && !isFinite(v)) return; const was = ['total', 'front', 'rear'].some(q => inp.cal[q] > 0); inp.cal[t.dataset.cal] = v > 0 ? v : null; if (!was && v > 0) inp.cal.on = true; }
   else if (t.dataset.b) { const [i, j] = t.dataset.b.split(',').map(Number); if (t.value !== '') inp.booms[i][j] = +t.value; }
   else return;
   render();
@@ -1130,6 +1186,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'iStab' || t.id === 'dStab') { inp.stabilizers = t.checked; }
   else if (t.id === 'in_src') inp.liftResSource = t.value;
+  else if (t.id === 'cOn') inp.cal.on = t.checked;
   else if (t.id === 'cmpOnly') { renderCmp(); return; }
   else if (t.dataset.fx) flags[t.dataset.fx] = t.checked;
   else return;
@@ -1152,7 +1209,7 @@ if ('IntersectionObserver' in window) { const navA = [...document.querySelectorA
 // dock: follows the scroll once the main controls leave the screen
 if ('IntersectionObserver' in window) new IntersectionObserver(es => { const show = !es[0].isIntersecting; if ($('dock').hidden === show) { $('dock').hidden = !show; if (show) render(); } }, { threshold: 0 }).observe(document.querySelector('.hero'));
 $('mFX').onclick = () => { flags = allOn(); render(); };
-$('reset').onclick = () => { inp = JSON.parse(JSON.stringify(D0)); buildInputs(); render(); renderDrift(); };
+$('reset').onclick = () => { const keepCal = inp.cal; inp = JSON.parse(JSON.stringify(D0)); inp.cal = keepCal; buildInputs(); render(); renderDrift(); };
 
 const LBL = [['A', 11425474, 2309992], ['B', 10456753, 3532210], ['C', 10782678, 3162878], ['B1', 7750540, 3158279], ['C1', 9049340, 3034868], ['B2', 7778105, 2548286], ['C2', 9015154, 2527772], ['D', 2935535, 2309992], ['D1', 2818091, 4178677], ['F', 182874, 3219534], ['E', 2419346, 3725527], ['BX', 11425473, 3693660], ['CX', 11743384, 3297113], ['COG1', 7023397, 2773162], ['COG2', 6701145, 2914586], ['COG3', 6363904, 2780233], ['COG4', 6011673, 2893372]];
 $('pic').insertAdjacentHTML('beforeend', LBL.map(([t, x, y]) => `<span style="left:${(x / 12192000 * 100).toFixed(2)}%;top:${((y - 1411340) / 4035320 * 100).toFixed(2)}%">${t}</span>`).join(''));
