@@ -65,6 +65,14 @@ Döner olmayan teleskopik yükleyici (18 m, 4 t) kontrol yazılımı için güve
   - Parametre tablosu (onaylı / önerilen değerler)
   - Gereksinimleri düz metin olarak kopyalama
 
+### 9. PL Hesaplayıcı – ISO 13849-1 (`pl_calculator`)
+Makine güvenlik fonksiyonları için Required Performance Level (PLr) ve ulaşılan Performance Level (PL) hesaplayan tek sayfalık araç. Hesaplar ISO 13849-1:2023 basitleştirilmiş yöntemine dayanır.
+- **Özellikler:**
+  - Safety Function → Subsystem → Channel → Block → Element ağaç yapısı
+  - Risk Graph (S/F/P) veya doğrudan PLr girişi; EN 1459-1 Tablo 2 şablonları
+  - MTTFd / B10d / FIT girişleri, DCavg, CCF puanlaması, Table K.1 ile PFHd
+  - JSON kaydet/aç, yazdırılabilir rapor, terim sözlüğü
+
 ## Kurulum ve Kullanım
 
 Bu proje statik web sayfalarından oluşmaktadır. Kullanmak için:

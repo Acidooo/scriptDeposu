@@ -1,0 +1,1059 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PL Hesaplayıcı – ISO 13849-1</title>
+<style>
+:root{
+  --bg:#f4f5f7;--panel:#fff;--line:#d9dde3;--text:#1d2330;--muted:#667085;--accent:#1f5fbf;--accent-soft:#e8f0fc;
+  --ok:#1a8f4a;--warn:#c98a00;--err:#c62828;--hdr:#22324a;--hdr-text:#fff;--sel:#dbe7fb;--input:#fff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15181d;--panel:#1d2128;--line:#323844;--text:#e6e9ef;--muted:#98a1b2;--accent:#6aa1ff;--accent-soft:#22324a;
+    --ok:#4cc27e;--warn:#e7b030;--err:#ff6b6b;--hdr:#0f1622;--hdr-text:#e6e9ef;--sel:#26385a;--input:#262b33;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15181d;--panel:#1d2128;--line:#323844;--text:#e6e9ef;--muted:#98a1b2;--accent:#6aa1ff;--accent-soft:#22324a;
+  --ok:#4cc27e;--warn:#e7b030;--err:#ff6b6b;--hdr:#0f1622;--hdr-text:#e6e9ef;--sel:#26385a;--input:#262b33;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+header{background:var(--hdr);color:var(--hdr-text);display:flex;align-items:center;gap:6px;padding:6px 10px;flex-wrap:wrap}
+header h1{font-size:15px;margin:0 12px 0 2px;font-weight:600;white-space:nowrap}
+header button{background:rgba(255,255,255,.1);color:var(--hdr-text);border:1px solid rgba(255,255,255,.18);border-radius:5px;padding:5px 9px;cursor:pointer;font-size:13px}
+header button:hover{background:rgba(255,255,255,.22)}
+header .sep{width:1px;height:22px;background:rgba(255,255,255,.25);margin:0 4px}
+main{flex:1;display:flex;min-height:0}
+#treePane{width:340px;min-width:240px;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:6px 0}
+#editPane{flex:1;overflow:auto;padding:16px 22px 60px}
+.tree ul{list-style:none;margin:0;padding-left:16px}
+.tree>ul{padding-left:4px}
+.tree li>div{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.tree li>div:hover{background:var(--accent-soft)}
+.tree li>div.sel{background:var(--sel);font-weight:600}
+.tree .tw{width:14px;text-align:center;color:var(--muted);font-size:10px;flex:none}
+.tree .ic{font-size:10px;font-weight:700;color:#fff;border-radius:3px;padding:0 4px;flex:none;min-width:24px;text-align:center}
+.ic.pr{background:#5b6b82}.ic.sf{background:#1f5fbf}.ic.ss{background:#7a3fb5}.ic.ch{background:#2f8a8a}.ic.bl{background:#b06a1f}.ic.el{background:#5a7d2a}
+.tree .nm{overflow:hidden;text-overflow:ellipsis}
+.tree .pl{margin-left:auto;font-size:11px;color:var(--muted);padding-left:8px}
+.legend{border-top:1px solid var(--line);margin:10px 8px 0;padding:8px 4px 0;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.legend span{display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}.dot.na{background:var(--line)}
+h2{margin:0 0 4px;font-size:19px}
+.crumb{color:var(--muted);font-size:12px;margin-bottom:12px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:10px 0 14px;flex-wrap:wrap}
+.tabs button{border:1px solid transparent;border-bottom:none;background:none;color:var(--muted);padding:7px 12px;cursor:pointer;border-radius:6px 6px 0 0;font-size:13px}
+.tabs button.on{background:var(--panel);border-color:var(--line);color:var(--text);font-weight:600;margin-bottom:-1px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:14px}
+.help{background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px}
+.help summary{cursor:pointer;font-weight:600;color:var(--accent);list-style:none}
+.help summary::-webkit-details-marker{display:none}
+.help summary::before{content:"ℹ  "}
+.help[open] summary{margin-bottom:6px}
+.help p{margin:6px 0}
+.help ol,.help ul{margin:6px 0;padding-left:20px}
+.help li{margin:3px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 16px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+label.f.wide{grid-column:1/-1}
+label.f .lb{display:flex;align-items:center;gap:2px}
+label.f .sub{font-size:11px;color:var(--muted);opacity:.9}
+.hint{display:inline-flex;width:16px;height:16px;border-radius:50%;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);font-size:10px;font-weight:700;align-items:center;justify-content:center;cursor:help;position:relative;margin-left:4px;flex:none;font-style:normal}
+.hint:hover::after,.hint:focus::after{content:attr(data-tip);position:absolute;left:-10px;top:125%;width:max-content;max-width:300px;background:var(--hdr);color:var(--hdr-text);padding:8px 10px;border-radius:6px;font-size:12px;font-weight:400;line-height:1.45;z-index:30;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.25);text-align:left}
+input,select,textarea{font:inherit;color:var(--text);background:var(--input);border:1px solid var(--line);border-radius:5px;padding:5px 7px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+textarea{min-height:60px;resize:vertical}
+input[readonly]{background:var(--bg)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chk{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:13px}
+.chk input{margin-top:3px}
+.radio{display:flex;flex-direction:column;gap:6px}
+.radio label{display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer}
+.big{font-size:26px;font-weight:700}
+.badge{display:inline-block;padding:2px 9px;border-radius:12px;font-weight:700;font-size:13px}
+.badge.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.badge.err{background:color-mix(in srgb,var(--err) 18%,transparent);color:var(--err)}
+.badge.warn{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.msgs{margin:0;padding:0;list-style:none}
+.msgs li{padding:5px 8px;border-radius:5px;margin-bottom:4px;font-size:13px}
+.msgs li.err{background:color-mix(in srgb,var(--err) 12%,transparent);border-left:3px solid var(--err)}
+.msgs li.warn{background:color-mix(in srgb,var(--warn) 14%,transparent);border-left:3px solid var(--warn)}
+.msgs li.info{background:var(--accent-soft);border-left:3px solid var(--accent)}
+table.t{border-collapse:collapse;width:100%;font-size:13px}
+table.t th,table.t td{border:1px solid var(--line);padding:4px 7px;text-align:left;vertical-align:top}
+table.t th{background:var(--bg);font-weight:600}
+table.t tr.on td{background:var(--sel)}
+table.pltab{min-width:820px}table.pltab td:first-child{white-space:nowrap}table.pltab td:nth-child(n+4){min-width:180px}
+table.plreq td:nth-child(n+2){min-width:140px}table.plreq td:first-child{min-width:130px;white-space:normal}table.plreq th.on,table.plreq td.on{background:var(--sel)}
+table.t tr.click{cursor:pointer}
+table.t tr.click:hover td{background:var(--accent-soft)}
+.btn{background:var(--accent);color:#fff;border:none;border-radius:5px;padding:6px 12px;cursor:pointer;font-size:13px}
+.btn.sec{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+.btn:hover{filter:brightness(1.08)}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.stat .muted{display:flex;align-items:center}
+.plgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-width:330px}
+.plgrid div{text-align:center;padding:6px 0;border-radius:5px;border:1px solid var(--line);font-weight:700}
+.plgrid div.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.arch{font-family:Consolas,monospace;font-size:12px;white-space:pre;background:var(--bg);padding:8px;border-radius:6px;border:1px solid var(--line);overflow:auto}
+#toast{position:fixed;bottom:16px;right:16px;background:var(--hdr);color:var(--hdr-text);padding:8px 14px;border-radius:6px;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.show{opacity:.95}
+#gloss{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+#gloss.show{display:flex}
+#gloss{padding:2vh 2vw}
+#gloss .box{background:var(--panel);border-radius:10px;max-width:1500px;width:100%;max-height:96vh;overflow:auto;padding:18px 22px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+#gloss dl{margin:0}
+#gloss dt{font-weight:700;margin-top:10px}
+#gloss dd{margin:2px 0 0 0;color:var(--text);font-size:14px;line-height:1.5}
+#gloss table.t{font-size:13.5px;line-height:1.45}
+#gloss table.t td,#gloss table.t th{padding:6px 9px}
+@media (min-width:1100px){#gloss dl{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}}
+#gloss .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+@media (max-width:760px){
+  main{flex-direction:column}
+  #treePane{width:auto;max-height:38vh;border-right:none;border-bottom:1px solid var(--line)}
+  #editPane{padding:12px 16px 60px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>PL Hesaplayıcı · ISO 13849-1</h1>
+  <button id="bNew" title="Boş bir proje başlatır">Yeni</button>
+  <button id="bOpen" title="Daha önce kaydedilmiş JSON proje dosyasını açar">Aç…</button>
+  <button id="bSave" title="Projeyi JSON dosyası olarak bilgisayarınıza indirir">Kaydet</button>
+  <button id="bExample" title="Telehandler örnek projesini yükler">Örnek (Telehandler)</button>
+  <button id="bTH" title="EN 1459-1 Table 2 Safety Function listesini (PLr dahil) mevcut projeye ekler – yalnız eksik olanları">+ EN 1459-1 Table 2</button>
+  <span class="sep"></span>
+  <button id="bAddSF" title="Yeni bir Safety Function ekler">+ Safety Function</button>
+  <button id="bAddSS" title="Seçili Safety Function'a Subsystem ekler">+ Subsystem</button>
+  <button id="bAddBL" title="Seçili Channel'a Block ekler">+ Block</button>
+  <button id="bAddEL" title="Seçili Block'a Element ekler">+ Element</button>
+  <span class="sep"></span>
+  <button id="bDup" title="Seçili öğenin kopyasını oluşturur">Çoğalt</button>
+  <button id="bUp" title="Seçili öğeyi yukarı taşır">▲</button>
+  <button id="bDown" title="Seçili öğeyi aşağı taşır">▼</button>
+  <button id="bDel" title="Seçili öğeyi siler">Sil</button>
+  <span class="sep"></span>
+  <button id="bReport" title="Yazdırılabilir raporu yeni pencerede açar">Rapor</button>
+  <button id="bGloss" title="Terimlerin açıklamaları">Sözlük</button>
+  <input type="file" id="fileIn" accept=".json,application/json" hidden>
+</header>
+<main>
+  <nav id="treePane" class="tree"></nav>
+  <section id="editPane"></section>
+</main>
+<div id="toast"></div>
+<div id="gloss"><div class="box"><div class="top"><h2>Sözlük</h2><button class="btn sec" id="glossClose">Kapat</button></div><dl id="glossList"></dl><h3 style="margin:18px 0 8px">Performance Level seviyeleri</h3><div id="glossPL" style="overflow-x:auto"></div><h3 style="margin:18px 0 8px">PL seviyelerinin gereklilikleri ve farkları</h3><div id="glossPLReq"></div></div></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   REFERANS VERİLERİ – ISO 13849-1:2023
+   ===================================================================== */
+// Table K.1 – PFHd [1/h] (MTTFd [yıl] → PFHd), Category/DCavg sütunları
+const K1 = {
+"catB_dcNone":[[3,3.8e-5],[3.3,3.46e-5],[3.6,3.17e-5],[3.9,2.93e-5],[4.3,2.65e-5],[4.7,2.43e-5],[5.1,2.24e-5],[5.6,2.04e-5],[6.2,1.84e-5],[6.8,1.68e-5],[7.5,1.52e-5],[8.2,1.39e-5],[9.1,1.25e-5],[10,1.14e-5],[11,1.04e-5],[12,9.51e-6],[13,8.78e-6],[15,7.61e-6],[16,7.13e-6],[18,6.34e-6],[20,5.71e-6],[22,5.19e-6],[24,4.76e-6],[27,4.23e-6]],
+"cat1_dcNone":[[30,3.8e-6],[33,3.46e-6],[36,3.17e-6],[39,2.93e-6],[43,2.65e-6],[47,2.43e-6],[51,2.24e-6],[56,2.04e-6],[62,1.84e-6],[68,1.68e-6],[75,1.52e-6],[82,1.39e-6],[91,1.25e-6],[100,1.14e-6]],
+"cat2_dcLow":[[3,2.58e-5],[3.3,2.33e-5],[3.6,2.13e-5],[3.9,1.95e-5],[4.3,1.76e-5],[4.7,1.6e-5],[5.1,1.47e-5],[5.6,1.33e-5],[6.2,1.19e-5],[6.8,1.08e-5],[7.5,9.75e-6],[8.2,8.87e-6],[9.1,7.94e-6],[10,7.18e-6],[11,6.44e-6],[12,5.84e-6],[13,5.33e-6],[15,4.53e-6],[16,4.21e-6],[18,3.68e-6],[20,3.26e-6],[22,2.93e-6],[24,2.65e-6],[27,2.32e-6],[30,2.06e-6],[33,1.85e-6],[36,1.67e-6],[39,1.53e-6],[43,1.37e-6],[47,1.24e-6],[51,1.13e-6],[56,1.02e-6],[62,9.06e-7],[68,8.17e-7],[75,7.31e-7],[82,6.61e-7],[91,5.88e-7],[100,5.28e-7]],
+"cat2_dcMedium":[[3,1.99e-5],[3.3,1.79e-5],[3.6,1.62e-5],[3.9,1.48e-5],[4.3,1.33e-5],[4.7,1.2e-5],[5.1,1.1e-5],[5.6,9.87e-6],[6.2,8.8e-6],[6.8,7.93e-6],[7.5,7.1e-6],[8.2,6.43e-6],[9.1,5.71e-6],[10,5.14e-6],[11,4.53e-6],[12,4.04e-6],[13,3.64e-6],[15,3.01e-6],[16,2.77e-6],[18,2.37e-6],[20,2.06e-6],[22,1.82e-6],[24,1.62e-6],[27,1.39e-6],[30,1.21e-6],[33,1.06e-6],[36,9.39e-7],[39,8.4e-7],[43,7.34e-7],[47,6.49e-7],[51,5.8e-7],[56,5.1e-7],[62,4.43e-7],[68,3.9e-7],[75,3.4e-7],[82,3.01e-7],[91,2.61e-7],[100,2.29e-7]],
+"cat3_dcLow":[[3,1.26e-5],[3.3,1.13e-5],[3.6,1.03e-5],[3.9,9.37e-6],[4.3,8.39e-6],[4.7,7.58e-6],[5.1,6.91e-6],[5.6,6.21e-6],[6.2,5.53e-6],[6.8,4.98e-6],[7.5,4.45e-6],[8.2,4.02e-6],[9.1,3.57e-6],[10,3.21e-6],[11,2.81e-6],[12,2.49e-6],[13,2.23e-6],[15,1.82e-6],[16,1.67e-6],[18,1.41e-6],[20,1.22e-6],[22,1.07e-6],[24,9.47e-7],[27,8.04e-7],[30,6.94e-7],[33,5.94e-7],[36,5.16e-7],[39,4.53e-7],[43,3.87e-7],[47,3.35e-7],[51,2.93e-7],[56,2.52e-7],[62,2.13e-7],[68,1.84e-7],[75,1.57e-7],[82,1.35e-7],[91,1.14e-7],[100,1.01e-7]],
+"cat3_dcMedium":[[3,6.09e-6],[3.3,5.41e-6],[3.6,4.86e-6],[3.9,4.4e-6],[4.3,3.89e-6],[4.7,3.48e-6],[5.1,3.15e-6],[5.6,2.8e-6],[6.2,2.47e-6],[6.8,2.2e-6],[7.5,1.95e-6],[8.2,1.74e-6],[9.1,1.53e-6],[10,1.36e-6],[11,1.18e-6],[12,1.04e-6],[13,9.21e-7],[15,7.44e-7],[16,6.76e-7],[18,5.67e-7],[20,4.85e-7],[22,4.21e-7],[24,3.7e-7],[27,3.1e-7],[30,2.65e-7],[33,2.3e-7],[36,2.01e-7],[39,1.78e-7],[43,1.54e-7],[47,1.34e-7],[51,1.19e-7],[56,1.03e-7],[62,8.84e-8],[68,7.68e-8],[75,6.62e-8],[82,5.79e-8],[91,4.94e-8],[100,4.29e-8]],
+"cat4_dcHigh":[[30,9.54e-8],[33,8.57e-8],[36,7.77e-8],[39,7.11e-8],[43,6.37e-8],[47,5.76e-8],[51,5.26e-8],[56,4.73e-8],[62,4.22e-8],[68,3.8e-8],[75,3.41e-8],[82,3.08e-8],[91,2.74e-8],[100,2.47e-8],[110,2.23e-8],[120,2.03e-8],[130,1.87e-8],[150,1.61e-8],[160,1.5e-8],[180,1.33e-8],[200,1.19e-8],[220,1.08e-8],[240,9.81e-9],[270,8.67e-9],[300,7.76e-9],[330,7.04e-9],[360,6.44e-9],[390,5.94e-9],[430,5.38e-9],[470,4.91e-9],[510,4.52e-9],[560,4.11e-9],[620,3.7e-9],[680,3.37e-9],[750,3.05e-9],[820,2.79e-9],[910,2.51e-9],[1000,2.28e-9],[1100,2.07e-9],[1200,1.9e-9],[1300,1.75e-9],[1500,1.51e-9],[1600,1.42e-9],[1800,1.26e-9],[2000,1.13e-9],[2200,1.03e-9],[2300,9.85e-10],[2400,9.44e-10],[2500,9.06e-10]]
+};
+const PLS = ["a","b","c","d","e"];
+const CATS = ["B","1","2","3","4"];
+const CAT_INFO = {
+  B:{ch:1, ccf:false, maxPL:"b", mttf:"Low–Medium", dc:"None",
+     txt:"Basic safety principles uygulanır; tek Channel. Tek bir arıza Safety Function'ın kaybına yol açabilir.",
+     arch:"I ──► L ──► O"},
+  "1":{ch:1, ccf:false, maxPL:"c", mttf:"High", dc:"None",
+     txt:"Category B + well-tried components ve well-tried safety principles. Tek Channel.",
+     arch:"I ──► L ──► O   (well-tried components)"},
+  "2":{ch:1, te:true, ccf:true, maxPL:"d", mttf:"Low–High", dc:"Low–Medium",
+     txt:"Category B + Safety Function uygun aralıklarla Test Equipment (TE) ile test edilir; arıza bulunursa OTE uyarı verir veya güvenli duruma geçirir.",
+     arch:"I ──► L ──► O\n       ┆ test\n       TE ──► OTE"},
+  "3":{ch:2, ccf:true, maxPL:"e", mttf:"Low–High", dc:"Low–Medium",
+     txt:"Category B + single fault Safety Function'ın kaybına yol açmaz; makul ölçüde tespit edilir. İki Channel.",
+     arch:"I1 ──► L1 ──► O1\n  ┆ cross monitoring ┆\nI2 ──► L2 ──► O2"},
+  "4":{ch:2, ccf:true, maxPL:"e", mttf:"High", dc:"High",
+     txt:"Category B + single fault fonksiyon kaybına yol açmaz ve zamanında tespit edilir; arızaların birikmesi de dikkate alınır.",
+     arch:"I1 ──► L1 ──► O1\n  ┆ cross monitoring (DC High) ┆\nI2 ──► L2 ──► O2"}
+};
+const CAT_REQ = {
+  B:["Basic safety principles uygulandı (ISO 13849-2)","İlgili standartlara uygun tasarlandı; beklenen etkilere (titreşim, sıcaklık, nem vb.) dayanıklı"],
+  "1":["Category B gereklilikleri karşılandı","Well-tried components kullanıldı","Well-tried safety principles uygulandı"],
+  "2":["Category B gereklilikleri karşılandı","Well-tried safety principles uygulandı","Test, makine başlatılırken ve periyodik olarak yapılıyor; test rate ≥ 100 × demand rate (veya reduced test rate seçildi)","Arıza tespit edildiğinde safe state'e geçiş veya uyarı sağlanıyor"],
+  "3":["Category B gereklilikleri karşılandı","Well-tried safety principles uygulandı","Single fault, Safety Function'ın kaybına yol açmıyor","Single fault mümkün olduğunca makul ölçüde tespit ediliyor"],
+  "4":["Category B gereklilikleri karşılandı","Well-tried safety principles uygulandı","Single fault, Safety Function'ın kaybına yol açmıyor","Single fault bir sonraki talepte veya öncesinde tespit ediliyor","Tespit edilemeyen arızaların birikimi fonksiyon kaybına yol açmıyor"]
+};
+// Annex F – CCF measures
+const CCF_MEASURES = [
+  {id:"sep",  pts:15, grp:"Separation",                   t:"Sinyal yollarının fiziksel olarak ayrılması (ayrı kablaj/borulama, yeterli clearance ve creepage mesafeleri)"},
+  {id:"div",  pts:20, grp:"Diversity",                    t:"Channel'larda farklı teknoloji, tasarım veya fiziksel prensip kullanıldı"},
+  {id:"prot", pts:15, grp:"Design / Application",         t:"Aşırı gerilim, aşırı basınç, aşırı akım, aşırı sıcaklık vb. karşı koruma"},
+  {id:"wtc",  pts:5,  grp:"Design / Application",         t:"Well-tried components kullanıldı"},
+  {id:"fmea", pts:5,  grp:"Assessment / Analysis",        t:"Common cause failure'ları önlemek için tasarımda FMEA vb. analiz yapıldı"},
+  {id:"comp", pts:5,  grp:"Competence / Training",        t:"Tasarımcılar CCF nedenleri ve sonuçları konusunda eğitimli"},
+  {id:"emc",  pts:25, grp:"Environmental",                t:"Kirlenmeye karşı koruma ve EMC (elektrik) / akışkan temizliği (hidrolik-pnömatik)"},
+  {id:"env",  pts:10, grp:"Environmental",                t:"Sıcaklık, şok, titreşim, nem vb. çevresel etkilere dayanım"}
+];
+// Annex E – DC measures (önerilen değerler)
+const DC_MEASURES = [
+  {g:"Input",t:"Cyclic test stimulus (dinamik sinyal değişimi)",dc:90},
+  {g:"Input",t:"Plausibility check (örn. NO/NC kontak karşılaştırması)",dc:99},
+  {g:"Input / Output",t:"Cross monitoring without dynamic test (uygulamaya göre 0–99)",dc:90},
+  {g:"Input / Output",t:"Cross monitoring with dynamic test (kısa devre tespit edilemiyorsa)",dc:90},
+  {g:"Input / Output",t:"Cross monitoring with dynamic test + kısa devre tespiti",dc:99},
+  {g:"Input",t:"Monitoring of sensor characteristics (tepki süresi, analog sinyal aralığı)",dc:60},
+  {g:"Input / Output",t:"Indirect monitoring (basınç şalteri, aktüatör konum izleme vb.)",dc:90},
+  {g:"Input / Output",t:"Direct monitoring (valf sürgü konum izleme, mechanically linked contacts)",dc:99},
+  {g:"Input / Output",t:"Fault detection by the process (uygulamaya göre 0–99)",dc:60},
+  {g:"Logic",t:"Simple temporal monitoring (watchdog)",dc:60},
+  {g:"Logic",t:"Temporal and logical program flow monitoring",dc:90},
+  {g:"Logic",t:"Self-test at start-up",dc:90},
+  {g:"Logic",t:"Checking the reaction capability of the monitoring device",dc:90},
+  {g:"Logic",t:"Invariable memory signature (CRC)",dc:99},
+  {g:"Logic",t:"Variable memory (RAM) test",dc:90},
+  {g:"Logic",t:"Redundant processing with comparison",dc:99},
+  {g:"Output",t:"Output monitoring, single channel, without dynamic test",dc:60},
+  {g:"Output",t:"Redundant shut-off path with actuator monitoring",dc:99}
+];
+// Table C.1 – Good Engineering Practice tipik değerleri
+const GEP = [
+  {t:"Mechanical components",mttfd:150},
+  {t:"Hydraulic components, nop ≥ 1.000.000 çevrim/yıl",mttfd:150},
+  {t:"Hydraulic components, 500.000 ≤ nop < 1.000.000",mttfd:300},
+  {t:"Hydraulic components, 250.000 ≤ nop < 500.000",mttfd:600},
+  {t:"Hydraulic components, nop < 250.000",mttfd:1200},
+  {t:"Pneumatic components",b10d:20000000},
+  {t:"Relays / contactor relays – low load",b10d:20000000},
+  {t:"Relays / contactor relays – nominal load",b10d:400000},
+  {t:"Proximity switches – low load",b10d:20000000},
+  {t:"Proximity switches – max. load",b10d:400000},
+  {t:"Contactors – low load",b10d:20000000},
+  {t:"Contactors – nominal load",b10d:1300000},
+  {t:"Position switches (direct opening ile Fault Exclusion mümkünse)",b10d:20000000},
+  {t:"Position switches, separate actuator (direct opening ile Fault Exclusion mümkünse)",b10d:2000000},
+  {t:"Emergency stop devices (direct opening ile Fault Exclusion mümkünse)",b10d:100000},
+  {t:"Push buttons (direct opening ile Fault Exclusion mümkünse)",b10d:100000}
+];
+const SF_TYPES = ["Interlocking function","Safety-related stop function","Manual reset","Start / restart","Local control","Muting","Hold-to-run","Enabling device","Prevention of unexpected start-up","Monitoring of parameters (speed, temperature, pressure, load)","Speed / motion limiting","Load moment limitation","Emergency stop (complementary)","Other"];
+
+// Telehandler (variable-reach truck) Safety Function şablonları – EN 1459-1, Table 2 "Safety related parts of control systems".
+// PLr: EN ISO 13849-1:2023, SIL: EN IEC 62061:2021 (tabloda verilen değerler).
+const TH_SRC = "EN 1459-1, Table 2 – Safety related parts of control systems";
+const TELEHANDLER_SFS = [
+  {key:"t423", par:"4.2.3", plr:"b", sil:1, name:"4.2.3 Unintended movement – istenmeyen hareketin önlenmesi", sftype:"Prevention of unexpected start-up",
+   trigger:"Kumanda istenmeden etkinleşti / kontrol dışı hareket isteği", reaction:"Hareket başlatılmaz", safestate:"Makine hareketsiz", opmode:"Tüm modlar"},
+  {key:"t424", par:"4.2.4", plr:"b", sil:1, name:"4.2.4 Uncontrolled motion – kontrolsüz hareketin önlenmesi", sftype:"Safety-related stop function",
+   trigger:"Hareket kumanda edilen değerden saptı / kontrolsüz hareket", reaction:"İlgili hareket durdurulur", safestate:"Kontrolsüz hareket yok", opmode:"Tüm modlar"},
+  {key:"t425a", par:"4.2.5", plr:"c", sil:1, name:"4.2.5 Powered travel – operatör normal konumda değilken sürüşün engellenmesi", sftype:"Interlocking function",
+   trigger:"Operatör normal operatör konumunda değil (ör. seat switch)", reaction:"Powered travel engellenir", safestate:"Sürüş yok", opmode:"Sürüş",
+   note:"Means shall be provided to prevent powered travel when the operator is not at the normal operator's position."},
+  {key:"t425b", par:"4.2.5", plr:"b", sil:1, name:"4.2.5 Powered travel – operatör konumuna dönünce sürüşün kendiliğinden başlamaması", sftype:"Manual reset",
+   trigger:"Operatör normal konuma döndü, yön kumandası seçili", reaction:"Ek eylem (ör. yön kumandasının resetlenmesi) olmadan sürüş başlamaz", safestate:"Sürüş yok", opmode:"Sürüş",
+   note:"Powered travel shall not occur automatically when the operator returns to the normal operator's position without an additional operation, e.g. by requiring resetting the direction control."},
+  {key:"t425c", par:"4.2.5", plr:"c", sil:1, name:"4.2.5 Powered travel – park freni uygulanınca neutral travel control", sftype:"Interlocking function",
+   trigger:"Park freni uygulandı", reaction:"Sürüş nötre alınır (hydro-static transmission'lı makineler hariç)", safestate:"Sürüş tahriki yok", opmode:"Sürüş / park",
+   note:"Application of the parking brake shall apply neutral travel control, except on trucks with hydro-static transmission."},
+  {key:"t426", par:"4.2.6", plr:"b", sil:1, name:"4.2.6 Non activation of the parking brake – park freni uygulanmamışken önlem", sftype:"Monitoring of parameters (speed, temperature, pressure, load)",
+   trigger:"Park freni uygulanmamış (ör. operatör ayrılıyor / motor durduruldu)", reaction:"Uyarı / standardın gerektirdiği önlem", safestate:"Makine kontrolsüz hareket etmez", opmode:"Park / bekleme"},
+  {key:"t4513", par:"4.5.1.3", plr:"b", sil:1, name:"4.5.1.3 Inadvertent activation – kumandaların istenmeden etkinleşmesinin önlenmesi (deactivation device varsa)", sftype:"Interlocking function",
+   trigger:"Deactivation device devre dışı konumda", reaction:"İlgili kumandalar etkisiz", safestate:"Hareket yok", opmode:"Tüm modlar",
+   note:"Only when the deactivation device is provided."},
+  {key:"t45421", par:"4.5.4.2.1", plr:"b", sil:1, name:"4.5.4.2.1 Control with detents – General", sftype:"Hold-to-run",
+   trigger:"Detent (kilitli) konumdaki kumanda", reaction:"Detent yalnız standardın izin verdiği koşullarda tutulur / bırakılır", safestate:"İstenmeyen sürekli hareket yok", opmode:"Normal çalışma"},
+  {key:"t45422", par:"4.5.4.2.2", plr:"c", sil:1, name:"4.5.4.2.2 Boom float control", sftype:"Interlocking function",
+   trigger:"Boom float seçimi", reaction:"Float yalnız izin verilen koşulda etkin; aksi halde engellenir", safestate:"Bomun kontrolsüz inmesi yok", opmode:"Float modu"},
+  {key:"t455", par:"4.5.5", plr:"b", sil:1, name:"4.5.5 Multi-function controls – seçili modun görsel gösterimi", sftype:"Monitoring of parameters (speed, temperature, pressure, load)",
+   trigger:"Multi-function kumandada mod seçimi", reaction:"Seçili mod(lar) operatöre görsel olarak gösterilir", safestate:"Operatör seçili modu biliyor", opmode:"Normal çalışma",
+   note:"2nd para – Visual indication shall be provided to inform the operator of the selected mode(s) of operation."},
+  {key:"t458", par:"4.5.8", plr:"b", sil:1, name:"4.5.8 Axle oscillation locking – otomatik lock / unlock", sftype:"Interlocking function",
+   trigger:"Aks salınım kilidini gerektiren koşul", reaction:"Aks salınım kilidi otomatik olarak kilitlenir / açılır", safestate:"Yanal stabilite korunmuş", opmode:"Normal çalışma",
+   note:"For trucks equipped with axle oscillation locking, the lock/unlock shall be automatic."},
+  {key:"t46", par:"4.6", plr:"c", sil:1, name:"4.6 Remote control – remote kullanımda kabin kumandalarının devre dışı olması", sftype:"Interlocking function",
+   trigger:"Remote control seçili / aktif", reaction:"Normal operatör konumundaki kumandalar devre dışı (emergency stop hariç)", safestate:"Tek kumanda noktası", opmode:"Remote control",
+   note:"The use of the remote control shall preclude the use of the controls at the normal operating position, except the emergency stop at the normal operating position."},
+  {key:"t48a", par:"4.8", plr:"b", sil:1, name:"4.8 Stabilizing devices (1st indent) – stabilizatörlerin konumunda tutulması", sftype:"Interlocking function",
+   trigger:"Hortum patlaması veya yağ kaçağı", reaction:"Load holding valves stabilizatörü konumunda tutar", safestate:"Stabilizatör konumunda", opmode:"Stabilizatörlü çalışma",
+   note:"Stabilizing devices shall be fitted with interlocking devices, e.g. load holding valves which keep them in position in case of hose failure or oil leakage."},
+  {key:"t48d", par:"4.8", plr:"b", sil:1, name:"4.8 Stabilizing devices (4th indent) – stabilizatör konum göstergesi", sftype:"Monitoring of parameters (speed, temperature, pressure, load)",
+   trigger:"Stabilizatör load chart'a uygun konuma uzatıldı", reaction:"Operatöre gösterge (sensör, operatör konumundan görünen boya işareti vb.)", safestate:"Operatör stabilizatör durumunu biliyor", opmode:"Stabilizatörlü çalışma",
+   note:"An indication shall be given to the operator when each stabilizing device is extended to level and/or support the truck in conformity with the load chart(s)."}
+];
+function telehandlerSF(t, n){
+  return Object.assign(newSF(n), {name:`SF${n} – ${t.name}`, thKey:t.key, sftype:t.sftype, trigger:t.trigger, reaction:t.reaction, safestate:t.safestate, opmode:t.opmode,
+    plrMode:"direct", plrDirect:t.plr,
+    plrDoc:`${TH_SRC}, §${t.par}: PLr ${t.plr} (EN ISO 13849-1:2023), SIL ${t.sil} (EN IEC 62061:2021).${t.note ? " " + t.note : ""}`,
+    desc:"Telehandler şablonu (EN 1459-1 Table 2). Subsystem'ler ve bileşen verileri TAHMİNİDİR (tipik mimari, ISO 13849-1 Table C.1 / tipik B10d değerleri) – kendi tasarımınız ve üretici verileriyle değiştirin.",
+    sss:estimateTH(t.key)});
+}
+// Tahmini (tipik) Subsystem yapıları – üretici verisi yokken başlangıç noktası.
+const EST = "TAHMİNİ – üretici verisiyle değiştirin";
+function estimateTH(key){
+  const el = (name, o) => Object.assign(newEL(1), {name, doc:EST}, o);
+  const sw = (name, b10d, tcycle) => el(name, {mode:"b10d", b10d, dop:250, hop:8, tcycle, doc:EST + " (tipik B10d, 250 gün × 8 saat)"});
+  const hyd = (name, mttfd = 150) => el(name, {mode:"mttfd", mttfd, doc:EST + " (Table C.1 – Hydraulic components)"});
+  const ss = (n, name, role, cat, els) => { const s = Object.assign(newSS(n), {name:name + " (tahmini)", role, cat, catReq:{[cat]:Object.fromEntries(CAT_REQ[cat].map((_, i) => [i, true]))}});
+    s.ch.c1.blocks = [Object.assign(newBL(1), {name:name.replace(/^[ILO] – /, ""), els})]; return s; };
+  const logic = n => Object.assign(newSS(n), {name:"L – Safety-rated vehicle controller (tahmini)", role:"L", method:"direct", directPL:"d", directPFH:"2.5E-8", directCat:"2", manufacturer:EST});
+  const io = (iName, iCat, iEls, oName, oCat, oEls) => [ss(1, "I – " + iName, "I", iCat, iEls), logic(2), ss(3, "O – " + oName, "O", oCat, oEls)];
+  const pilot = () => hyd("Pilot pressure cut-off solenoid valve");
+  const lamp = (name) => el(name, {mode:"mttfd", mttfd:50, doc:EST + " (elektronik gösterge, tipik)"});
+  switch (key){
+    case "t423":  return io("Joystick neutral (centre) switch", "1", [sw("Joystick neutral switch", 5000000, 30)], "Pilot pressure cut-off", "1", [pilot()]);
+    case "t424":  return io("Boom angle / length sensor", "B", [el("Boom angle sensor (hareket izleme)", {mode:"mttfd", mttfd:50})], "Main control valve (spool centring)", "1", [hyd("Main control valve – spool centring springs")]);
+    case "t425a": return io("Seat switch", "1", [sw("Seat micro switch", 1000000, 600)], "Transmission drive cut-off", "1", [hyd("Transmission F/R solenoid valve")]);
+    case "t425b": return io("Direction selector (F-N-R) neutral contact", "1", [sw("Direction selector neutral contact", 1000000, 300)], "Transmission F/R solenoids", "1", [hyd("Transmission F/R solenoid valve")]);
+    case "t425c": return io("Parking brake switch", "1", [sw("Parking brake switch", 1000000, 1800)], "Transmission F/R solenoids (neutral)", "1", [hyd("Transmission F/R solenoid valve")]);
+    case "t426":  return io("Seat switch + parking brake switch", "1", [sw("Seat micro switch", 1000000, 600), sw("Parking brake switch", 1000000, 1800)], "Warning buzzer / lamp", "B", [lamp("Buzzer + warning lamp")]);
+    case "t4513": return io("Control lockout (deactivation) switch", "1", [sw("Control lockout switch", 1000000, 1800)], "Pilot pressure cut-off", "1", [pilot()]);
+    case "t45421":return io("Joystick detent position switch", "1", [sw("Detent position switch", 5000000, 120)], "Detent holding coil / valve", "1", [hyd("Detent holding solenoid / proportional valve")]);
+    case "t45422":return io("Boom float selector switch", "1", [sw("Float selector switch", 1000000, 3600)], "Boom float solenoid valve", "1", [hyd("Boom float solenoid valve")]);
+    case "t455":  return io("Mode selector switch", "1", [sw("Mode selector switch", 1000000, 1800)], "Mode indicator (display / lamp)", "B", [lamp("Display / mode indicator lamp")]);
+    case "t458":  return io("Lock condition proximity sensor", "1", [sw("Inductive proximity switch (low load)", 20000000, 120)], "Axle oscillation lock valves", "1", [hyd("Axle oscillation lock solenoid valve")]);
+    case "t46":   return io("Cab / remote selector key switch", "1", [sw("Selector key switch", 1000000, 3600)], "Cab controls cut-off relay", "1", [sw("Cab control cut-off relay (low load)", 20000000, 3600)]);
+    case "t48a":  return [ss(1, "O – Stabilizer load holding valves", "O", "1", [hyd("Pilot-operated check valve on stabilizer cylinder", 1200)])];
+    case "t48d":  return io("Stabilizer position sensors", "1", [sw("Stabilizer L down proximity switch", 20000000, 1800), sw("Stabilizer R down proximity switch", 20000000, 1800)], "Stabilizer indicator (display / lamp)", "B", [lamp("Stabilizer indicator lamp")]);
+  }
+  return [];
+}
+
+// Performance Level seviyeleri – ISO 13849-1:2023 Table 2 (PFHd aralıkları), Figure 5 (Category / MTTFd / DCavg), IEC 62061 SIL karşılığı
+const PL_INFO = [
+  {pl:"a", pfh:"≥ 1×10⁻⁵ … < 1×10⁻⁴", sil:"– (karşılığı yok)", risk:"En düşük risk azaltımı. Hafif yaralanma, seyrek maruziyet, kaçınmak mümkün (S1 F1 P1).",
+   arch:"Category B (MTTFd Low–Medium); Category 2/3 düşük MTTFd ile", th:"Telehandler'da nadiren gerekir."},
+  {pl:"b", pfh:"≥ 3×10⁻⁶ … < 1×10⁻⁵", sil:"SIL 1", risk:"Düşük risk. Genellikle hafif yaralanma veya kaçınmanın mümkün olduğu durumlar.",
+   arch:"Category B (MTTFd Medium); Category 1; Category 2/3 (MTTFd Low)", th:"EN 1459-1: 4.2.3 Unintended movement, 4.5.5 mod göstergesi, 4.5.8 axle locking, 4.8 stabilizer."},
+  {pl:"c", pfh:"≥ 1×10⁻⁶ … < 3×10⁻⁶", sil:"SIL 1", risk:"Orta risk. Ciddi yaralanma mümkün ama maruziyet seyrek ve kaçınma imkânı var (S2 F1 P1).",
+   arch:"Category 1 (MTTFd High); Category 2 (DC Low–Medium, MTTFd Medium–High); Category 3 (MTTFd Low–Medium)", th:"EN 1459-1: 4.2.5 operatör yokken sürüş engeli, park freni → neutral, 4.5.4.2.2 boom float, 4.6 remote control."},
+  {pl:"d", pfh:"≥ 1×10⁻⁷ … < 1×10⁻⁶", sil:"SIL 2", risk:"Yüksek risk. Ciddi yaralanma veya ölüm; kaçınmak zor ya da maruziyet sık (S2 F1 P2 / S2 F2 P1).",
+   arch:"Category 2 (DC Medium, MTTFd High); Category 3 (DC Low–Medium, MTTFd Medium–High)", th:"Tipik olarak Load Moment Control (LLMC) – devrilme riski."},
+  {pl:"e", pfh:"≥ 1×10⁻⁸ … < 1×10⁻⁷", sil:"SIL 3", risk:"En yüksek risk. Ciddi yaralanma veya ölüm, sık maruziyet, kaçınmak neredeyse imkânsız (S2 F2 P2).",
+   arch:"Category 3 (DC Medium, MTTFd High); Category 4 (DC High, MTTFd High)", th:"Mobil makinelerde nadir; genellikle pres, robot hücresi gibi uygulamalarda."}
+];
+function plTable(hl){
+  return `<div style="overflow-x:auto"><table class="t pltab"><tr><th>PL</th><th>PFHd [1/h]</th><th>SIL</th><th>Anlamı</th><th>Tipik mimari</th><th>Telehandler örneği</th></tr>${PL_INFO.map(x =>
+    `<tr class="${x.pl === hl ? "on" : ""}"><td><b>PL ${x.pl}</b></td><td style="white-space:nowrap">${x.pfh}</td><td style="white-space:nowrap">${x.sil}</td><td>${esc(x.risk)}</td><td>${esc(x.arch)}</td><td>${esc(x.th)}</td></tr>`).join("")}</table></div>
+    <p class="muted small">Seviyeler a'dan e'ye artar: e en yüksek güvenilirliktir. Ulaşılan PL, PLr'ye eşit veya ondan yüksek olmalıdır (örn. PLr c için PL c, d veya e yeterlidir). PFHd aralıkları ISO 13849-1:2023 Table 2'den, mimari karşılıkları Figure 5'ten alınmıştır; SIL karşılığı yaklaşık eşdeğerliktir (IEC 62061).</p>`;
+}
+// PL seviyelerine göre gereklilikler – ISO 13849-1:2023 (Figure 5, Clause 6, 7, Annex F) ve ISO 13849-2 (validation). Özet niteliğindedir.
+const PL_REQ = [
+  ["İzin verilen Category", "B, 2, 3 (düşük MTTFd ile)", "B, 1, 2, 3", "1, 2, 3", "2, 3", "3, 4"],
+  ["Tek arıza davranışı", "Tek arıza fonksiyonu kaybettirebilir", "Tek arıza fonksiyonu kaybettirebilir (Cat 2'de test ile tespit)", "Cat 1: well-tried components ile arıza olasılığı düşük; Cat 2: periyodik test; Cat 3: yedekli", "Cat 2: test + uyarı / safe state; Cat 3: tek arıza fonksiyonu kaybettirmez", "Tek arıza fonksiyonu kaybettirmez; Cat 4'te zamanında tespit, arıza birikimi de dikkate alınır"],
+  ["MTTFd (her Channel)", "Low (3–10 yıl) yeterli", "Low–Medium; Cat 1'de High", "Cat 1: High (≥ 30 yıl); Cat 2/3: Medium–High", "Medium–High (Cat 2'de High)", "High (≥ 30 yıl)"],
+  ["DCavg", "Cat B: gerekmez; Cat 2/3: ≥ %60", "Cat B/1: gerekmez; Cat 2/3: ≥ %60", "Cat 1: gerekmez; Cat 2/3: ≥ %60", "≥ %60 (Cat 2'de Medium: ≥ %90)", "Cat 3: ≥ %90; Cat 4: ≥ %99"],
+  ["CCF (Annex F)", "Cat 2/3 seçilirse ≥ 65 puan", "Cat 2/3 seçilirse ≥ 65 puan", "Cat 2/3'te ≥ 65 puan", "≥ 65 puan", "≥ 65 puan"],
+  ["Software (SRESW / SRASW)", "Basic measures: V-model, dokümantasyon, test", "Basic measures", "Basic + additional measures: coding guidelines, code review, genişletilmiş test", "Basic + additional measures", "Additional measures; SRESW için IEC 61508-3 SIL 3 veya iki Channel'da diversity"],
+  ["Fault Exclusion", "Gerekçeli kullanılabilir", "Gerekçeli kullanılabilir", "Gerekçeli kullanılabilir", "Gerekçeli; tamamen Fault Exclusion'a dayanan Subsystem en fazla PL d", "Çok dikkatli gerekçelendirilmeli; tamamen Fault Exclusion'a dayanmak PL e için yeterli değil"],
+  ["Systematic failures", "Basic safety principles", "Basic + well-tried safety principles", "Annex G önlemleri (enerji kesilmesinde safe state, sınır değerler vb.)", "Annex G önlemleri + diagnostik", "Annex G önlemleri, diagnostik ve diversity tercih edilir"],
+  ["Validation (ISO 13849-2)", "Analiz (fault list) + fonksiyon testi", "Analiz + fonksiyon testi", "Analiz + fonksiyon testi; Cat 2'de test fonksiyonunun doğrulanması", "Fault list / FMEA + fault injection testleri", "Kapsamlı FMEA + fault injection; arıza birikiminin doğrulanması"]
+];
+function plReqTable(hl){
+  const cols = ["a","b","c","d","e"];
+  return `<div style="overflow-x:auto"><table class="t pltab plreq"><tr><th>Gereklilik</th>${cols.map(c => `<th class="${c === hl ? "on" : ""}">PL ${c}</th>`).join("")}</tr>${PL_REQ.map(r =>
+    `<tr><td><b>${esc(r[0])}</b></td>${r.slice(1).map((v, i) => `<td class="${cols[i] === hl ? "on" : ""}">${esc(v)}</td>`).join("")}</tr>`).join("")}</table></div>
+    <p class="muted small"><b>Seviye yükseldikçe ne değişir?</b> a → b: Category 1 (well-tried components) mümkün olur. b → c: tek Channel için MTTFd High şartı; Cat 2/3'te CCF ≥ 65 ve DC ≥ %60. c → d: Category 1 artık yetmez; test (Cat 2) veya yedeklilik (Cat 3) gerekir, validation'da fault injection beklenir. d → e: yedeklilik zorunlu (Cat 3/4), DC ≥ %90, MTTFd High, software için en sıkı önlemler; Fault Exclusion'a dayanmak sınırlanır. Bu tablo özettir; bağlayıcı olan ISO 13849-1/-2 metnidir.</p>`;
+}
+
+const GLOSSARY = [
+  ["Safety Function (SF)","Bir tehlikeyi önlemek veya azaltmak için kontrol sisteminin yerine getirdiği görev. Örnek: aşırı yükte bomun uzamasını durdurmak."],
+  ["Performance Level (PL)","Safety Function'ın tehlikeli arızaya karşı güvenilirlik seviyesi; a (en düşük) ile e (en yüksek) arası."],
+  ["Required Performance Level (PLr)","Risk değerlendirmesine göre bir Safety Function'ın ulaşması gereken PL. Risk Graph (S/F/P) ile veya C-tipi standarttan belirlenir."],
+  ["PFHd","Saat başına ortalama tehlikeli arıza olasılığı [1/h]. PL'i belirleyen sayısal değer; ne kadar küçükse o kadar iyi."],
+  ["Subsystem","Safety Function'ı oluşturan bağımsız parça: genellikle Input (sensör), Logic (kontrol ünitesi), Output (aktüatör/valf)."],
+  ["Category (B, 1, 2, 3, 4)","Subsystem'in arızalara karşı yapısal dayanıklılığı. B ve 1 tek Channel; 2 test edilen tek Channel; 3 ve 4 çift Channel."],
+  ["Channel","Sinyalin girişten çıkışa izlediği yol. Category 3/4'te iki bağımsız Channel vardır; birinin arızası diğerince karşılanır."],
+  ["Block / Element","Block, Channel içindeki seri parçadır (örn. 'valf grubu'); Element ise Block içindeki tek bileşendir (örn. bir solenoid valf)."],
+  ["MTTFd","Mean Time To Dangerous Failure: tehlikeli arızaya kadar geçen ortalama süre (yıl). Low: 3–10, Medium: 10–30, High: ≥ 30 yıl."],
+  ["B10d","Bileşenlerin %10'unun tehlikeli şekilde arızalandığı ortalama çevrim sayısı. Aşınan parçalar (valf, röle, şalter) için üretici verir."],
+  ["B10 / RDF","B10: tüm arızalar için %10 çevrim sayısı. RDF (Ratio of Dangerous Failures): arızaların tehlikeli olan yüzdesi. B10d = B10 / RDF."],
+  ["nop","Yıllık ortalama çalışma (çevrim) sayısı = dop × hop × 3600 / tcycle."],
+  ["T10d","Aşınan bileşenin önleyici olarak değiştirilmesi gereken süre (yıl) = B10d / nop."],
+  ["Mission Time","Bileşenin kullanılacağı en uzun süre. Basitleştirilmiş yöntem 20 yıl varsayar; daha kısa ise o sürede değiştirilmelidir."],
+  ["Diagnostic Coverage (DC)","Tehlikeli arızaların ne kadarının otomatik olarak tespit edildiği (%). None < 60, Low 60–90, Medium 90–99, High ≥ 99."],
+  ["DCavg","Subsystem'in ortalama DC değeri; Element'lerin DC'si MTTFd'ye göre ağırlıklandırılarak hesaplanır."],
+  ["Common Cause Failure (CCF)","Tek bir nedenin (EMC, sıcaklık, kirlenme vb.) iki Channel'ı aynı anda bozması. Category 2, 3, 4 için en az 65 puan gerekir."],
+  ["Fault Exclusion (FE)","Bir arızanın teknik olarak imkânsız veya ihmal edilebilir kabul edilmesi. ISO 13849-2'ye göre gerekçelendirilmelidir."],
+  ["Well-tried component","Geçmişte benzer uygulamalarda başarıyla kullanılmış veya güvenilirliği doğrulanmış bileşen (Category 1 için gerekli)."],
+  ["Symmetrization","İki Channel'ın farklı MTTFd değerlerini tek bir eşdeğer MTTFd'ye çeviren formül (Annex D)."],
+  ["Test Equipment (TE) / OTE","Category 2'de fonksiyonel Channel'ı test eden donanım (TE) ve arıza bulunduğunda uyarı veren / durduran çıkış (OTE)."]
+];
+
+/* =====================================================================
+   YARDIMCILAR
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const num = v => (v === "" || v === null || v === undefined || isNaN(+v)) ? null : +v;
+const fmtPFH = p => p == null ? "–" : (p === 0 ? "0" : p.toExponential(2).replace("e", "E").replace(/E([+-])(\d)$/, "E$10$2"));
+const fmtY = m => m == null ? "–" : (m === Infinity ? "∞ (FE)" : (m >= 1000 ? Math.round(m).toLocaleString("tr-TR") : (+m.toFixed(m < 10 ? 2 : 1)).toLocaleString("tr-TR")));
+const fmtPct = d => d == null ? "–" : (+(d).toFixed(2)).toLocaleString("tr-TR") + " %";
+const fmtN = n => n == null ? "–" : (+n.toPrecision(4)).toLocaleString("tr-TR");
+const plIdx = p => PLS.indexOf(p);
+const plMin = (a, b) => (a == null || b == null) ? null : PLS[Math.min(plIdx(a), plIdx(b))];
+const tip = t => `<i class="hint" tabindex="0" data-tip="${esc(t)}">?</i>`;
+const help = (title, body, open = false) => `<details class="help" ${open ? "open" : ""}><summary>${title}</summary>${body}</details>`;
+function toast(t){ const e = $("#toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("show"), 1800); }
+
+function mttfLevel(m){ if (m == null) return "–"; if (m < 3) return "yetersiz (< 3 yıl)"; if (m < 10) return "Low"; if (m < 30) return "Medium"; return "High"; }
+function dcLevel(d){ if (d == null) return "–"; if (d < 60) return "None"; if (d < 90) return "Low"; if (d < 99) return "Medium"; return "High"; }
+function plFromPFH(p){
+  if (p == null) return null;
+  if (p < 1e-7) return "e"; if (p < 1e-6) return "d"; if (p < 3e-6) return "c"; if (p < 1e-5) return "b"; if (p < 1e-4) return "a"; return null;
+}
+function plrFromGraph(S, F, P){
+  if (!S || !F || !P) return null;
+  const k = (S === "S2" ? 4 : 0) + (F === "F2" ? 2 : 0) + (P === "P2" ? 1 : 0);
+  return ["a","b","b","c","c","d","d","e"][k];
+}
+function k1Lookup(col, m){
+  const t = K1[col]; if (!t) return null;
+  let r = null; for (const [mt, p] of t) { if (mt <= m + 1e-9) r = [mt, p]; }
+  return r; // aşağı yuvarlama (muhafazakâr)
+}
+
+/* =====================================================================
+   VERİ MODELİ
+   ===================================================================== */
+function newProject(){ return {type:"pr", id:uid(), name:"Yeni proje", machine:"", author:"", company:"", date:new Date().toISOString().slice(0,10), desc:"", sfs:[]}; }
+function newSF(n){ return {type:"sf", id:uid(), name:"SF" + n + " – Safety Function", sftype:SF_TYPES[0], trigger:"", reaction:"", safestate:"", opmode:"", responsetime:"", desc:"",
+  plrMode:"graph", S:"", F:"", P:"", plrDirect:"", plrDoc:"", sss:[]}; }
+function newSS(n){ return {type:"ss", id:uid(), name:"Subsystem " + n, role:"I", manufacturer:"", desc:"",
+  method:"cat", cat:"B", catReq:{}, reducedTest:false, ccfMode:"list", ccf:{}, ccfDirect:"", ccfDoc:"", qualPL:"e", mission:20,
+  directPL:"", directPFH:"", directCat:"", fault:false,
+  ch:{c1:{id:uid(), blocks:[]}, c2:{id:uid(), blocks:[]}, te:{id:uid(), blocks:[]}}}; }
+function newBL(n){ return {type:"bl", id:uid(), name:"Block " + n, desc:"", els:[]}; }
+function newEL(n){ return {type:"el", id:uid(), name:"Element " + n, manufacturer:"", partno:"", desc:"",
+  mode:"mttfd", mttfd:"", fit:"", b10d:"", b10:"", rdf:100, lambda:"", mttf:"", nopMode:"calc", nop:"", dop:220, hop:16, tcycle:"",
+  dc:0, dcMeasure:"", mission:20, doc:""}; }
+
+let P = null, sel = null, tab = {}, collapsed = {};
+const LS_KEY = "pl13849_project_v1";
+function save(){ try { localStorage.setItem(LS_KEY, JSON.stringify(P)); } catch(e) {} }
+function load(){ try { const s = localStorage.getItem(LS_KEY); if (s) return JSON.parse(s); } catch(e) {} return null; }
+
+let IDX = {};
+function buildIndex(){
+  IDX = {};
+  IDX[P.id] = {node:P, type:"pr", parent:null};
+  P.sfs.forEach(sf => { IDX[sf.id] = {node:sf, type:"sf", parent:P};
+    sf.sss.forEach(ss => { IDX[ss.id] = {node:ss, type:"ss", parent:sf};
+      for (const k of ["c1","c2","te"]) { const ch = ss.ch[k]; IDX[ch.id] = {node:ch, type:"ch", parent:ss, key:k};
+        ch.blocks.forEach(bl => { IDX[bl.id] = {node:bl, type:"bl", parent:ch};
+          bl.els.forEach(el => { IDX[el.id] = {node:el, type:"el", parent:bl}; }); }); } }); });
+}
+function chName(k){ return {c1:"Channel 1", c2:"Channel 2", te:"Test Channel (TE/OTE)"}[k]; }
+function activeChannels(ss){
+  const c = CAT_INFO[ss.cat]; if (ss.method !== "cat") return [];
+  const a = ["c1"]; if (c.ch === 2) a.push("c2"); if (c.te) a.push("te"); return a;
+}
+
+/* =====================================================================
+   HESAPLAMA
+   ===================================================================== */
+function res(){ return {errors:[], warns:[], infos:[]}; }
+function status(r){ return r.errors.length ? "err" : (r.warns.length ? "warn" : "ok"); }
+
+function calcEL(e){
+  const r = res(); r.mttfd = null; r.t10d = null; r.nop = null; r.b10d = null;
+  const rdf = (num(e.rdf) ?? 100) / 100;
+  if (e.mode === "fe") { r.mttfd = Infinity; r.infos.push("Fault Exclusion (FE) – gerekçesi belgelenmeli (ISO 13849-2)."); }
+  else if (e.mode === "mttfd") { const m = num(e.mttfd); if (m == null || m <= 0) r.errors.push("MTTFd girilmedi."); else r.mttfd = m; }
+  else if (e.mode === "fit") { const f = num(e.fit); if (f == null || f <= 0) r.errors.push("λD (FIT) girilmedi."); else r.mttfd = 1e9 / (f * 8760); }
+  else if (e.mode === "lambda") { const l = num(e.lambda); if (l == null || l <= 0) r.errors.push("λ girilmedi."); else if (!(rdf > 0)) r.errors.push("RDF > 0 olmalı."); else r.mttfd = 1 / (l * rdf * 8760); }
+  else if (e.mode === "mttf") { const m = num(e.mttf); if (m == null || m <= 0) r.errors.push("MTTF/MTBF girilmedi."); else if (!(rdf > 0)) r.errors.push("RDF > 0 olmalı."); else r.mttfd = m / rdf; }
+  else if (e.mode === "b10d" || e.mode === "b10") {
+    let nop = null;
+    if (e.nopMode === "direct") nop = num(e.nop);
+    else { const d = num(e.dop), h = num(e.hop), t = num(e.tcycle); if (d && h && t) nop = d * h * 3600 / t; }
+    r.nop = nop;
+    let b10d = null;
+    if (e.mode === "b10d") b10d = num(e.b10d);
+    else { const b10 = num(e.b10); if (b10 && rdf > 0) b10d = b10 / rdf; }
+    r.b10d = b10d;
+    if (!b10d) r.errors.push(e.mode === "b10" ? "B10 / RDF girilmedi." : "B10d girilmedi.");
+    if (!nop) r.errors.push("nop hesaplanamadı – dop, hop ve tcycle değerlerini girin.");
+    if (b10d && nop) {
+      r.mttfd = b10d / (0.1 * nop);
+      r.t10d = b10d / nop;
+      if (e.mode === "b10") r.t10d = Math.min(r.t10d, 2 * num(e.b10) / nop);
+    }
+  }
+  const dc = num(e.dc); r.dc = dc == null ? 0 : dc;
+  if (r.dc < 0 || r.dc > 100) r.errors.push("DC 0–100 % arasında olmalı.");
+  const mis = num(e.mission) ?? 20; r.mission = mis;
+  if (r.t10d != null && r.t10d < mis) r.warns.push(`T10d = ${fmtY(r.t10d)} yıl < Mission Time (${mis} yıl): en geç T10d'de önleyici değişim gerekli.`);
+  if (mis < 20) r.warns.push(`Mission Time ${mis} yıl < 20 yıl: zamanında değişim planlanmalı.`);
+  r.st = status(r);
+  return r;
+}
+function sumInv(list){ let s = 0, any = false; for (const m of list) { if (m == null) return null; if (m !== Infinity) { s += 1 / m; any = true; } } return any ? 1 / s : Infinity; }
+function calcBL(b){
+  const r = res(); const ers = b.els.map(calcEL);
+  if (!b.els.length) r.errors.push("Block'ta Element yok.");
+  ers.forEach((x, i) => { if (x.errors.length) r.errors.push(`${b.els[i].name}: ${x.errors[0]}`); x.warns.forEach(w => r.warns.push(`${b.els[i].name}: ${w}`)); });
+  r.mttfd = b.els.length ? sumInv(ers.map(x => x.mttfd)) : null;
+  let a = 0, s = 0; ers.forEach(x => { if (x.mttfd && x.mttfd !== Infinity) { a += x.dc / x.mttfd; s += 1 / x.mttfd; } });
+  r.dc = s ? a / s : null; r.els = ers; r.st = status(r); return r;
+}
+function calcCH(ch){
+  const r = res(); const brs = ch.blocks.map(calcBL);
+  if (!ch.blocks.length) r.errors.push("Channel'da Block yok.");
+  brs.forEach((x, i) => { x.errors.forEach(e => r.errors.push(`${ch.blocks[i].name} › ${e}`)); x.warns.forEach(w => r.warns.push(`${ch.blocks[i].name} › ${w}`)); });
+  r.mttfd = ch.blocks.length ? sumInv(brs.map(x => x.mttfd)) : null;
+  r.blocks = brs; r.st = status(r); return r;
+}
+function ccfScore(ss){
+  if (ss.ccfMode === "direct") return num(ss.ccfDirect) ?? 0;
+  return CCF_MEASURES.reduce((s, m) => s + (ss.ccf[m.id] ? m.pts : 0), 0);
+}
+function calcSS(ss){
+  const r = res(); r.pfh = null; r.pl = null; r.mttfd = null; r.dcavg = null; r.ccf = null;
+  if (ss.method === "direct") {
+    const pfh = num(ss.directPFH); const pl = ss.directPL || plFromPFH(pfh);
+    if (!pl && pfh == null) r.errors.push("PL veya PFHd girilmeli.");
+    if (pfh != null && ss.directPL && plFromPFH(pfh) && plIdx(plFromPFH(pfh)) < plIdx(ss.directPL)) r.warns.push(`Girilen PFHd (${fmtPFH(pfh)}) yalnızca PL ${plFromPFH(pfh)} karşılığıdır; girilen PL ${ss.directPL}.`);
+    if (pfh == null && pl) r.warns.push("PFHd girilmedi – Safety Function PL'i simplified method (Table 11) ile belirlenir.");
+    r.pfh = pfh; r.pl = pl;
+    if (pfh != null && ss.directPL && plFromPFH(pfh)) r.pl = plMin(ss.directPL, plFromPFH(pfh));
+    if ((num(ss.mission) ?? 20) < 20) r.warns.push("Mission Time < 20 yıl.");
+    r.st = status(r); return r;
+  }
+  const cat = ss.cat, ci = CAT_INFO[cat];
+  const chs = activeChannels(ss); r.ch = {};
+  for (const k of chs) { r.ch[k] = calcCH(ss.ch[k]); const x = r.ch[k];
+    x.errors.forEach(e => r.errors.push(`${chName(k)} › ${e}`)); x.warns.forEach(w => r.warns.push(`${chName(k)} › ${w}`)); }
+  const cap = cat === "4" ? 2500 : 100;
+  const m1 = r.ch.c1 ? r.ch.c1.mttfd : null;
+  if (ci.ch === 2) {
+    const m2 = r.ch.c2 ? r.ch.c2.mttfd : null;
+    if (m1 != null && m2 != null) {
+      const a = Math.min(m1, cap), b = Math.min(m2, cap);
+      r.mttfdRaw = [m1, m2];
+      r.mttfd = (2 / 3) * (a + b - 1 / (1 / a + 1 / b));
+      if (Math.abs(a - b) > 1e-9) r.infos.push(`Symmetrization uygulandı: ${fmtY(a)} / ${fmtY(b)} yıl → ${fmtY(r.mttfd)} yıl.`);
+    }
+  } else if (m1 != null) { r.mttfdRaw = [m1]; r.mttfd = Math.min(m1, cap); }
+  if (r.mttfdRaw && r.mttfdRaw.some(x => x > cap && x !== Infinity)) r.infos.push(`Channel MTTFd'si ${cap} yıl ile sınırlandı (Category ${cat}).`);
+  let a = 0, s = 0;
+  for (const k of chs) { if (k === "te") continue; r.ch[k].blocks.forEach(b => b.els.forEach(e => { if (e.mttfd && e.mttfd !== Infinity) { a += e.dc / e.mttfd; s += 1 / e.mttfd; } })); }
+  r.dcavg = s ? a / s : null;
+  r.ccf = ccfScore(ss);
+  if (r.errors.length) { r.st = "err"; return r; }
+
+  const m = r.mttfd;
+  if (m === Infinity || m == null) {
+    r.pl = "d"; r.pfh = 0;
+    r.warns.push("Subsystem tamamen Fault Exclusion'a dayanıyor: PL en fazla d (ISO 13849-1:2023, 6.1.10.3).");
+  } else {
+    if (m < 3) r.errors.push(`MTTFd = ${fmtY(m)} yıl < 3 yıl: hiçbir PL sağlanamaz.`);
+    if (cat === "1" && m < 30) r.errors.push("Category 1, MTTFd High (≥ 30 yıl) gerektirir.");
+    if (cat === "4" && m < 30) r.errors.push("Category 4, MTTFd High (≥ 30 yıl) gerektirir.");
+    if (cat === "B" && m >= 30) r.infos.push("Category B için MTTFd en fazla Medium olarak değerlendirilir (27 yıl satırı kullanıldı).");
+    const dc = r.dcavg ?? 0;
+    if ((cat === "2" || cat === "3") && dc < 60) r.errors.push(`DCavg = ${fmtPct(dc)} < 60 %: Category ${cat} en az DC Low gerektirir.`);
+    if (cat === "4" && dc < 99) r.errors.push(`DCavg = ${fmtPct(dc)} < 99 %: Category 4, DC High gerektirir.`);
+    if (ci.ccf && r.ccf < 65) r.errors.push(`CCF puanı ${r.ccf} < 65: Category ${cat} için yetersiz.`);
+    if (cat === "2") {
+      const te = r.ch.te ? r.ch.te.mttfd : null;
+      if (te != null && m1 != null && te !== Infinity && te < m1 / 2) r.errors.push(`Test Channel MTTFd (${fmtY(te)}) < fonksiyonel Channel MTTFd'sinin yarısı (${fmtY(m1 / 2)}).`);
+    }
+    if (!r.errors.length) {
+      let col;
+      if (cat === "B") col = "catB_dcNone";
+      else if (cat === "1") col = "cat1_dcNone";
+      else if (cat === "2") col = dc >= 90 ? "cat2_dcMedium" : "cat2_dcLow";
+      else if (cat === "3") col = dc >= 90 ? "cat3_dcMedium" : "cat3_dcLow";
+      else col = "cat4_dcHigh";
+      const lk = k1Lookup(col, Math.min(m, cat === "B" ? 27 : cap));
+      if (!lk) r.errors.push("Table K.1'de uygun satır bulunamadı.");
+      else {
+        r.k1 = {col, mttf:lk[0], pfh:lk[1]};
+        r.pfh = lk[1] * (cat === "2" && ss.reducedTest ? 1.1 : 1);
+        if (cat === "2" && ss.reducedTest) r.infos.push("Reduced test rate (1/25): PFHd × 1,1.");
+        r.pl = plFromPFH(r.pfh);
+        if (r.pl && plIdx(r.pl) > plIdx(ci.maxPL)) r.pl = ci.maxPL;
+      }
+    }
+  }
+  if (r.pl && ss.qualPL && plIdx(ss.qualPL) < plIdx(r.pl)) { r.infos.push(`Qualitative aspects (yazılım, systematic failures vb.) nedeniyle PL ${ss.qualPL} ile sınırlandı.`); r.pl = ss.qualPL; }
+  const reqs = CAT_REQ[cat] || []; const miss = reqs.filter((_, i) => !(ss.catReq[cat] || {})[i]).length;
+  if (miss) r.warns.push(`${miss} Category gerekliliği onaylanmadı (Category sekmesi).`);
+  if ((num(ss.mission) ?? 20) < 20) r.warns.push("Subsystem Mission Time < 20 yıl.");
+  r.st = status(r); return r;
+}
+function calcSF(sf){
+  const r = res(); r.plr = sf.plrMode === "graph" ? plrFromGraph(sf.S, sf.F, sf.P) : (sf.plrDirect || null);
+  if (!r.plr) r.warns.push("PLr belirlenmedi (PLr sekmesi).");
+  r.ss = sf.sss.map(calcSS);
+  if (!sf.sss.length) r.errors.push("Safety Function'da Subsystem yok.");
+  r.ss.forEach((x, i) => { if (x.errors.length) r.errors.push(`${sf.sss[i].name}: ${x.errors[0]}${x.errors.length > 1 ? ` (+${x.errors.length - 1})` : ""}`);
+    x.warns.forEach(w => r.warns.push(`${sf.sss[i].name}: ${w}`)); });
+  r.pl = null; r.pfh = null; r.method = null;
+  if (sf.sss.length && r.ss.every(x => x.pl)) {
+    const minPL = r.ss.map(x => x.pl).reduce((a, b) => plMin(a, b));
+    if (r.ss.every(x => x.pfh != null)) {
+      r.pfh = r.ss.reduce((s, x) => s + x.pfh, 0);
+      const allFE = r.ss.every(x => x.pfh === 0);
+      if (allFE) { r.errors.push("Tüm Subsystem'ler için Fault Exclusion varsayılamaz."); }
+      else { r.pl = plMin(plFromPFH(r.pfh), minPL); r.method = "PFHd toplamı (en düşük Subsystem PL'i ile sınırlı)"; }
+      if (r.pfh >= 1e-4) r.errors.push("Toplam PFHd ≥ 10⁻⁴: PL sağlanamıyor.");
+    } else {
+      const n = r.ss.filter(x => x.pl === minPL).length;
+      const lim = {a:3, b:2, c:2, d:3, e:3}[minPL];
+      r.pl = n > lim ? (minPL === "a" ? null : PLS[plIdx(minPL) - 1]) : minPL;
+      r.method = `Simplified method (Table 11): en düşük PL ${minPL}, adet ${n}`;
+      if (!r.pl) r.errors.push("Table 11'e göre PL sağlanamıyor.");
+    }
+  }
+  if (r.pl && r.plr && plIdx(r.pl) < plIdx(r.plr)) r.errors.push(`Ulaşılan PL ${r.pl} < PLr ${r.plr}.`);
+  r.st = status(r); return r;
+}
+function calcPR(){ const r = res(); r.sf = P.sfs.map(calcSF); r.sf.forEach((x, i) => { if (x.st === "err") r.errors.push(P.sfs[i].name); else if (x.st === "warn") r.warns.push(P.sfs[i].name); }); r.st = P.sfs.length ? status(r) : "na"; return r; }
+function calcNode(id){
+  const it = IDX[id]; if (!it) return null;
+  switch (it.type) {
+    case "pr": return calcPR(); case "sf": return calcSF(it.node); case "ss": return calcSS(it.node);
+    case "ch": return calcCH(it.node); case "bl": return calcBL(it.node); case "el": return calcEL(it.node);
+  }
+}
+
+/* =====================================================================
+   AĞAÇ
+   ===================================================================== */
+function renderTree(){
+  buildIndex();
+  const R = calcPR();
+  const li = (id, ic, name, st, pl, kids) => {
+    const hasK = kids && kids.length; const c = collapsed[id];
+    return `<li><div data-id="${id}" class="${sel === id ? "sel" : ""}"><span class="tw" data-tw="${hasK ? id : ""}">${hasK ? (c ? "▸" : "▾") : ""}</span><span class="dot ${st}"></span><span class="ic ${ic}">${ic.toUpperCase()}</span><span class="nm">${esc(name)}</span>${pl ? `<span class="pl">${pl}</span>` : ""}</div>${hasK && !c ? `<ul>${kids.join("")}</ul>` : ""}</li>`;
+  };
+  const sfs = P.sfs.map((sf, i) => { const sr = R.sf[i];
+    const sss = sf.sss.map((ss, j) => { const r = sr.ss[j];
+      const chs = activeChannels(ss).map(k => { const ch = ss.ch[k], cr = r.ch ? r.ch[k] : calcCH(ch);
+        const bls = ch.blocks.map((bl, bi) => { const br = cr.blocks[bi];
+          const els = bl.els.map((el, ei) => li(el.id, "el", el.name, br.els[ei].st, "MTTFd " + fmtY(br.els[ei].mttfd), null));
+          return li(bl.id, "bl", bl.name, br.st, "MTTFd " + fmtY(br.mttfd), els); });
+        return li(ch.id, "ch", chName(k), cr.st, "MTTFd " + fmtY(cr.mttfd), bls); });
+      return li(ss.id, "ss", ss.name, r.st, r.pl ? "PL " + r.pl : (ss.method === "cat" ? "Cat. " + ss.cat : ""), chs); });
+    return li(sf.id, "sf", sf.name, sr.st, (sr.pl ? "PL " + sr.pl : "PL –") + " / PLr " + (sr.plr || "–"), sss); });
+  $("#treePane").innerHTML = `<ul>${li(P.id, "pr", P.name, R.st, "", sfs)}</ul>
+    <div class="legend"><span><span class="dot ok"></span>Tamam – gereklilikler sağlanıyor</span><span><span class="dot warn"></span>Uyarı – kontrol edilmesi gereken nokta var</span><span><span class="dot err"></span>Hata – eksik veri veya PL &lt; PLr</span>
+    <span class="small">PR Proje · SF Safety Function · SS Subsystem · CH Channel · BL Block · EL Element</span></div>`;
+}
+$("#treePane").addEventListener("click", e => {
+  const tw = e.target.closest("[data-tw]"); if (tw && tw.dataset.tw) { collapsed[tw.dataset.tw] = !collapsed[tw.dataset.tw]; renderTree(); return; }
+  const d = e.target.closest("[data-id]"); if (d) select(d.dataset.id);
+});
+function select(id){ sel = id; renderTree(); renderEditor(); }
+
+/* =====================================================================
+   DÜZENLEYİCİ
+   ===================================================================== */
+const lbl = (l, o) => `<span class="lb">${l}${o.tip ? tip(o.tip) : ""}</span>`;
+const sub = o => o.sub ? `<span class="sub">${o.sub}</span>` : "";
+const F = {
+  text:(k, l, v, o = {}) => `<label class="f ${o.wide ? "wide" : ""}">${lbl(l, o)}<input data-k="${k}" value="${esc(v)}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ""}>${sub(o)}</label>`,
+  num:(k, l, v, o = {}) => `<label class="f">${lbl(l, o)}<input type="number" step="any" data-k="${k}" data-num="1" value="${esc(v)}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ""}>${sub(o)}</label>`,
+  area:(k, l, v, o = {}) => `<label class="f wide">${lbl(l, o)}<textarea data-k="${k}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ""}>${esc(v)}</textarea>${sub(o)}</label>`,
+  sel:(k, l, v, opts, o = {}) => {
+    const list = opts.map(x => Array.isArray(x) ? x : [x, x]);
+    if (v && !list.some(([val]) => String(val) === String(v))) list.push([v, v]);
+    return `<label class="f ${o.wide ? "wide" : ""}">${lbl(l, o)}<select data-k="${k}" ${o.re ? 'data-re="1"' : ""}>${list.map(([val, txt]) => `<option value="${esc(val)}" ${String(val) === String(v) ? "selected" : ""}>${esc(txt)}</option>`).join("")}</select>${sub(o)}</label>`;
+  }
+};
+function tabs(type, list){
+  const cur = tab[type] && list.some(x => x[0] === tab[type]) ? tab[type] : list[0][0]; tab[type] = cur;
+  return [cur, `<div class="tabs">${list.map(([k, t]) => `<button data-tab="${type}:${k}" class="${k === cur ? "on" : ""}">${t}</button>`).join("")}</div>`];
+}
+function msgs(r){
+  if (!r) return "";
+  const l = [...r.errors.map(t => `<li class="err">✖ ${esc(t)}</li>`), ...r.warns.map(t => `<li class="warn">⚠ ${esc(t)}</li>`), ...r.infos.map(t => `<li class="info">ℹ ${esc(t)}</li>`)];
+  return l.length ? `<ul class="msgs">${l.join("")}</ul>` : `<ul class="msgs"><li class="info">✔ Sorun bulunamadı.</li></ul>`;
+}
+const msgCard = r => `<div class="card"><h3>Mesajlar ${tip("Kırmızı (✖): hesaplamayı engelleyen hata veya PLr sağlanmıyor. Sarı (⚠): sonucu engellemeyen ama kontrol edilmesi gereken durum. Mavi (ℹ): bilgi.")}</h3>${msgs(r)}</div>`;
+function badgePL(pl, plr){
+  if (!pl) return `<span class="badge err">PL –</span>`;
+  const ok = !plr || plIdx(pl) >= plIdx(plr);
+  return `<span class="badge ${ok ? "ok" : "err"}">PL ${pl}</span>`;
+}
+const stat = (l, v, s = "", t = "") => `<div class="stat"><div class="muted small">${l}${t ? tip(t) : ""}</div><div class="big">${v}</div>${s ? `<div class="small muted">${s}</div>` : ""}</div>`;
+function crumb(id){
+  const parts = []; let it = IDX[id];
+  while (it) { const n = it.node; parts.unshift(it.type === "ch" ? chName(it.key) : n.name); it = it.parent ? IDX[it.parent.id] : null; }
+  return parts.map(esc).join(" › ");
+}
+
+function renderEditor(){
+  const it = IDX[sel]; const ed = $("#editPane");
+  if (!it) { sel = P.id; return renderEditor(); }
+  const n = it.node; let h = "";
+  const T = {pr:"Proje", sf:"Safety Function", ss:"Subsystem", ch:"Channel", bl:"Block", el:"Element"}[it.type];
+  h += `<div class="crumb">${crumb(sel)}</div><h2>${esc(it.type === "ch" ? chName(it.key) : n.name)} <span class="muted small">· ${T}</span></h2>`;
+  h += ({pr:edPR, sf:edSF, ss:edSS, ch:edCH, bl:edBL, el:edEL})[it.type](n, it);
+  ed.innerHTML = h;
+  refreshOut();
+}
+function refreshOut(){
+  const o = $("#out"); if (!o) return;
+  const it = IDX[sel]; const r = calcNode(sel);
+  o.innerHTML = ({pr:outPR, sf:outSF, ss:outSS, ch:outCH, bl:outBL, el:outEL})[it.type](it.node, r, it);
+}
+
+/* ---------- Proje ---------- */
+function edPR(n){
+  const [t, tb] = tabs("pr", [["gen","Genel"],["guide","Nasıl kullanılır?"]]);
+  let h = tb;
+  if (t === "gen") h += `<div class="card"><div class="grid">${F.text("name","Proje adı",n.name)}${F.text("machine","Makine / model",n.machine,{ph:"örn. Teleskopik yükleyici"})}${F.text("company","Firma",n.company)}${F.text("author","Hazırlayan",n.author)}${F.text("date","Tarih",n.date)}${F.area("desc","Açıklama / referans dokümanlar",n.desc,{ph:"örn. EN 1459-1, risk değerlendirmesi no., functional safety plan revizyonu…"})}</div></div>`;
+  if (t === "guide") h += `<div class="card"><h3>Adım adım kullanım</h3><ol>
+    <li><b>Safety Function ekleyin.</b> Risk değerlendirmesinde belirlediğiniz her güvenlik fonksiyonu için üstteki <b>+ Safety Function</b> düğmesine basın ve Genel sekmesinde ne yaptığını tanımlayın.</li>
+    <li><b>PLr'yi belirleyin.</b> Safety Function'ın <b>PLr</b> sekmesinde S/F/P parametrelerini seçin ya da EN 1459 gibi bir C-tipi standart gerekli seviyeyi veriyorsa doğrudan girin.</li>
+    <li><b>Subsystem'lere bölün.</b> Fonksiyonu genellikle üç parçaya ayırın: <b>Input</b> (sensör, şalter), <b>Logic</b> (kontrol ünitesi, safety PLC), <b>Output</b> (valf, kontaktör).</li>
+    <li><b>Her Subsystem için yöntem seçin.</b> Üretici PL/PFHd veriyorsa (safety PLC, sertifikalı sensör) <b>PL</b> sekmesinden doğrudan girin. Vermiyorsa <b>Category</b> seçip Channel → Block → Element yapısını kurun.</li>
+    <li><b>Element verilerini girin.</b> Her bileşen için MTTFd, B10d veya FIT değerini (veri föyünden) ve DC sekmesinde arıza tespit önlemini girin.</li>
+    <li><b>CCF puanlayın.</b> Category 2, 3 ve 4 için CCF sekmesinde uygulanan önlemleri işaretleyin (en az 65 puan).</li>
+    <li><b>Sonucu kontrol edin.</b> Safety Function'ın <b>PL</b> sekmesinde ulaşılan PL, PLr'ye eşit veya büyükse durum yeşil olur. <b>Rapor</b> düğmesiyle yazdırılabilir çıktı alın.</li></ol>
+    <p class="muted small">Veriler tarayıcıda otomatik saklanır; yine de projeyi düzenli olarak <b>Kaydet</b> ile JSON dosyası olarak indirin. Terimlerin anlamı için üstteki <b>Sözlük</b> düğmesini kullanın; alanların yanındaki <b>?</b> işaretinin üzerine gelerek kısa açıklama görebilirsiniz.</p></div>`;
+  h += `<div id="out"></div>`;
+  return h;
+}
+function outPR(n, r){
+  if (tab.pr === "guide") return "";
+  if (!P.sfs.length) return `<div class="card"><p class="muted">Henüz Safety Function yok. Üstteki <b>+ Safety Function</b> ile ekleyin, <b>Örnek (Telehandler)</b> projesini yükleyin ya da <b>Nasıl kullanılır?</b> sekmesine göz atın.</p></div>`;
+  return `<div class="card"><h3>Safety Function özeti ${tip("Satıra tıklayarak ilgili Safety Function'a gidebilirsiniz.")}</h3><table class="t"><tr><th></th><th>Ad</th><th>PLr</th><th>PL</th><th>PFHd [1/h]</th><th>Subsystem</th></tr>${P.sfs.map((sf, i) => { const x = r.sf[i];
+    return `<tr class="click" data-goto="${sf.id}"><td><span class="dot ${x.st}"></span></td><td>${esc(sf.name)}</td><td>${x.plr || "–"}</td><td>${badgePL(x.pl, x.plr)}</td><td>${fmtPFH(x.pfh)}</td><td>${sf.sss.length}</td></tr>`; }).join("")}</table></div>`;
+}
+
+/* ---------- Safety Function ---------- */
+function edSF(n){
+  const [t, tb] = tabs("sf", [["gen","Genel"],["plr","PLr"],["pl","PL"]]);
+  let h = tb;
+  if (t === "gen") h += help("Bu sekmede ne yapılır?", `<p>Safety Function'ı tanımlayın: neyin tetiklediği, sistemin nasıl tepki verdiği ve hangi duruma geçtiği. Bu bilgiler hesaba girmez ama rapora ve doğrulama dokümanına aktarılır.</p>`) +
+    `<div class="card"><div class="grid">${F.text("name","Ad",n.name,{wide:true})}${F.sel("sftype","Safety Function Type",n.sftype,SF_TYPES,{tip:"Fonksiyonun türü (ISO 13849-1, Bölüm 5). Sadece sınıflandırma ve rapor içindir."})}${F.text("trigger","Triggering Event",n.trigger,{tip:"Fonksiyonu başlatan olay. Örn. yük momenti eşiği aşıldı.",ph:"örn. Yük momenti %100'ü aştı"})}${F.text("reaction","Reaction",n.reaction,{tip:"Kontrol sisteminin vereceği tepki.",ph:"örn. Bom uzatma kesilir"})}${F.text("safestate","Safe State",n.safestate,{tip:"Tepkiden sonra makinenin ulaşacağı güvenli durum.",ph:"örn. Tehlikeli hareketler durmuş"})}${F.text("opmode","Operating Mode",n.opmode,{tip:"Fonksiyonun aktif olduğu çalışma modu.",ph:"örn. Normal çalışma, platform modu"})}${F.text("responsetime","Response Time",n.responsetime,{tip:"Tetikleyici olaydan güvenli duruma geçişe kadar izin verilen en uzun süre.",ph:"örn. 200 ms"})}${F.area("desc","Açıklama",n.desc)}</div></div>`;
+  if (t === "plr") {
+    const g = (k, a, b, ta, tb2, tt) => `<div><b>${k}</b>${tip(tt)}<div class="radio" style="margin-top:6px"><label><input type="radio" name="${k}" data-k="${k}" value="${a}" data-re="1" ${n[k] === a ? "checked" : ""}><span><b>${a}</b> – ${ta}</span></label><label><input type="radio" name="${k}" data-k="${k}" value="${b}" data-re="1" ${n[k] === b ? "checked" : ""}><span><b>${b}</b> – ${tb2}</span></label></div></div>`;
+    h += help("PLr nasıl belirlenir?", `<p>PLr, Safety Function'ın ulaşması gereken en düşük Performance Level'dir. İki yol vardır:</p><ul><li><b>Risk Graph (Annex A):</b> yaralanmanın ciddiyetini (S), maruz kalma sıklığını (F) ve tehlikeden kaçınma imkânını (P) seçin; PLr otomatik bulunur.</li><li><b>Doğrudan:</b> EN 1459 gibi bir C-tipi ürün standardı bu fonksiyon için PLr veriyorsa onu kullanın; Risk Graph'a gerek yoktur.</li></ul><p>Şüphede kalırsanız daha yüksek riskli seçeneği (S2, F2, P2) seçin.</p>`, true) +
+      help("PL seviyeleri (a – e) ne anlama gelir?", plTable(n.plrMode === "direct" ? n.plrDirect : plrFromGraph(n.S, n.F, n.P))) +
+      help("PL seviyelerinin gereklilikleri ve farkları", plReqTable(n.plrMode === "direct" ? n.plrDirect : plrFromGraph(n.S, n.F, n.P))) +
+      `<div class="card"><div class="radio" style="flex-direction:row;gap:20px;margin-bottom:12px;flex-wrap:wrap">
+      <label><input type="radio" name="plrMode" data-k="plrMode" value="graph" data-re="1" ${n.plrMode === "graph" ? "checked" : ""}> Risk Graph ile (Annex A)</label>
+      <label><input type="radio" name="plrMode" data-k="plrMode" value="direct" data-re="1" ${n.plrMode === "direct" ? "checked" : ""}> Doğrudan gir (örn. C-tipi standarttan)</label></div>`;
+    if (n.plrMode === "graph") h += `<div class="grid">${g("S","S1","S2","Hafif (genellikle iyileşebilir) yaralanma","Ciddi (kalıcı) yaralanma veya ölüm","Severity: olası yaralanmanın ciddiyeti. Kırık, uzuv kaybı, ezilme gibi kalıcı sonuçlar S2'dir.")}${g("F","F1","F2","Seyrek ve/veya kısa süreli maruziyet","Sık–sürekli ve/veya uzun süreli maruziyet","Frequency: kişinin tehlikeye ne sıklıkla ve ne kadar süre maruz kaldığı. Saatte birden fazla ise genellikle F2 seçilir.")}${g("P","P1","P2","Belirli koşullarda kaçınmak mümkün","Kaçınmak neredeyse imkânsız","Possibility of avoidance: tehlike oluşurken kişinin fark edip kaçabilme imkânı. Hareket hızlıysa veya fark edilmiyorsa P2.")}</div>`;
+    else h += `<div class="grid">${F.sel("plrDirect","PLr",n.plrDirect,[["","– seçin –"],...PLS.map(p => [p, "PL " + p])],{re:true,tip:"Kaynak standartta veya risk değerlendirmesinde belirtilen gerekli seviye."})}</div>`;
+    h += `<div class="grid" style="margin-top:12px">${F.area("plrDoc","Gerekçe / kaynak",n.plrDoc,{ph:"örn. EN 1459-1 ilgili madde, risk değerlendirmesi no. RA-012",sub:"Denetimde PLr'nin nereden geldiği sorulur; kaynağı mutlaka yazın."})}</div></div>`;
+  }
+  if (t === "pl") h += help("Sonuç nasıl hesaplanır?", `<p>Tüm Subsystem'lerin PFHd değerleri toplanır ve toplam PFHd'ye karşılık gelen PL bulunur. Sonuç, en düşük Subsystem PL'inden yüksek olamaz.</p><p>Bir Subsystem'de yalnızca PL biliniyorsa (PFHd yoksa) <b>simplified method (Table 11)</b> kullanılır: en düşük PL'e sahip Subsystem sayısı fazlaysa sonuç bir seviye düşürülür.</p>`);
+  h += `<div id="out"></div>`;
+  return h;
+}
+function outSF(n, r){
+  const t = tab.sf;
+  let h = "";
+  if (t === "gen") return "";
+  if (t === "plr") {
+    return `<div class="card"><h3>Required Performance Level (PLr)</h3><div class="plgrid">${PLS.map(p => `<div class="${r.plr === p ? "on" : ""}">${p}</div>`).join("")}</div><p class="muted small">S1F1P1 → a · S1F1P2 / S1F2P1 → b · S1F2P2 / S2F1P1 → c · S2F1P2 / S2F2P1 → d · S2F2P2 → e</p>${r.plr ? `<p class="small" style="margin:6px 0 0"><b>PL ${r.plr}:</b> ${esc(PL_INFO.find(x => x.pl === r.plr).risk)} PFHd ${PL_INFO.find(x => x.pl === r.plr).pfh} /h.</p>` : ""}</div>`;
+  }
+  h += `<div class="card"><div class="row" style="gap:28px">${stat("PLr", r.plr || "–", "", "Gerekli seviye (PLr sekmesi).")}${stat("Ulaşılan PL", badgePL(r.pl, r.plr), "", "Subsystem'lerden hesaplanan seviye. PLr'ye eşit veya büyük olmalıdır.")}${stat("PFHd [1/h]", fmtPFH(r.pfh), "", "Subsystem PFHd'lerinin toplamı.")}</div>${r.method ? `<p class="muted small">Yöntem: ${esc(r.method)}</p>` : ""}</div>`;
+  h += `<div class="card"><h3>Subsystem'ler ${tip("Satıra tıklayarak Subsystem'e gidin. Bir Subsystem eklemek için üstteki + Subsystem düğmesini kullanın.")}</h3>${n.sss.length ? `<table class="t"><tr><th></th><th>Ad</th><th>Rol</th><th>Yöntem</th><th>Cat.</th><th>MTTFd</th><th>DCavg</th><th>CCF</th><th>PFHd</th><th>PL</th></tr>${n.sss.map((ss, i) => { const x = r.ss[i];
+    return `<tr class="click" data-goto="${ss.id}"><td><span class="dot ${x.st}"></span></td><td>${esc(ss.name)}</td><td>${ss.role}</td><td>${ss.method === "cat" ? "Cat./MTTFd/DC" : "Doğrudan"}</td><td>${ss.method === "cat" ? ss.cat : (ss.directCat || "–")}</td><td>${fmtY(x.mttfd)}</td><td>${fmtPct(x.dcavg)}</td><td>${x.ccf ?? "–"}</td><td>${fmtPFH(x.pfh)}</td><td>${x.pl || "–"}</td></tr>`; }).join("")}</table>` : `<p class="muted">Subsystem ekleyin (örn. Input – Logic – Output).</p>`}</div>`;
+  const life = lifeList(n);
+  if (life.length) h += `<div class="card"><h3>Mission Time / T10d 20 yıldan kısa bileşenler ${tip("Bu bileşenlerin bakım planında belirtilen sürede değiştirilmesi gerekir; liste rapora da eklenir.")}</h3><table class="t"><tr><th>Element</th><th>Konum</th><th>T10d</th><th>Mission Time</th></tr>${life.map(x => `<tr class="click" data-goto="${x.id}"><td>${esc(x.name)}</td><td class="small">${esc(x.path)}</td><td>${fmtY(x.t10d)}</td><td>${x.mission}</td></tr>`).join("")}</table></div>`;
+  return h + msgCard(r);
+}
+function lifeList(sf){
+  const out = [];
+  sf.sss.forEach(ss => { if (ss.method !== "cat") return; activeChannels(ss).forEach(k => ss.ch[k].blocks.forEach(bl => bl.els.forEach(el => { const r = calcEL(el);
+    if ((r.t10d != null && r.t10d < 20) || r.mission < 20) out.push({id:el.id, name:el.name, path:`${ss.name} › ${chName(k)} › ${bl.name}`, t10d:r.t10d, mission:r.mission}); }))); });
+  return out;
+}
+
+/* ---------- Subsystem ---------- */
+function edSS(n){
+  const list = n.method === "cat" ? [["gen","Genel"],["pl","PL"],["cat","Category"],["mttf","MTTFd"],["dc","DCavg"],["ccf","CCF"]] : [["gen","Genel"],["pl","PL"]];
+  const [t, tb] = tabs("ss", list);
+  let h = tb;
+  if (t === "gen") h += help("Subsystem nedir?", `<p>Safety Function'ın bağımsız olarak değerlendirilebilen parçasıdır. Tipik bölüm: <b>Input</b> (sensör, şalter) → <b>Logic</b> (kontrol ünitesi) → <b>Output</b> (valf, kontaktör). Her Subsystem'in PL'i ayrı hesaplanır, sonra Safety Function düzeyinde birleştirilir.</p>`) +
+    `<div class="card"><div class="grid">${F.text("name","Ad",n.name)}${F.sel("role","Rol",n.role,[["I","Input (I) – sensör, şalter"],["L","Logic (L) – kontrol ünitesi"],["O","Output (O) – valf, kontaktör"],["I/L/O","Mixed (I/L/O)"]],{tip:"Bilgi amaçlıdır; hesabı etkilemez."})}${F.text("manufacturer","Üretici / ürün",n.manufacturer)}${F.area("desc","Açıklama",n.desc)}</div></div>`;
+  if (t === "pl") {
+    h += help("Hangi yöntemi seçmeliyim?", `<ul><li><b>Doğrudan giriş:</b> Üretici bu parça için PL ve PFHd veriyorsa (safety PLC, safety relay, sertifikalı sensör, güvenlik onaylı valf) bunu seçin. Değerler veri föyündeki bağlantı şekli ve test koşullarında geçerlidir.</li><li><b>Hesaplama:</b> Standart bileşenlerden (yük hücresi, solenoid valf, röle vb.) kendi devrenizi kurduysanız bunu seçin. Category, MTTFd, DCavg ve CCF sekmeleri açılır.</li></ul>`, true) +
+      `<div class="card"><h3>PL / PFHd belirleme yöntemi</h3><div class="radio">
+      <label><input type="radio" name="method" data-k="method" value="cat" data-re="1" ${n.method === "cat" ? "checked" : ""}><span><b>Category, MTTFd ve DCavg'den hesapla</b> (Table K.1 – simplified method)</span></label>
+      <label><input type="radio" name="method" data-k="method" value="direct" data-re="1" ${n.method === "direct" ? "checked" : ""}><span><b>PL ve/veya PFHd'yi doğrudan gir</b> (üretici verisi)</span></label></div></div>`;
+    if (n.method === "direct") h += `<div class="card"><div class="grid">${F.sel("directPL","PL (üretici)",n.directPL,[["","– PFHd'den hesapla –"],...PLS.map(p => [p, "PL " + p])],{tip:"Veri föyünde belirtilen PL. Boş bırakılırsa PFHd'den bulunur."})}${F.num("directPFH","PFHd [1/h]",n.directPFH,{ph:"örn. 1.5E-8",tip:"Veri föyündeki PFHd (bazen PFH veya PFHD yazılır). Bilimsel gösterimle girin: 1.5E-8.",sub:"Mümkünse mutlaka girin; yoksa Table 11 yöntemi kullanılır."})}${F.sel("directCat","Category (bilgi)",n.directCat,[["","–"],...CATS.map(c => [c, "Category " + c])],{tip:"Üreticinin belirttiği Category. Sadece rapor içindir."})}${F.num("mission","Mission Time [yıl]",n.mission,{tip:"Üreticinin belirttiği kullanım süresi. 20 yıldan kısaysa uyarı verilir."})}</div><p class="muted small">PL ve PFHd'nin sizin uygulamanızda (bağlantı şekli, test aralığı, Channel sayısı) geçerli olduğunu üretici dokümanından kontrol edin.</p></div>`;
+    else h += `<div class="card"><div class="grid">${F.sel("qualPL","Qualitative aspects – max. PL",n.qualPL,PLS.map(p => [p, "PL " + p]),{tip:"Sayısal hesap dışındaki konular (yazılım geliştirme süreci, systematic failures, EMC) bu Subsystem'i hangi PL'e kadar destekliyor? Hesaplanan PL bunu aşamaz. Emin değilseniz e bırakın ve ayrıca değerlendirin."})}${F.num("mission","Mission Time [yıl]",n.mission,{tip:"Subsystem'in kullanım süresi. Basitleştirilmiş yöntem 20 yıl varsayar."})}</div></div>`;
+  }
+  if (t === "cat") {
+    h += help("Category nasıl seçilir?", `<p>Category, Subsystem'in arızalara karşı yapısını tanımlar. Satıra tıklayarak seçin; seçime göre ağaçta Channel'lar otomatik açılır:</p><ul><li><b>B / 1:</b> tek Channel (Channel 1)</li><li><b>2:</b> tek Channel + Test Channel (TE/OTE)</li><li><b>3 / 4:</b> iki Channel (Channel 1 + Channel 2)</li></ul><p>Altındaki gereklilikleri tasarımınızda sağladıysanız işaretleyin; sayısal koşullar (MTTFd, DCavg, CCF) otomatik kontrol edilir.</p>`) +
+      `<div class="card"><h3>Category seçimi</h3><table class="t"><tr><th>Cat.</th><th>Özet</th><th>MTTFd</th><th>DCavg</th><th>CCF</th><th>Max. PL</th></tr>${CATS.map(c => { const i = CAT_INFO[c];
+      return `<tr class="click ${n.cat === c ? "on" : ""}" data-setcat="${c}"><td><b>${c}</b></td><td>${i.txt}</td><td>${i.mttf}</td><td>${i.dc}</td><td>${i.ccf ? "≥ 65" : "–"}</td><td>${i.maxPL}</td></tr>`; }).join("")}</table>
+      <div class="arch" style="margin-top:10px">${esc(CAT_INFO[n.cat].arch)}</div>
+      ${n.cat === "2" ? `<div class="chk"><input type="checkbox" data-k="reducedTest" data-bool="1" ${n.reducedTest ? "checked" : ""} id="rt"><label for="rt">Reduced test rate: test rate, demand rate'in 25–100 katı arasında (PFHd × 1,1) ${tip("Normalde test, fonksiyonun talep edilme sıklığından en az 100 kat sık yapılmalıdır. 25–100 kat arasındaysa bu kutuyu işaretleyin; PFHd %10 artırılır.")}</label></div>` : ""}</div>
+      <div class="card"><h3>Category ${n.cat} gereklilikleri ${tip("Tasarımınızda sağlandığını doğruladığınız maddeleri işaretleyin. İşaretlenmeyen madde uyarı olarak gösterilir.")}</h3>${CAT_REQ[n.cat].map((q, i) => `<div class="chk"><input type="checkbox" id="cr${i}" data-catreq="${i}" ${(n.catReq[n.cat] || {})[i] ? "checked" : ""}><label for="cr${i}">${esc(q)}</label></div>`).join("")}</div>`;
+  }
+  if (t === "mttf") h += help("MTTFd nasıl hesaplanır?", `<p>MTTFd burada doğrudan girilmez; Channel → Block → Element yapısından hesaplanır. Ağaçta Channel'ı seçip Block, Block'u seçip Element ekleyin.</p><ul><li>Seri bağlı parçalar: 1 / MTTFd = Σ (1 / MTTFd<sub>i</sub>)</li><li>İki Channel varsa farklı değerler symmetrization formülüyle birleştirilir.</li><li>Üst sınır: Category 4 için 2500 yıl, diğerleri için 100 yıl.</li></ul>`);
+  if (t === "dc") h += help("DCavg nedir?", `<p>Subsystem'in ortalama Diagnostic Coverage değeridir. DC'ler Element düzeyinde (Element › DC sekmesi) girilir ve MTTFd'ye göre ağırlıklandırılarak ortalaması alınır. Test Channel hesaba katılmaz.</p><p>Gereken: Category 2/3 için ≥ 60 % (Low), Category 4 için ≥ 99 % (High).</p>`);
+  if (t === "ccf") {
+    h += help("CCF nasıl puanlanır?", `<p>Common Cause Failure, tek bir nedenin (EMC, sıcaklık, kirlenme vb.) iki Channel'ı aynı anda bozmasıdır. Tasarımda <b>tam olarak uyguladığınız</b> önlemleri işaretleyin; kısmen uygulanan önlem puan almaz. Category 2, 3 ve 4 için toplam en az <b>65 puan</b> gerekir.</p>`) +
+      `<div class="card"><h3>Common Cause Failure (CCF) – Annex F</h3>${CAT_INFO[n.cat].ccf ? "" : `<p class="muted">Category ${n.cat} için CCF değerlendirmesi gerekli değildir.</p>`}
+      <div class="radio" style="flex-direction:row;gap:20px;margin-bottom:10px;flex-wrap:wrap"><label><input type="radio" name="ccfMode" data-k="ccfMode" value="list" data-re="1" ${n.ccfMode === "list" ? "checked" : ""}> Önlem listesinden</label><label><input type="radio" name="ccfMode" data-k="ccfMode" value="direct" data-re="1" ${n.ccfMode === "direct" ? "checked" : ""}> Puanı doğrudan gir</label></div>`;
+    if (n.ccfMode === "list") h += `<table class="t"><tr><th></th><th>Grup</th><th>Önlem</th><th>Puan</th></tr>${CCF_MEASURES.map(m => `<tr><td><input type="checkbox" data-ccf="${m.id}" ${n.ccf[m.id] ? "checked" : ""}></td><td>${m.grp}</td><td>${m.t}</td><td>${m.pts}</td></tr>`).join("")}</table>`;
+    else h += `<div class="grid">${F.num("ccfDirect","CCF puanı (0–100)",n.ccfDirect,{tip:"Başka bir dokümanda hesaplanmış toplam puan."})}</div>`;
+    h += `<div class="grid" style="margin-top:10px">${F.area("ccfDoc","Gerekçe",n.ccfDoc,{ph:"örn. Kanallar ayrı kablo kanallarında, EMC testi rapor no. …"})}</div></div>`;
+  }
+  h += `<div id="out"></div>`;
+  return h;
+}
+function outSS(n, r){
+  const t = tab.ss;
+  if (t === "gen") return msgCard(r);
+  let h = "";
+  const head = `<div class="card"><div class="row" style="gap:28px">${stat("PL", badgePL(r.pl), "", "Bu Subsystem'in ulaştığı Performance Level.")}${stat("PFHd [1/h]", fmtPFH(r.pfh), "", "Saat başına tehlikeli arıza olasılığı.")}${n.method === "cat" ? stat("Category", n.cat) + stat("MTTFd", fmtY(r.mttfd), mttfLevel(r.mttfd), "Channel'lardan hesaplanan (gerekirse symmetrization uygulanmış) değer, yıl.") + stat("DCavg", fmtPct(r.dcavg), dcLevel(r.dcavg), "Element DC'lerinin MTTFd ağırlıklı ortalaması.") + stat("CCF", r.ccf, "", "Common Cause Failure puanı (≥ 65 gerekli).") : ""}</div>${r.k1 ? `<p class="muted small">Table K.1: sütun <b>${r.k1.col.replace("cat", "Cat. ").replace("_dc", " / DC ")}</b>, satır MTTFd = ${r.k1.mttf} yıl → PFHd = ${fmtPFH(r.k1.pfh)} ${tip("MTTFd tablodaki bir alt değere yuvarlanır (güvenli tarafta kalmak için).")}</p>` : ""}</div>`;
+  if (t === "ccf") return `<div class="card"><b>Toplam CCF puanı: </b><span class="badge ${r.ccf >= 65 ? "ok" : (CAT_INFO[n.cat].ccf ? "err" : "warn")}">${r.ccf} / 100</span> <span class="muted small">(gerekli ≥ 65)</span></div>`;
+  if (t === "mttf" && n.method === "cat") {
+    h += `<div class="card"><h3>Channel MTTFd</h3><table class="t"><tr><th>Channel</th><th>Block</th><th>MTTFd [yıl]</th><th>Seviye</th></tr>${activeChannels(n).map(k => `<tr class="click" data-goto="${n.ch[k].id}"><td>${chName(k)}</td><td>${n.ch[k].blocks.length}</td><td>${fmtY(r.ch[k].mttfd)}</td><td>${mttfLevel(r.ch[k].mttfd)}</td></tr>`).join("")}</table>
+      <p class="muted small">Symmetrization: MTTFd = ⅔ · [C1 + C2 − 1/(1/C1 + 1/C2)]</p></div>`;
+  }
+  if (t === "dc" && n.method === "cat") {
+    const rows = [];
+    activeChannels(n).filter(k => k !== "te").forEach(k => r.ch[k].blocks.forEach((b, bi) => b.els.forEach((e, ei) => { const el = n.ch[k].blocks[bi].els[ei];
+      rows.push(`<tr class="click" data-goto="${el.id}"><td>${chName(k)}</td><td>${esc(n.ch[k].blocks[bi].name)}</td><td>${esc(el.name)}</td><td>${fmtY(e.mttfd)}</td><td>${fmtPct(e.dc)}</td><td class="small">${esc(el.dcMeasure)}</td></tr>`); })));
+    h += `<div class="card"><h3>DCavg dağılımı ${tip("Bir Element'in DC'sini değiştirmek için satıra tıklayın ve DC sekmesine geçin.")}</h3><table class="t"><tr><th>Channel</th><th>Block</th><th>Element</th><th>MTTFd</th><th>DC</th><th>DC measure</th></tr>${rows.join("") || `<tr><td colspan="6" class="muted">Element yok</td></tr>`}</table><p class="muted small">DCavg = Σ(DC<sub>i</sub>/MTTFd<sub>i</sub>) / Σ(1/MTTFd<sub>i</sub>)</p></div>`;
+  }
+  return head + h + msgCard(r);
+}
+
+/* ---------- Channel ---------- */
+function edCH(n, it){
+  const txt = it.key === "te"
+    ? `<p>Category 2'de fonksiyonel Channel'ı test eden donanımı (<b>TE</b>, örn. test rutinini çalıştıran kontrol ünitesi) ve arıza bulunduğunda uyarı veren / durduran çıkışı (<b>OTE</b>) Block olarak ekleyin.</p><p>Kural: Test Channel MTTFd'si, fonksiyonel Channel MTTFd'sinin yarısından büyük olmalıdır.</p>`
+    : `<p>Bu Channel'da sinyalin geçtiği parçaları sırayla Block olarak ekleyin (örn. sensör → kablo/konnektör → valf). Block'lar <b>seri</b> kabul edilir: herhangi birinin tehlikeli arızası Channel'ı bozar.</p><p>Category 3/4'te diğer Channel'ı da ayrıca doldurmayı unutmayın.</p>`;
+  return help("Channel'a ne eklenir?", txt, true) + `<div class="card"><button class="btn" data-act="addBL">+ Block ekle</button></div><div id="out"></div>`;
+}
+function outCH(n, r){
+  return `<div class="card"><div class="row" style="gap:28px">${stat("Channel MTTFd", fmtY(r.mttfd), mttfLevel(r.mttfd), "Block MTTFd'lerinin seri birleşimi, yıl.")}</div></div>
+  <div class="card"><h3>Block'lar</h3><table class="t"><tr><th></th><th>Block</th><th>Element</th><th>MTTFd</th><th>DC</th></tr>${n.blocks.map((b, i) => `<tr class="click" data-goto="${b.id}"><td><span class="dot ${r.blocks[i].st}"></span></td><td>${esc(b.name)}</td><td>${b.els.length}</td><td>${fmtY(r.blocks[i].mttfd)}</td><td>${fmtPct(r.blocks[i].dc)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">Block yok – yukarıdaki düğmeyle ekleyin.</td></tr>`}</table></div>` + msgCard(r);
+}
+
+/* ---------- Block ---------- */
+function edBL(n){ return help("Block nedir?", `<p>Channel içindeki bir fonksiyon grubudur (örn. "Kesme valfi grubu"). İçine bir veya daha fazla Element (gerçek bileşen) eklenir; Element'ler de <b>seri</b> kabul edilir.</p><p>Basit durumlarda her Block'ta tek Element olması yeterlidir.</p>`) +
+  `<div class="card"><div class="grid">${F.text("name","Ad",n.name)}${F.area("desc","Açıklama",n.desc)}</div><div style="margin-top:10px"><button class="btn" data-act="addEL">+ Element ekle</button></div></div><div id="out"></div>`; }
+function outBL(n, r){
+  return `<div class="card"><div class="row" style="gap:28px">${stat("Block MTTFd", fmtY(r.mttfd), "", "Element MTTFd'lerinin seri birleşimi, yıl.")}${stat("Block DC", fmtPct(r.dc), "", "Element DC'lerinin MTTFd ağırlıklı ortalaması.")}</div></div>
+  <div class="card"><h3>Element'ler</h3><table class="t"><tr><th></th><th>Element</th><th>Yöntem</th><th>MTTFd</th><th>T10d</th><th>DC</th></tr>${n.els.map((e, i) => `<tr class="click" data-goto="${e.id}"><td><span class="dot ${r.els[i].st}"></span></td><td>${esc(e.name)}</td><td>${MODE_TXT[e.mode]}</td><td>${fmtY(r.els[i].mttfd)}</td><td>${fmtY(r.els[i].t10d)}</td><td>${fmtPct(r.els[i].dc)}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">Element yok – yukarıdaki düğmeyle ekleyin.</td></tr>`}</table></div>` + msgCard(r);
+}
+
+/* ---------- Element ---------- */
+const MODE_TXT = {mttfd:"MTTFd", fit:"λD (FIT)", b10d:"B10d", b10:"B10 + RDF", lambda:"λ + RDF", mttf:"MTTF/MTBF + RDF", fe:"Fault Exclusion"};
+function edEL(n){
+  const [t, tb] = tabs("el", [["mttf","MTTFd"],["dc","DC"],["gen","Genel"]]);
+  let h = tb;
+  if (t === "gen") h += `<div class="card"><div class="grid">${F.text("name","Ad",n.name)}${F.text("manufacturer","Üretici",n.manufacturer)}${F.text("partno","Parça no",n.partno)}${F.area("desc","Açıklama",n.desc)}${F.area("doc","Veri kaynağı / doküman",n.doc,{ph:"örn. Üretici veri föyü rev. 3, sayfa 12",sub:"Değerin nereden alındığını yazın; denetimde istenir."})}</div></div>`;
+  if (t === "mttf") {
+    h += help("Hangi giriş yöntemini seçmeliyim?", `<ul>
+      <li><b>MTTFd:</b> Veri föyünde doğrudan MTTFd (yıl) varsa. Elektronik ve hidrolik bileşenlerde yaygın.</li>
+      <li><b>λD (FIT):</b> Tehlikeli arıza oranı FIT cinsinden verilmişse (1 FIT = 10⁻⁹ / saat).</li>
+      <li><b>B10d:</b> Aşınan bileşenler (valf, röle, kontaktör, şalter) için çevrim sayısı verilmişse. Yıllık çalışma sayısını (nop) da girmeniz gerekir.</li>
+      <li><b>B10 + RDF:</b> Sadece B10 (tüm arızalar) verilmişse. Tehlikeli oran bilinmiyorsa RDF = 50 %.</li>
+      <li><b>λ / MTTF / MTBF + RDF:</b> Tüm arızalar için toplam değer verilmişse.</li>
+      <li><b>Fault Exclusion:</b> Arıza teknik olarak dışlanabiliyorsa (örn. aşırı boyutlandırılmış mekanik parça). Gerekçe zorunludur.</li></ul>
+      <p>Veri yoksa aşağıdaki <b>Good Engineering Practice</b> tipik değerlerini kullanabilirsiniz.</p>`) +
+      `<div class="card"><div class="grid">${F.text("name","Ad",n.name)}${F.sel("mode","Giriş yöntemi",n.mode,Object.entries(MODE_TXT),{re:true,tip:"Veri föyünde hangi değer varsa onu seçin."})}${F.num("mission","Mission Time [yıl]",n.mission,{tip:"Bileşenin kullanılacağı en uzun süre. 20 yıldan kısaysa değişim listesine eklenir."})}</div></div><div class="card">`;
+    if (n.mode === "mttfd") h += `<div class="grid">${F.num("mttfd","MTTFd [yıl]",n.mttfd,{tip:"Mean Time To Dangerous Failure. Veri föyünde saat cinsindeyse 8760'a bölün."})}</div>`;
+    if (n.mode === "fit") h += `<div class="grid">${F.num("fit","λD [FIT]",n.fit,{tip:"Tehlikeli arıza oranı. 1 FIT = 1 arıza / 10⁹ saat. MTTFd = 10⁹ / (FIT × 8760)."})}</div>`;
+    if (n.mode === "lambda") h += `<div class="grid">${F.num("lambda","λ toplam [1/h]",n.lambda,{ph:"örn. 1E-7",tip:"Tüm arızalar için arıza oranı (saat başına). 100 FIT = 1E-7."})}${F.num("rdf","RDF [%]",n.rdf,{tip:"Ratio of Dangerous Failures: arızaların yüzde kaçı tehlikeli. Bilinmiyorsa 50."})}</div>`;
+    if (n.mode === "mttf") h += `<div class="grid">${F.num("mttf","MTTF veya MTBF [yıl]",n.mttf,{tip:"Tüm arızalar için ortalama süre, yıl. Saat ise 8760'a bölün."})}${F.num("rdf","RDF [%]",n.rdf,{tip:"Ratio of Dangerous Failures: arızaların yüzde kaçı tehlikeli. Bilinmiyorsa 50."})}</div>`;
+    if (n.mode === "fe") h += `<p class="muted">Fault Exclusion – MTTFd hesaba katılmaz. ISO 13849-2'ye göre gerekçeyi <b>Genel › Veri kaynağı</b> alanına yazın.</p>`;
+    if (n.mode === "b10d" || n.mode === "b10") {
+      h += `<div class="grid">${n.mode === "b10d" ? F.num("b10d","B10d [çevrim]",n.b10d,{tip:"Bileşenlerin %10'unun tehlikeli şekilde arızalandığı çevrim sayısı (üretici verisi)."}) : F.num("b10","B10 [çevrim]",n.b10,{tip:"Bileşenlerin %10'unun (herhangi bir şekilde) arızalandığı çevrim sayısı."}) + F.num("rdf","RDF [%]",n.rdf,{tip:"Ratio of Dangerous Failures. Üretici vermiyorsa 50 girin (B10d = 2 × B10)."})}
+        ${F.sel("nopMode","nop girişi",n.nopMode,[["calc","dop · hop · tcycle'dan hesapla"],["direct","Doğrudan gir"]],{re:true,tip:"nop: bileşenin bir yılda kaç kez çalıştığı."})}</div><div class="grid" style="margin-top:12px">`;
+      h += n.nopMode === "direct" ? F.num("nop","nop [çevrim/yıl]",n.nop,{tip:"Yıllık ortalama çalışma sayısı."})
+        : F.num("dop","dop [gün/yıl]",n.dop,{tip:"Makinenin yılda çalıştığı gün sayısı.",sub:"örn. 220 (hafta içi, tek vardiya ~ 220)"}) + F.num("hop","hop [saat/gün]",n.hop,{tip:"Günde ortalama çalışma saati.",sub:"örn. 8 (tek vardiya), 16 (çift vardiya)"}) + F.num("tcycle","tcycle [s]",n.tcycle,{tip:"Bileşenin iki çalışması arasındaki ortalama süre, saniye. Örn. valf her 2 dakikada bir çalışıyorsa 120.",sub:"İki çalışma arası ortalama süre"});
+      h += `</div><p class="muted small">nop = dop · hop · 3600 / tcycle · MTTFd = B10d / (0,1 · nop) · T10d = B10d / nop</p>`;
+    }
+    h += `</div><div class="card"><h3>Typical values – Good Engineering Practice (Table C.1) ${tip("Üretici verisi yoksa kullanılır. Bileşen ilgili standarda uygun üretilmiş ve basic/well-tried safety principles uygulanmış olmalıdır.")}</h3><div class="row"><select id="gepSel" style="max-width:100%">${GEP.map((g, i) => `<option value="${i}">${esc(g.t)} – ${g.mttfd ? "MTTFd " + g.mttfd + " yıl" : "B10d " + g.b10d.toLocaleString("tr-TR")}</option>`).join("")}</select><button class="btn sec" data-act="gep">Uygula</button></div></div>`;
+  }
+  if (t === "dc") {
+    h += help("DC nedir, nasıl girilir?", `<p>Diagnostic Coverage, bu bileşenin tehlikeli arızalarının ne kadarının otomatik olarak tespit edildiğidir. Örneğin iki yük hücresinin değerleri sürekli karşılaştırılıyorsa bir sensörün kayması fark edilir.</p><p>Aşağıdaki listeden uyguladığınız önlemi seçebilir veya DC değerini elle girebilirsiniz. Hiçbir izleme yoksa 0 bırakın. Category B ve 1'de DC hesaba girmez.</p>`, true) +
+      `<div class="card"><div class="grid">${F.num("dc","DC [%]",n.dc,{tip:"0–100 arası. None < 60, Low 60–90, Medium 90–99, High ≥ 99."})}${F.text("dcMeasure","DC measure",n.dcMeasure,{wide:true,tip:"Uygulanan arıza tespit yöntemi; rapora yazılır."})}</div></div>
+      <div class="card"><h3>DC measure seç (Annex E – önerilen DC)</h3><table class="t"><tr><th>Alan</th><th>DC measure</th><th>DC</th><th></th></tr>${DC_MEASURES.map((m, i) => `<tr><td>${m.g}</td><td>${m.t}</td><td>${m.dc} %</td><td><button class="btn sec" data-dcm="${i}">Seç</button></td></tr>`).join("")}</table></div>`;
+  }
+  h += `<div id="out"></div>`;
+  return h;
+}
+function outEL(n, r){
+  if (tab.el === "gen") return msgCard(r);
+  return `<div class="card"><div class="row" style="gap:28px">${stat("MTTFd", fmtY(r.mttfd), r.mttfd === Infinity ? "" : mttfLevel(r.mttfd), "Hesaplanan değer, yıl.")}${r.nop != null ? stat("nop [çevrim/yıl]", fmtN(r.nop), "", "Yıllık ortalama çalışma sayısı.") : ""}${r.t10d != null ? stat("T10d", fmtY(r.t10d), "yıl", "Bu süre dolmadan bileşen değiştirilmelidir.") : ""}${stat("λD [FIT]", r.mttfd && r.mttfd !== Infinity ? fmtN(1e9 / (r.mttfd * 8760)) : "–", "", "Tehlikeli arıza oranı, 10⁻⁹ / saat.")}${stat("DC", fmtPct(r.dc), dcLevel(r.dc))}</div></div>` + msgCard(r);
+}
+
+/* =====================================================================
+   OLAYLAR
+   ===================================================================== */
+const ed = $("#editPane");
+function changed(rerender){ save(); if (rerender) { renderTree(); renderEditor(); } else { renderTree(); refreshOut(); } }
+ed.addEventListener("input", e => {
+  const k = e.target.dataset.k; if (!k || e.target.type === "radio" || e.target.tagName === "SELECT" || e.target.type === "checkbox") return;
+  const n = IDX[sel].node; n[k] = e.target.value;
+  if (k === "name") { const h = ed.querySelector("h2"); if (h) h.firstChild.textContent = e.target.value + " "; }
+  changed(false);
+});
+ed.addEventListener("change", e => {
+  const tg = e.target, n = IDX[sel] && IDX[sel].node; if (!n) return;
+  if (tg.dataset.k && (tg.type === "radio" || tg.tagName === "SELECT" || tg.type === "checkbox")) {
+    n[tg.dataset.k] = tg.dataset.bool ? tg.checked : tg.value; changed(!!tg.dataset.re || tg.dataset.k === "mode"); return;
+  }
+  if (tg.dataset.catreq != null) { n.catReq[n.cat] = n.catReq[n.cat] || {}; n.catReq[n.cat][tg.dataset.catreq] = tg.checked; changed(false); return; }
+  if (tg.dataset.ccf) { n.ccf[tg.dataset.ccf] = tg.checked; changed(false); return; }
+});
+ed.addEventListener("click", e => {
+  const b = e.target.closest("[data-tab],[data-goto],[data-setcat],[data-act],[data-dcm]"); if (!b) return;
+  const n = IDX[sel].node;
+  if (b.dataset.tab) { const [ty, k] = b.dataset.tab.split(":"); tab[ty] = k; renderEditor(); return; }
+  if (b.dataset.goto) { expandTo(b.dataset.goto); select(b.dataset.goto); return; }
+  if (b.dataset.setcat) { n.cat = b.dataset.setcat; changed(true); return; }
+  if (b.dataset.dcm != null) { const m = DC_MEASURES[+b.dataset.dcm]; n.dc = m.dc; n.dcMeasure = m.t; changed(true); toast("DC measure uygulandı"); return; }
+  if (b.dataset.act === "addBL") return addBL();
+  if (b.dataset.act === "addEL") return addEL();
+  if (b.dataset.act === "gep") { const g = GEP[+$("#gepSel").value];
+    if (g.mttfd) { n.mode = "mttfd"; n.mttfd = g.mttfd; } else { n.mode = "b10d"; n.b10d = g.b10d; }
+    n.doc = (n.doc ? n.doc + "\n" : "") + "Typical value: ISO 13849-1 Table C.1 – " + g.t; changed(true); toast("Tipik değer uygulandı"); }
+});
+function expandTo(id){ let it = IDX[id]; while (it && it.parent) { collapsed[it.parent.id] = false; it = IDX[it.parent.id]; } }
+
+/* ---------- Ekleme / silme ---------- */
+function ctx(type){ let it = IDX[sel]; while (it) { if (it.type === type) return it; it = it.parent ? IDX[it.parent.id] : null; } return null; }
+function addSF(){ const sf = newSF(P.sfs.length + 1); P.sfs.push(sf); buildIndex(); save(); select(sf.id); }
+function addSS(){ const s = ctx("sf"); if (!s) return toast("Önce bir Safety Function seçin"); const ss = newSS(s.node.sss.length + 1); s.node.sss.push(ss); buildIndex(); save(); expandTo(ss.id); select(ss.id); }
+function addBL(){
+  let ch = ctx("ch");
+  if (!ch) { const ss = ctx("ss"); if (!ss) return toast("Önce bir Subsystem veya Channel seçin"); if (ss.node.method !== "cat") return toast("Doğrudan girişli Subsystem'de Block kullanılmaz"); ch = IDX[ss.node.ch.c1.id]; }
+  const bl = newBL(ch.node.blocks.length + 1); ch.node.blocks.push(bl); buildIndex(); save(); expandTo(bl.id); select(bl.id);
+}
+function addEL(){ const bl = ctx("bl"); if (!bl) return toast("Önce bir Block seçin"); const el = newEL(bl.node.els.length + 1); bl.node.els.push(el); buildIndex(); save(); expandTo(el.id); tab.el = "mttf"; select(el.id); }
+function containerOf(it){
+  if (it.type === "sf") return P.sfs; if (it.type === "ss") return it.parent.sss; if (it.type === "bl") return it.parent.blocks; if (it.type === "el") return it.parent.els; return null;
+}
+function reId(o){ if (o && typeof o === "object") { if (o.id) o.id = uid(); for (const k in o) reId(o[k]); } return o; }
+$("#bAddSF").onclick = addSF; $("#bAddSS").onclick = addSS; $("#bAddBL").onclick = addBL; $("#bAddEL").onclick = addEL;
+$("#bDel").onclick = () => { const it = IDX[sel]; const c = containerOf(it); if (!c) return toast("Bu öğe silinemez");
+  if (!confirm(`"${it.node.name}" silinsin mi?`)) return; c.splice(c.indexOf(it.node), 1); const pid = it.parent.id; buildIndex(); save(); select(pid); };
+$("#bDup").onclick = () => { const it = IDX[sel]; const c = containerOf(it); if (!c) return toast("Bu öğe çoğaltılamaz");
+  const cp = reId(JSON.parse(JSON.stringify(it.node))); cp.name += " (kopya)"; c.splice(c.indexOf(it.node) + 1, 0, cp); buildIndex(); save(); select(cp.id); };
+function move(d){ const it = IDX[sel]; const c = containerOf(it); if (!c) return; const i = c.indexOf(it.node), j = i + d; if (j < 0 || j >= c.length) return; [c[i], c[j]] = [c[j], c[i]]; save(); renderTree(); }
+$("#bUp").onclick = () => move(-1); $("#bDown").onclick = () => move(1);
+
+/* ---------- Dosya ---------- */
+$("#bNew").onclick = () => { if (!confirm("Mevcut proje kapatılsın mı? (Kaydetmediyseniz önce 'Kaydet' ile indirin.)")) return; P = newProject(); buildIndex(); save(); select(P.id); };
+$("#bSave").onclick = () => {
+  const blob = new Blob([JSON.stringify(P, null, 2)], {type:"application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (P.name || "proje").replace(/[^\w\-ğüşıöçĞÜŞİÖÇ ]+/g, "_") + ".json"; a.click(); URL.revokeObjectURL(a.href); toast("Proje indirildi");
+};
+$("#bOpen").onclick = () => $("#fileIn").click();
+$("#fileIn").onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
+  rd.onload = () => { try { const o = JSON.parse(rd.result); if (o.type !== "pr" || !Array.isArray(o.sfs)) throw 0; P = o; buildIndex(); save(); select(P.id); toast("Proje açıldı"); } catch(_) { alert("Geçersiz proje dosyası."); } };
+  rd.readAsText(f); e.target.value = ""; };
+$("#bExample").onclick = () => { if (P.sfs.length && !confirm("Mevcut proje örnek projeyle değiştirilsin mi?")) return; P = exampleProject(); buildIndex(); save(); collapsed = {}; select(P.id); };
+
+$("#bTH").onclick = () => {
+  const have = new Set(P.sfs.map(s => s.thKey).filter(Boolean));
+  const add = TELEHANDLER_SFS.filter(t => !have.has(t.key));
+  if (!add.length) return toast("Telehandler listesindeki tüm Safety Function'lar zaten projede");
+  add.forEach(t => P.sfs.push(telehandlerSF(t, P.sfs.length + 1)));
+  buildIndex(); save(); select(P.id); toast(add.length + " Safety Function eklendi (EN 1459-1 Table 2, PLr girildi)");
+};
+
+/* ---------- Sözlük ---------- */
+$("#glossList").innerHTML = GLOSSARY.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join("");
+$("#glossPL").innerHTML = plTable();
+$("#glossPLReq").innerHTML = plReqTable();
+$("#bGloss").onclick = () => $("#gloss").classList.add("show");
+$("#glossClose").onclick = () => $("#gloss").classList.remove("show");
+$("#gloss").addEventListener("click", e => { if (e.target.id === "gloss") $("#gloss").classList.remove("show"); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#gloss").classList.remove("show"); });
+
+/* ---------- Rapor ---------- */
+$("#bReport").onclick = () => {
+  const R = calcPR();
+  let h = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Rapor – ${esc(P.name)}</title><style>
+  body{font:12px/1.4 "Segoe UI",Arial,sans-serif;color:#111;margin:24px}h1{font-size:20px}h2{font-size:16px;border-bottom:2px solid #1f5fbf;padding-bottom:3px;margin-top:26px}h3{font-size:13px;margin:14px 0 6px}
+  table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #bbb;padding:3px 6px;text-align:left;vertical-align:top}th{background:#eef1f5}
+  .ok{color:#1a8f4a;font-weight:700}.err{color:#c62828;font-weight:700}.warn{color:#a87300}.m li{margin:2px 0}</style></head><body>`;
+  h += `<h1>ISO 13849-1 Değerlendirme Raporu</h1><table><tr><th>Proje</th><td>${esc(P.name)}</td><th>Makine</th><td>${esc(P.machine)}</td></tr><tr><th>Firma</th><td>${esc(P.company)}</td><th>Hazırlayan</th><td>${esc(P.author)}</td></tr><tr><th>Tarih</th><td>${esc(P.date)}</td><th>Durum</th><td class="${R.st === "ok" ? "ok" : R.st === "err" ? "err" : "warn"}">${{ok:"Tamam",warn:"Uyarı var",err:"Hata var",na:"–"}[R.st]}</td></tr></table>${P.desc ? `<p>${esc(P.desc).replace(/\n/g, "<br>")}</p>` : ""}`;
+  h += `<h2>Özet</h2><table><tr><th>Safety Function</th><th>PLr</th><th>PL</th><th>PFHd [1/h]</th><th>Sonuç</th></tr>${P.sfs.map((sf, i) => { const x = R.sf[i]; return `<tr><td>${esc(sf.name)}</td><td>${x.plr || "–"}</td><td>${x.pl || "–"}</td><td>${fmtPFH(x.pfh)}</td><td class="${x.st === "err" ? "err" : "ok"}">${x.st === "err" ? "UYGUN DEĞİL" : "UYGUN"}${x.st === "warn" ? " (uyarı)" : ""}</td></tr>`; }).join("")}</table>`;
+  P.sfs.forEach((sf, i) => { const x = R.sf[i];
+    h += `<h2>${esc(sf.name)}</h2><table><tr><th>Type</th><td>${esc(sf.sftype)}</td><th>Triggering Event</th><td>${esc(sf.trigger)}</td></tr><tr><th>Reaction</th><td>${esc(sf.reaction)}</td><th>Safe State</th><td>${esc(sf.safestate)}</td></tr><tr><th>Operating Mode</th><td>${esc(sf.opmode)}</td><th>Response Time</th><td>${esc(sf.responsetime)}</td></tr>
+      <tr><th>PLr</th><td>${x.plr || "–"} ${sf.plrMode === "graph" ? `(${sf.S || "?"} ${sf.F || "?"} ${sf.P || "?"})` : "(doğrudan)"}</td><th>PL / PFHd</th><td><span class="${x.st === "err" ? "err" : "ok"}">PL ${x.pl || "–"}</span> / ${fmtPFH(x.pfh)}</td></tr></table>${sf.desc ? `<p>${esc(sf.desc).replace(/\n/g, "<br>")}</p>` : ""}${sf.plrDoc ? `<p><b>PLr gerekçesi:</b> ${esc(sf.plrDoc)}</p>` : ""}`;
+    sf.sss.forEach((ss, j) => { const s = x.ss[j];
+      h += `<h3>${esc(ss.name)} <span style="font-weight:400">(${ss.role})</span></h3>`;
+      if (ss.method === "direct") h += `<table><tr><th>Yöntem</th><td>Doğrudan giriş (üretici)</td><th>Üretici</th><td>${esc(ss.manufacturer)}</td></tr><tr><th>PL</th><td>${s.pl || "–"}</td><th>PFHd</th><td>${fmtPFH(s.pfh)}</td></tr></table>`;
+      else {
+        h += `<table><tr><th>Category</th><td>${ss.cat}</td><th>MTTFd</th><td>${fmtY(s.mttfd)} yıl (${mttfLevel(s.mttfd)})</td><th>DCavg</th><td>${fmtPct(s.dcavg)} (${dcLevel(s.dcavg)})</td></tr><tr><th>CCF</th><td>${s.ccf}</td><th>PFHd</th><td>${fmtPFH(s.pfh)}</td><th>PL</th><td>${s.pl || "–"}</td></tr></table>`;
+        h += `<table><tr><th>Channel</th><th>Block</th><th>Element</th><th>Yöntem / veri</th><th>MTTFd [yıl]</th><th>T10d</th><th>DC</th><th>DC measure</th></tr>`;
+        activeChannels(ss).forEach(k => ss.ch[k].blocks.forEach(bl => bl.els.forEach(el => { const er = calcEL(el);
+          const data = {mttfd:`MTTFd ${el.mttfd}`, fit:`${el.fit} FIT`, b10d:`B10d ${el.b10d}, nop ${fmtN(er.nop)}`, b10:`B10 ${el.b10}, RDF ${el.rdf}%, nop ${fmtN(er.nop)}`, lambda:`λ ${el.lambda}, RDF ${el.rdf}%`, mttf:`MTTF ${el.mttf}, RDF ${el.rdf}%`, fe:"Fault Exclusion"}[el.mode];
+          h += `<tr><td>${chName(k)}</td><td>${esc(bl.name)}</td><td>${esc(el.name)}${el.manufacturer ? `<br><small>${esc(el.manufacturer)} ${esc(el.partno)}</small>` : ""}</td><td>${esc(data)}</td><td>${fmtY(er.mttfd)}</td><td>${fmtY(er.t10d)}</td><td>${k === "te" ? "–" : fmtPct(er.dc)}</td><td>${esc(el.dcMeasure)}</td></tr>`; })));
+        h += `</table>`;
+        if (CAT_INFO[ss.cat].ccf) h += `<p><b>CCF measures:</b> ${ss.ccfMode === "direct" ? "Doğrudan puan " + esc(ss.ccfDirect) : CCF_MEASURES.filter(m => ss.ccf[m.id]).map(m => `${esc(m.grp)} – ${esc(m.t)} (${m.pts})`).join("; ") || "–"}</p>`;
+      }
+      const ms = [...s.errors.map(t => `<li class="err">${esc(t)}</li>`), ...s.warns.map(t => `<li class="warn">${esc(t)}</li>`)];
+      if (ms.length) h += `<ul class="m">${ms.join("")}</ul>`;
+    });
+    const life = lifeList(sf); if (life.length) h += `<h3>Değişim planı gereken bileşenler (T10d / Mission Time &lt; 20 yıl)</h3><table><tr><th>Element</th><th>Konum</th><th>T10d</th><th>Mission Time</th></tr>${life.map(l => `<tr><td>${esc(l.name)}</td><td>${esc(l.path)}</td><td>${fmtY(l.t10d)}</td><td>${l.mission}</td></tr>`).join("")}</table>`;
+    const ms = [...x.errors.map(t => `<li class="err">${esc(t)}</li>`)]; if (ms.length) h += `<h3>Hatalar</h3><ul class="m">${ms.join("")}</ul>`;
+  });
+  h += `<p style="margin-top:30px;color:#666">PFHd değerleri ISO 13849-1:2023 Table K.1 (simplified method, 20 yıl Mission Time varsayımı) ile belirlenmiştir.</p></body></html>`;
+  const w = window.open("", "_blank"); if (!w) return alert("Açılır pencere engellendi."); w.document.write(h); w.document.close();
+};
+
+/* =====================================================================
+   ÖRNEK PROJE – Telehandler (değerler örnektir)
+   ===================================================================== */
+function exampleProject(){
+  const p = newProject();
+  Object.assign(p, {name:"Telehandler – Örnek Safety Function'lar", machine:"Teleskopik yükleyici (örnek)", author:"", company:"",
+    desc:"ÖRNEK proje. SF1 ve SF2 tam hesaplanmış örneklerdir; bileşen verileri yalnızca gösterim amaçlıdır. SF1 (LLMC) EN 1459-1 Table 2'de yer almaz, PLr'si örnek risk graph ile seçilmiştir. SF2 ve sonrası EN 1459-1 Table 2'deki Safety Function'lardır; PLr değerleri tablodan girilmiştir. SF3 ve sonrasındaki Subsystem'ler ve bileşen verileri TAHMİNİDİR (tipik mimari ve Table C.1 / tipik B10d değerleri) – kendi tasarımınız ve üretici verileriyle değiştirin."});
+  const mkEl = (o) => Object.assign(newEL(1), o);
+  const mkBl = (name, els) => Object.assign(newBL(1), {name, els});
+  const sf1 = Object.assign(newSF(1), {name:"SF1 – Load Moment Control (LLMC) – devrilme yönündeki hareketlerin kesilmesi", sftype:"Load moment limitation",
+    trigger:"Yük momenti eşik değeri aşıyor", reaction:"Bom uzatma/indirme hareketleri kesilir, uyarı verilir", safestate:"Momenti artıran hareketler durdurulmuş", opmode:"Normal çalışma", responsetime:"≤ 300 ms",
+    S:"S2", F:"F1", P:"P2", plrDoc:"Örnek – kendi risk değerlendirmenize göre güncelleyin."});
+  const s1 = Object.assign(newSS(1), {name:"I – Load cell'ler (arka aks, 2 adet)", role:"I", cat:"3", ccf:{sep:true, prot:true, wtc:true, fmea:true, emc:true, env:true}, catReq:{"3":{0:true,1:true,2:true,3:true}}});
+  s1.ch.c1.blocks = [mkBl("Load cell 1", [mkEl({name:"Load cell / strain gauge 1", mode:"mttfd", mttfd:60, dc:90, dcMeasure:"Cross monitoring without dynamic test (iki sensör karşılaştırması)"})])];
+  s1.ch.c2.blocks = [mkBl("Load cell 2", [mkEl({name:"Load cell / strain gauge 2", mode:"mttfd", mttfd:60, dc:90, dcMeasure:"Cross monitoring without dynamic test (iki sensör karşılaştırması)"})])];
+  const s2 = Object.assign(newSS(2), {name:"L – Safety controller", role:"L", method:"direct", directPL:"d", directPFH:"2.5E-8", directCat:"3", manufacturer:"(üretici veri föyü)"});
+  const s3 = Object.assign(newSS(3), {name:"O – Hidrolik shut-off valfleri (2 Channel)", role:"O", cat:"3", ccf:{sep:true, prot:true, wtc:true, fmea:true, emc:true, env:true}, catReq:{"3":{0:true,1:true,2:true,3:true}}});
+  s3.ch.c1.blocks = [mkBl("Shut-off valve 1", [mkEl({name:"Solenoid shut-off valve 1", mode:"mttfd", mttfd:150, dc:60, dcMeasure:"Fault detection by the process", doc:"Typical value: ISO 13849-1 Table C.1 – Hydraulic components"})])];
+  s3.ch.c2.blocks = [mkBl("Ana kumanda valfi", [mkEl({name:"Proportional directional valve (orta konum)", mode:"mttfd", mttfd:150, dc:60, dcMeasure:"Fault detection by the process", doc:"Typical value: ISO 13849-1 Table C.1"})])];
+  sf1.sss = [s1, s2, s3];
+  const sf2 = telehandlerSF(TELEHANDLER_SFS.find(t => t.key === "t425a"), 2);
+  Object.assign(sf2, {trigger:"Seat switch operatör yok bildiriyor", reaction:"Sürüş tahriki (powered travel) devre dışı", desc:"Örnek çözüm: seat switch + safety controller + pilot cut-off valf."});
+  const t1 = Object.assign(newSS(1), {name:"I – Seat switch", role:"I", cat:"1", catReq:{"1":{0:true,1:true,2:true}}});
+  t1.ch.c1.blocks = [mkBl("Seat switch", [mkEl({name:"Seat micro switch", mode:"b10d", b10d:1000000, dop:250, hop:8, tcycle:600})])];
+  const t2 = Object.assign(newSS(2), {name:"L – Safety controller", role:"L", method:"direct", directPL:"d", directPFH:"2.5E-8"});
+  const t3 = Object.assign(newSS(3), {name:"O – Pilot pressure cut-off valve", role:"O", cat:"1", catReq:{"1":{0:true,1:true,2:true}}});
+  t3.ch.c1.blocks = [mkBl("Pilot cut-off", [mkEl({name:"Pilot pressure cut-off solenoid", mode:"mttfd", mttfd:150})])];
+  sf2.sss = [t1, t2, t3];
+  sf1.thKey = "llmc";
+  p.sfs = [sf1, sf2];
+  // Telehandler listesindeki diğer Safety Function'lar (şablon – Subsystem ve PLr girilecek)
+  TELEHANDLER_SFS.filter(t => t.key !== "t425a").forEach(t => p.sfs.push(telehandlerSF(t, p.sfs.length + 1)));
+  return p;
+}
+
+/* =====================================================================
+   BAŞLAT
+   ===================================================================== */
+P = load() || newProject();
+buildIndex(); sel = P.id; renderTree(); renderEditor();
+</script>
+</body>
+</html>

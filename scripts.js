@@ -91,6 +91,11 @@ const toolDescriptions = {
         title: "Motor Devir Analizi",
         description: "Prototip CAN kayıtlarında rölanti, kısmi yük, transient ve tam yük süreleri, devir/tork/yakıt istatistikleri",
         category: "engineering"
+    ,
+    "pl_calculator": {
+        title: "PL Hesaplayıcı (ISO 13849-1)",
+        description: "Safety Function / Subsystem / Channel yapısıyla PLr ve ulaşılan PL hesabı; Table K.1, CCF, DCavg, rapor (telehandler örnekli)",
+        category: "engineering"
     }
 };
 
