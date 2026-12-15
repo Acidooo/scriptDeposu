@@ -2,6 +2,14 @@
 
 Sürüm numarası sayfanın üstünde, başlığın altında görünür. Her yayında küçük sürüm bir artar (v1.0 → v1.1 …).
 
+## v1.2 · 15.12.2026
+- Paralellik seçenekleri bağımsız bir kontrolle gözden geçirildi, sayılar doğrulandı.
+- Düzeltme: "geri yatırma payı" yazan değer aslında tepede kalan öne yatırma payıydı; etiketler düzeltildi.
+- Kaydırıcı tablosuna eklenenler: başta çatal 10° gerideyken kayma, tepeden indirirken kayma, yerde öne ve geri yatırma açıları.
+- Yeni notlar: taşıyıcı aralığının ~26° geriye kayması, çatal yatık başlarken kayma, hidrolik (alan farkı ve sızıntı) kayması, saha testi önerisi.
+- Tabloya "D1 kaydırma + 80/40 + 140/70" satırı eklendi; en iyi nokta 103 mm.
+- D1'i 103 mm kaydırmayı gösteren çizim eklendi (kapalı bölme).
+
 ## v1.1 · 15.12.2026
 - Yeni bölüm "Paralellik seçenekleri": standart silindir çaplarıyla çatal paralelliğini koruma yolları ve toplam kayma karşılaştırma tablosu.
 - D1 pimini E etrafında kaydırmak için kaydırıcı: kayma grafiği, tilt boyu aralığı, stroke payları ve en yüksek tilt basıncı canlı.
