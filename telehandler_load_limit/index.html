@@ -68,8 +68,8 @@ th{font-weight:600;font-size:14px;color:var(--mut)}
 td.d{color:var(--red)}
 .lcbar{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin:10px 0 12px}
 .lcm select{font:inherit;font-size:15px;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
-.lcwrap{position:relative;max-width:900px}
-#lcChart{width:100%;height:clamp(440px,62vw,720px);display:block;touch-action:none}
+.lcgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px 26px}@media (max-width:900px){.lcgrid{grid-template-columns:1fr}}.lcwrap{position:relative;min-width:0}.lch{margin:0 0 4px;font-size:17px;color:var(--mut)}.lch .lcuse{display:none}.lch.on{color:var(--ink)}.lch.on .lcuse{display:inline;font-weight:400;font-size:14px;color:var(--ok)}
+.lcsvg{width:100%;aspect-ratio:6/7;display:block;touch-action:none}
 .lctip{position:absolute;pointer-events:none;background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;line-height:1.45;white-space:nowrap;box-shadow:0 2px 8px #0002}
 .limnow{font-size:16px;margin:6px 0 14px}.limnow b{font-size:20px}
 .redtxt{color:var(--red)}
@@ -268,13 +268,11 @@ svg text{font-family:Literata,Georgia,serif}
 </div></section>
 <section class="band" id="loadchart" style="background:var(--panel)"><div class="wrap">
   <h2 data-t="hLC">Load chart</h2>
-  <p class="small mut" data-t="pLC">Where the fork point F can go, and how much load it can hold there, in the selected mode. Reach is measured forward from the front face of the front tyre (600 mm in front of the front axle); height from the ground. The lines from the left edge are boom angles. Each band shows the largest load in the list that the machine holds there without tipping; the red area tips even with the smallest one. Move the sliders to move the dot, or point at the chart to read a position.</p>
-  <p class="small" style="color:var(--red)" data-t="pLC2">Published load charts show rated capacity, which keeps a stability margin below the tipping load and uses a standard load centre (often 500 mm from the fork heel). This chart shows the model's tipping load with the load at point F, so with the margin at 100% it reads higher than a published chart.</p>
+  <p class="small" style="color:var(--red);max-width:none" data-t="pLC2">Published load charts show rated capacity, which keeps a stability margin below the tipping load and uses a standard load centre (often 500 mm from the fork heel). This chart shows the model's tipping load with the load at point F, so with the margin at 100% it reads higher than a published chart.</p>
   <div class="lcbar">
-    <div class="seg" role="group" aria-label="Support"><button id="lcT" data-t="lcT">On tyres</button><button id="lcS" data-t="lcS">On stabilizers</button></div>
     <label class="lcm"><span data-t="lcM">Load shown</span> <select id="lcF"><option value="1" data-t="lcF1">Tipping load (100%)</option><option value="0.9">90%</option><option value="0.8">80%</option><option value="0.75">75%</option></select></label>
   </div>
-  <div class="lcwrap"><svg id="lcChart" role="img" aria-label="Load chart"></svg><div id="lcTip" class="lctip" hidden></div></div>
+  <div class="lcgrid"><div class="lcwrap"><h3 class="lch" id="lchT"><span data-t="lcT">On tyres</span><span class="lcuse" data-t="lcUse"> (in use)</span></h3><svg id="lcChartT" class="lcsvg" role="img" aria-label="Load chart on tyres"></svg><div class="lctip" hidden></div></div><div class="lcwrap"><h3 class="lch" id="lchS"><span data-t="lcS">On stabilizers</span><span class="lcuse" data-t="lcUse"> (in use)</span></h3><svg id="lcChartS" class="lcsvg" role="img" aria-label="Load chart on stabilizers"></svg><div class="lctip" hidden></div></div></div>
   <p id="lcNow" class="small"></p>
 </div></section>
 <section class="band" id="forces"><div class="wrap grid2">
@@ -618,7 +616,7 @@ const TRS = {
   hOther:'Diğer bulgular (sadece not, hesabı değiştirmez)',
   hFork:'Bom açısına göre çatal açısı', pFork:'Kaldırmada (K9 kolu) ve indirmede (K10 kolu) çatalın zeminle açısı, teleskop seçili konumda. Pozitif = öne eğilme (tablodaki "Dumping").',
   hIdeal:'Kompanzasyon devresinden beklenen',
-  nLim:'Devrilme sınırı', nLC:'Yük diyagramı', hLC:'Yük diyagramı', pLC:'Çatal noktası F nereye gidebilir ve orada ne kadar yük tutabilir, seçili modda. Menzil ön tekerin ön yüzünden (ön aksın 600 mm önü) ileri doğru, yükseklik zeminden ölçülür. Sol kenardan gelen çizgiler bom açılarıdır. Her bant, listedeki yüklerden makinenin orada devrilmeden tutabileceği en büyüğünü gösterir; kırmızı alan en küçük yükle bile devrilir. Noktayı kaydırma çubuklarıyla taşıyabilir, grafiğin üstüne gelerek bir konumu okuyabilirsin.', pLC2:'Üretici yük diyagramları anma kapasitesini gösterir: devrilme yükünün altında bir emniyet payı bırakır ve standart bir yük merkezi (çoğunlukla çatal topuğundan 500 mm) kullanır. Bu diyagram modelin F noktasındaki devrilme yükünü gösterir; pay %100 iken üretici diyagramından yüksek okunur.', lcT:'Tekerler üzerinde', lcS:'Ayaklar üzerinde', lcM:'Gösterilen yük', lcF1:'Devrilme yükü (%100)', hLim:'Devrilme sınırı', pLim:'Her bom açısında, makine çataldaki ekstra yükle (B58) devrilmeden önce teleskopun en fazla ne kadar açılabileceği, seçili modda. Yük F çatal noktasında; dinamik etkiler ve eğimli zemin dahil değil. Taralı alan, kullanılan ayak durumu için devrilme bölgesi; nokta makinenin şu anki konumu.', hTip:'Teleskop stroke değerine göre devrilme yükü', pTip:'Mevcut bom açısı ve tilt boyunda B86:C124 stroke tablosu. Yük F çatal noktasında. 12 000 kg üzeri kırpıldı.',
+  nLim:'Devrilme sınırı', nLC:'Yük diyagramı', hLC:'Yük diyagramı', pLC:'Çatal noktası F nereye gidebilir ve orada ne kadar yük tutabilir, seçili modda. Menzil ön tekerin ön yüzünden (ön aksın 600 mm önü) ileri doğru, yükseklik zeminden ölçülür. Sol kenardan gelen çizgiler bom açılarıdır. Her bant, listedeki yüklerden makinenin orada devrilmeden tutabileceği en büyüğünü gösterir; kırmızı alan en küçük yükle bile devrilir. Noktayı kaydırma çubuklarıyla taşıyabilir, grafiğin üstüne gelerek bir konumu okuyabilirsin.', pLC2:'Üretici yük diyagramları anma kapasitesini gösterir: devrilme yükünün altında bir emniyet payı bırakır ve standart bir yük merkezi (çoğunlukla çatal topuğundan 500 mm) kullanır. Bu diyagram modelin F noktasındaki devrilme yükünü gösterir; pay %100 iken üretici diyagramından yüksek okunur.', lcT:'Tekerler üzerinde', lcS:'Ayaklar üzerinde', lcUse:' (kullanımda)', lcM:'Gösterilen yük', lcF1:'Devrilme yükü (%100)', hLim:'Devrilme sınırı', pLim:'Her bom açısında, makine çataldaki ekstra yükle (B58) devrilmeden önce teleskopun en fazla ne kadar açılabileceği, seçili modda. Yük F çatal noktasında; dinamik etkiler ve eğimli zemin dahil değil. Taralı alan, kullanılan ayak durumu için devrilme bölgesi; nokta makinenin şu anki konumu.', hTip:'Teleskop stroke değerine göre devrilme yükü', pTip:'Mevcut bom açısı ve tilt boyunda B86:C124 stroke tablosu. Yük F çatal noktasında. 12 000 kg üzeri kırpıldı.',
   hForce:'Kuvvetler ve basınçlar', pForce:'Pim kuvvetleri şasiye etkiyen kuvvetlerdir, +x arkaya doğru (çizimde sağ), +y yukarı. "Excel\'deki gibi" modunda işaretler tablonun kendi işaretleridir.',
   hStress:'Bom gerilmesi', pStress:'İki modda da aynı formüller (bulgulara bakın: moment kolları kaba ve pimdeki kesit kritik kesit değil).',
   hIn:'Tüm girdiler', pIn:'Varsayılanlar dosyadaki değerlerdir. Değişiklikler bu tarayıcıda saklanır. Tablodaki formüllü girdiler (örneğin kabin 649+75) sonuç değeriyle girilmiştir.',
@@ -817,7 +815,7 @@ function renderLimit(flags, o) {
 
 // load chart: fork point F envelope over boom and telescope, banded by the load it can hold before tipping
 const LC_TH = [400, 600, 900, 1200, 1600, 2000, 2500, 3000, 4000];
-let lcSup = null, lcKey = '', lcGrid = {};
+let lcKey = '', lcGrid = {};
 function lcCompute(flags, st) {
   const base = Object.assign({}, inp); delete base.B28; delete base.B29; delete base.stabilizers; delete base.B58;
   const key = JSON.stringify([base, flags]); if (key !== lcKey) { lcKey = key; lcGrid = {}; }
@@ -830,13 +828,18 @@ function lcCompute(flags, st) {
   return (lcGrid[st] = g);
 }
 function renderLC(flags, o) {
-  const svg = $('lcChart'); if (!svg) return;
-  const st = lcSup === null ? inp.stabilizers : lcSup, fac = +$('lcF').value || 1;
-  $('lcT').setAttribute('aria-pressed', !st); $('lcS').setAttribute('aria-pressed', st);
-  const G = lcCompute(flags, st), NA = G.length - 1, NS = G[0].length - 1, all = G.flat();
+  if (!$('lcChartT')) return;
+  const GT = lcCompute(flags, false), GS = lcCompute(flags, true), both = GT.flat().concat(GS.flat());
+  const ext = [Math.ceil(Math.max(...both.map(p => p.x)) + 1.2), Math.ceil(Math.max(...both.map(p => p.y)) + 0.6)];
+  $('lchT').classList.toggle('on', !inp.stabilizers); $('lchS').classList.toggle('on', !!inp.stabilizers);
+  renderLCOne($('lcChartT'), false, GT, ext, flags, o); renderLCOne($('lcChartS'), true, GS, ext, flags, o);
+}
+function renderLCOne(svg, st, G, ext, flags, o) {
+  const fac = +$('lcF').value || 1, active = !!inp.stabilizers === st;
+  const NA = G.length - 1, NS = G[0].length - 1, all = G.flat();
   const W = svg.clientWidth || 700, H = svg.clientHeight || 600, pl = 58, pr = 20, pt = 16, pb = 48;
   // rx0 = far reach (left edge), rx1 = behind the tyre (right edge): reach grows to the left, machine on the right
-  const rx0 = Math.ceil(Math.max(...all.map(p => p.x)) + 1.2), rx1 = -2, ry0 = -1, ry1 = Math.ceil(Math.max(...all.map(p => p.y)) + 0.6);
+  const rx0 = ext[0], rx1 = -2, ry0 = -1, ry1 = ext[1];
   const k = Math.min((W - pl - pr) / (rx0 - rx1), (H - pt - pb) / (ry1 - ry0)), xr = W - pr - ((W - pl - pr) - (rx0 - rx1) * k) / 2;
   const X = x => xr - (x - rx1) * k, Y = y => H - pb - (y - ry0) * k;
   const zone = c => { const v = c * fac; let z = 0; while (z < LC_TH.length && v >= LC_TH[z]) z++; return z; };
@@ -874,14 +877,14 @@ function renderLC(flags, o) {
   // current position (only when the chart shows the support in use)
   const cx = -(inp.frontAxle + 600) - o.Flift[0], cy = o.Flift[1] + 1728, okNow = !(o.B43 * fac < inp.B58);
   const okHere = !(M.compute(Object.assign({}, inp, { stabilizers: st }), flags).B43 * fac < inp.B58);
-  s += `<circle cx="${X(cx / 1000)}" cy="${Y(cy / 1000)}" r="7.5" fill="${okHere ? css('ok') : css('red')}" stroke="${css('bg')}" stroke-width="2.5"/>`;
+  s += active ? `<circle cx="${X(cx / 1000)}" cy="${Y(cy / 1000)}" r="7.5" fill="${okHere ? css('ok') : css('red')}" stroke="${css('bg')}" stroke-width="2.5"/>` : `<circle cx="${X(cx / 1000)}" cy="${Y(cy / 1000)}" r="6" fill="${css('bg')}" stroke="${okHere ? css('ok') : css('red')}" stroke-width="2.5"/>`;
   svg.innerHTML = s;
   const capTxt = c => c === Infinity ? T('no tipping') : nf(c * fac) + ' kg';
-  $('lcNow').innerHTML = `${T('Current position')}: ${T('Reach')} ${nf(cx / 1000, 2)} m, ${T('Height')} ${nf(cy / 1000, 2)} m, ${T('Load it can hold')} <b style="color:${okNow ? 'var(--ok)' : 'var(--red)'}">${capTxt(o.B43)}</b> (${T('Current load')} ${nf(inp.B58)} kg)`;
+  if (active) $('lcNow').innerHTML = `${T('Current position')}: ${T('Reach')} ${nf(cx / 1000, 2)} m, ${T('Height')} ${nf(cy / 1000, 2)} m, ${T('Load it can hold')} <b style="color:${okNow ? 'var(--ok)' : 'var(--red)'}">${capTxt(o.B43)}</b> (${T('Current load')} ${nf(inp.B58)} kg)`;
   svg._lc = { G, X, Y, k, capTxt };
 }
 function lcHover(ev) {
-  const svg = $('lcChart'), d = svg._lc, tip = $('lcTip'); if (!d) return;
+  const svg = ev.currentTarget, d = svg._lc, tip = svg.nextElementSibling; if (!d) return;
   const r = svg.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top; let best = null, bd = 1e9;
   for (const row of d.G) for (const p of row) { const dd = (d.X(p.x) - px) ** 2 + (d.Y(p.y) - py) ** 2; if (dd < bd) { bd = dd; best = p; } }
   if (!best || bd > (0.45 * d.k) ** 2) { tip.hidden = true; return; }
@@ -1125,7 +1128,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'iStab' || t.id === 'dStab') { inp.stabilizers = t.checked; lcSup = null; }
+  if (t.id === 'iStab' || t.id === 'dStab') { inp.stabilizers = t.checked; }
   else if (t.id === 'in_src') inp.liftResSource = t.value;
   else if (t.id === 'cmpOnly') { renderCmp(); return; }
   else if (t.dataset.fx) flags[t.dataset.fx] = t.checked;
@@ -1134,9 +1137,9 @@ document.addEventListener('change', e => {
 });
 $('vCalc').onclick = () => setView(false);
 $('vCmp').onclick = () => setView(true);
-$('lcT').onclick = () => { lcSup = false; render(); }; $('lcS').onclick = () => { lcSup = true; render(); };
+
 $('lcF').onchange = () => render();
-$('lcChart').addEventListener('pointermove', lcHover); $('lcChart').addEventListener('pointerleave', () => { $('lcTip').hidden = true; });
+document.querySelectorAll('.lcsvg').forEach(el => { el.addEventListener('pointermove', lcHover); el.addEventListener('pointerleave', () => { el.nextElementSibling.hidden = true; }); });
 $('lTR').onclick = () => setLang('tr');
 $('lEN').onclick = () => setLang('en');
 $('mXL').onclick = () => { flags = {}; render(); };
