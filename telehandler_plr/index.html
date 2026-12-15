@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telehandler safety requirements</title>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE formal: a control software safety requirements specification
+   IDEA an engineering specification issued for review, with document control block
+   PICTURE the requirement tables themselves, ruled and numbered
+   COLOUR white, black, one sober blue for headings and IDs
+   TYPE IBM Plex Sans throughout
+   LAYOUT single column up to 1040px: document block, sections, requirement tables, parameter table */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#111418,#e8eaed);--mute:light-dark(#555b63,#a2a8b0);--line:light-dark(#cfd4da,#353a41);--head:light-dark(#f3f5f7,#1b1f24);--blue:light-dark(#1f4e8c,#8db4e8);--prop:light-dark(#8a5a00,#e2b34d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.page{max-width:1040px;margin:0 auto;padding:clamp(24px,4vw,56px) max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,40px);line-height:1.1;letter-spacing:-.01em;margin:0 0 6px;font-weight:700}
+.sub{font-size:18px;color:var(--mute);margin:0 0 24px}
+h2{font-size:22px;line-height:1.2;margin:40px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--ink);color:var(--ink)}
+h3{font-size:17px;margin:28px 0 8px;color:var(--blue)}
+p{margin:0 0 12px;max-width:72ch}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--head);font-weight:600}
+.meta th{width:12em}
+.id{font-weight:600;color:var(--blue);white-space:nowrap}
+.ty{white-space:nowrap}
+td ul{margin:0;padding-left:18px}
+td li+li{margin-top:2px}
+.pv{font-weight:600;white-space:nowrap}
+.pp{font-weight:600;white-space:nowrap;color:var(--prop);border-bottom:1.5px dashed var(--prop)}
+.nt{display:block;margin-top:6px;font-size:14px;color:var(--mute)}
+ol.prio{margin:0;padding-left:22px}
+ol.prio li{padding:2px 0}
+dl.def{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 20px;margin:0}
+dl.def dt{font-weight:600}
+dl.def dd{margin:0}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;margin:24px 0 8px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px}
+.toc a{color:var(--blue);text-decoration:none}
+.toc a:hover{text-decoration:underline}
+.tools{display:flex;justify-content:flex-end;margin:16px 0 0}
+button{font:500 15px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--ink);border-radius:4px;padding:0 16px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.scroll{overflow-x:auto}
+.foot{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--mute);max-width:none}
+@media(max-width:600px){table{font-size:14px}th,td{padding:6px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-size:13px;color:var(--mute);font-weight:600}.meta th{width:8em}dl.def{grid-template-columns:minmax(0,1fr)}dl.def dd{margin-bottom:8px}}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Control Software Safety Requirements</h1>
+  <p class="sub">Telescopic handler, 18 m lift height, 4,000 kg capacity</p>
+
+  <div class="scroll">
+  <table class="meta">
+    <tr><th>Document status</th><td>Draft for review</td></tr>
+    <tr><th>Revision</th><td>A, 7 December 2026</td></tr>
+    <tr><th>Machine</th><td>Non-slewing variable-reach truck, 18 m lift height, 4,000 kg rated capacity, 12,500 kg gross mass</td></tr>
+    <tr><th>Controller</th><td>Mobile hydraulic controller, target performance level PL d</td></tr>
+    <tr><th>Interfaces</th><td>Joystick, keypad and touch display on CAN; start button wired directly to the engine ECU (crank signal); seat presence sensor wired to the controller; engine ECU (decides cranking and fuel pressure); transmission 6 forward / 3 reverse, solenoids driven by the controller</td></tr>
+    <tr><th>Reference standards</th><td>EN 1459-1 (Table 2), EN 15000, EN ISO 13849-1, EN ISO 13850</td></tr>
+  </table>
+  </div>
+
+  <nav class="toc" aria-label="Contents" id="toc"></nav>
+
+  <h2 id="s1">1. Scope</h2>
+  <p>This document specifies the safety-related functions to be implemented in the machine control software. Each requirement states a condition and the response the control system shall produce. Hydraulic service braking is mechanical and outside the scope of the software.</p>
+
+  <h2 id="s2">2. Order of precedence</h2>
+  <p>The control system shall evaluate all inputs before writing any output. Where requirements conflict, the higher item in the following list shall take precedence.</p>
+  <ol class="prio">
+    <li>Emergency stop</li>
+    <li>Fault reaction</li>
+    <li>Operator presence</li>
+    <li>Parking brake</li>
+    <li>Hydraulic lock</li>
+    <li>Load moment limitation</li>
+    <li>Speed and gear limits</li>
+    <li>Operator request</li>
+  </ol>
+
+  <h2 id="s3">3. Definitions</h2>
+  <dl class="def">
+    <dt>Safe state</dt><dd>Transmission in neutral, parking brake applied, all boom, tilt and auxiliary valves de-energised, engine at idle speed (800 rpm).</dd>
+    <dt>Stop</dt><dd>Requirement that removes motion or energy.</dd>
+    <dt>Limit</dt><dd>Requirement that restricts speed, gear or function, or issues a warning.</dd>
+    <dt>Precondition</dt><dd>Condition that shall be satisfied before a function is enabled.</dd>
+    <dt>Function</dt><dd>Normal operating behaviour.</dd>
+    <dt><span class="pv">Confirmed value</span></dt><dd>Parameter specified by the machine manufacturer.</dd>
+    <dt><span class="pp">Proposed value</span></dt><dd>Parameter proposed for review; to be confirmed or amended.</dd>
+  </dl>
+
+  <h2 id="s4">4. Requirements</h2>
+  <div id="reqs"></div>
+
+  <h2 id="s5">5. Parameters</h2>
+  <div class="scroll">
+  <table class="stack" id="params">
+    <thead><tr><th>Parameter</th><th>Value</th><th>Status</th><th>Requirement</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  </div>
+
+  <div class="tools"><button type="button" id="copy">Copy requirements as plain text</button></div>
+
+  <p class="foot">PL values for individual functions are to be taken from EN 1459-1 Table 2 and, for load moment limitation, from EN 15000. The emergency stop circuit shall be hardwired.</p>
+</div>
+
+<script>
+{
+const C = t => '<span class="pv">' + t + '</span>', P = t => '<span class="pp">' + t + '</span>';
+const G = [
+  ['start', '4.1 Start and stop'],
+  ['op', '4.2 Operator presence'],
+  ['eng', '4.3 Engine speed'],
+  ['trav', '4.4 Travel and parking brake'],
+  ['hyd', '4.5 Hydraulic functions'],
+  ['lm', '4.6 Load moment indication and limitation'],
+  ['steer', '4.7 Steering and drive mode'],
+  ['flt', '4.8 Fault reaction']
+];
+const R = [
+  ['start', 'Stop', 'The emergency stop is actuated, in any operating state.', ['The engine ECU shall cut fuel.', 'A hardwired contact shall de-energise the starter relay and remove supply to the boom valves and the parking brake release.', 'The transmission shall be in neutral.'], 'A second contact shall be monitored by the controller for diagnosis.'],
+  ['start', 'Precondition', 'The machine is powered up.', ['The hydraulic lock shall be active, the parking brake applied and the transmission in neutral.', 'No output shall be enabled until the direction lever is in neutral, the joystick is centred and the self-test has passed.']],
+  ['start', 'Precondition', 'The engine is being started.', ['The controller shall keep the transmission in neutral and all boom valves de-energised until the engine ECU reports that the engine is running.'], 'The start button sends the crank signal directly to the engine ECU. Cranking, starter control and fuel pressure checks are decided by the ECU and are outside the scope of this software.'],
+  ['start', 'Stop', 'The engine stops.', ['The transmission shall go to neutral.', 'The parking brake shall apply and the hydraulic lock shall activate.']],
+  ['op', 'Stop', 'The seat presence sensor reads unoccupied for more than ' + C('3 s') + '.', ['The transmission shall go to neutral.', 'The hydraulic lock shall activate.', 'If the parking brake is released, an audible warning shall sound.']],
+  ['op', 'Precondition', 'The seat is occupied again.', ['Travel shall be enabled only after the direction lever has passed through neutral.', 'Hydraulic functions shall remain locked until unlocked on the keypad with the joystick centred.']],
+  ['eng', 'Function', 'A hydraulic control is actuated, the hydraulic lock is inactive and the direction lever is in neutral.', ['The engine speed shall rise to ' + C('1300 rpm') + '.']],
+  ['eng', 'Limit', 'The direction lever is in forward or reverse.', ['Hydraulic controls shall not raise the engine speed.', 'Engine speed shall be governed by the accelerator pedal.']],
+  ['eng', 'Function', 'All hydraulic controls are released.', ['After ' + C('3 s') + ', the engine speed shall ramp down to ' + C('800 rpm') + '.']],
+  ['trav', 'Stop', 'The parking brake is applied from the keypad, or supply to its solenoid is lost.', ['The transmission shall be held in neutral.'], 'The parking brake is spring-applied and acts on the front axle.'],
+  ['trav', 'Precondition', 'Release of the parking brake is requested from the keypad.', ['The parking brake shall be released only when the engine is running and the seat is occupied.', 'Otherwise the brake shall remain applied and the reason shall be shown on the display.']],
+  ['trav', 'Limit', 'A change between forward and reverse is requested.', ['The change shall be permitted only below ' + P('5 km/h') + '.', 'Above this speed the transmission shall remain in neutral until the speed falls below the limit.']],
+  ['trav', 'Limit', 'The machine is travelling.', ['The selected gear shall not exceed the lowest applicable limit: normal steering ' + C('gear 4 or Auto') + '; crab mode ' + C('gear 3') + '; circle mode ' + C('gear 1') + '; boom angle above ' + P('15°') + ' ' + P('gear 2') + '; load moment at or above ' + P('90%') + ' ' + P('gear 1') + '.']],
+  ['trav', 'Stop', 'The direction lever signal is implausible or missing.', ['The transmission shall go to neutral and a fault shall be displayed.']],
+  ['hyd', 'Stop', 'The hydraulic lock is active or the seat is unoccupied.', ['All boom, tilt and auxiliary valves shall be de-energised.']],
+  ['hyd', 'Precondition', 'Unlocking of the hydraulics is requested from the keypad.', ['The hydraulic lock shall be released only with the joystick centred.']],
+  ['hyd', 'Stop', 'The joystick sensor channels disagree, or the joystick CAN message is absent for more than ' + P('100 ms') + '.', ['The affected function shall stop and a fault shall be displayed.']],
+  ['lm', 'Limit', 'The load moment reaches ' + P('90%') + ' of rated.', ['An amber indicator and an audible warning shall be given.', 'The maximum gear shall be limited to 1.']],
+  ['lm', 'Stop', 'The load moment reaches ' + C('100%') + ' of rated.', ['Boom extend, boom lower and fork tilt forward shall be blocked.', 'Boom retract, boom raise and fork tilt back shall remain available.']],
+  ['lm', 'Stop', 'The two load cells differ by more than ' + P('10%') + ', or a load moment sensor fails.', ['The control system shall respond as at 100% load moment until the fault is cleared.']],
+  ['lm', 'Limit', 'The service override switch is operated.', ['Movements shall run at reduced speed for no longer than ' + P('30 s') + '.', 'Each use shall be recorded in the event log.']],
+  ['steer', 'Precondition', 'A change of steering mode is requested on the display.', ['The change shall be accepted only below ' + P('1 km/h') + ' with the direction lever in neutral.', 'The mode shall switch only after the alignment sensors confirm that the wheels are straight.']],
+  ['steer', 'Limit', 'Steering valve feedback does not match the selected mode.', ['The previous mode shall be retained, the maximum gear limited to 1 and a fault displayed.']],
+  ['steer', 'Limit', 'A change between 2WD and 4WD is requested.', ['The change shall be permitted only below ' + P('2 km/h') + '.', 'Crab mode and circle mode shall always use 4WD.']],
+  ['flt', 'Stop', 'A sensor, valve, brake feedback or CAN message fault is detected.', ['The control system shall enter the safe state.', 'The steering mode shall remain unchanged.', 'Normal operation shall resume only after the fault is cleared and the machine is powered off and on.']],
+  ['flt', 'Stop', 'The controller watchdog is not served.', ['An external relay shall remove supply to the valves and to the parking brake release.']]
+];
+const PAR = [
+  ['Seat unoccupied delay', '3 s', 1, 5],
+  ['Hydraulic engine speed', '1300 rpm', 1, 7],
+  ['Idle engine speed', '800 rpm', 1, 9],
+  ['Return-to-idle delay', '3 s', 1, 9],
+  ['Maximum gear, crab mode', '3', 1, 13],
+  ['Maximum gear, circle mode', '1', 1, 13],
+  ['Direction change speed limit', '5 km/h', 0, 12],
+  ['Boom angle for gear limit', '15°', 0, 13],
+  ['Maximum gear, boom raised', '2', 0, 13],
+  ['Joystick CAN timeout', '100 ms', 0, 17],
+  ['Load moment warning level', '90%', 0, 18],
+  ['Load cell deviation limit', '10%', 0, 20],
+  ['Override time limit', '30 s', 0, 21],
+  ['Steering mode change speed limit', '1 km/h', 0, 22],
+  ['2WD / 4WD change speed limit', '2 km/h', 0, 24]
+];
+const id = n => 'SR-' + String(n).padStart(2, '0');
+const list = a => a.length > 1 ? '<ul>' + a.map(x => '<li>' + x + '</li>').join('') + '</ul>' : a[0];
+let n = 0;
+document.getElementById('reqs').innerHTML = G.map(([g, name]) => {
+  const rows = R.filter(r => r[0] === g).map(r => { n++; return '<tr><td class="id" data-l="ID">' + id(n) + '</td><td class="ty" data-l="Type">' + r[1] + '</td><td data-l="Condition">' + r[2] + '</td><td data-l="Required response">' + list(r[3]) + (r[4] ? '<span class="nt">Note: ' + r[4] + '</span>' : '') + '</td></tr>'; }).join('');
+  return '<h3 id="' + g + '">' + name + '</h3><div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>Type</th><th>Condition</th><th>Required response</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}).join('');
+document.querySelector('#params tbody').innerHTML = PAR.map(p => '<tr><td data-l="Parameter">' + p[0] + '</td><td data-l="Value">' + (p[2] ? C(p[1]) : P(p[1])) + '</td><td data-l="Status">' + (p[2] ? 'Confirmed' : 'Proposed') + '</td><td class="id" data-l="Requirement">' + id(p[3]) + '</td></tr>').join('');
+document.getElementById('toc').innerHTML = ['<a href="#s1">1. Scope</a>', '<a href="#s2">2. Order of precedence</a>', '<a href="#s3">3. Definitions</a>'].concat(G.map(([g, name]) => '<a href="#' + g + '">' + name + '</a>')).concat(['<a href="#s5">5. Parameters</a>']).join('');
+const plain = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+document.getElementById('copy').addEventListener('click', async e => {
+  let k = 0;
+  const txt = G.map(([g, name]) => name + '\n' + R.filter(r => r[0] === g).map(r => { k++; return id(k) + ' [' + r[1] + ']\n  Condition: ' + plain(r[2]) + '\n  Response: ' + r[3].map(plain).join(' ') + (r[4] ? '\n  Note: ' + r[4] : ''); }).join('\n')).join('\n\n');
+  try { await navigator.clipboard.writeText(txt); e.target.textContent = 'Copied'; } catch (err) { e.target.textContent = 'Copy is not available here'; }
+  setTimeout(() => { e.target.textContent = 'Copy requirements as plain text'; }, 2000);
+});
+}
+</script>
+</body>
+</html>

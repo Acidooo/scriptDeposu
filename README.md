@@ -57,6 +57,14 @@ Elektrikli telehandler için LFP batarya sistemi (4 paket, 192S, 614.4 V, ~143 k
   - Motor eğrisi, kablo/sigorta, fren direnci, termal ve ömür hesapları
   - Görev çevrimi simülasyonu
 
+### 8. Telehandler Güvenlik Gereksinimleri – PLr (`telehandler_plr`)
+Döner olmayan teleskopik yükleyici (18 m, 4 t) kontrol yazılımı için güvenlik gereksinimleri spesifikasyonu (İngilizce). PL değerleri EN 1459-1 Tablo 2 ve EN 15000'e dayanır.
+- **Özellikler:**
+  - Numaralı "shall" gereksinimleri (koşul → tepki)
+  - Gereksinim öncelik sırası ve güvenli durum tanımı
+  - Parametre tablosu (onaylı / önerilen değerler)
+  - Gereksinimleri düz metin olarak kopyalama
+
 ## Kurulum ve Kullanım
 
 Bu proje statik web sayfalarından oluşmaktadır. Kullanmak için:
