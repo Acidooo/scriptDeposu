@@ -32,6 +32,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .fig{background:var(--panel);border-radius:6px;position:relative}
 .dock{position:fixed;z-index:30;background:var(--bg);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.25);display:flex;gap:10px}
 .dock[hidden]{display:none!important}
+.dock.cmp .seg:not(.lang){display:none}
 .dock .ctl label{font-size:14px}
 .dock .dk{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
 .dock .dk div{border-top:2px solid var(--ink);padding-top:3px;font-size:12px;color:var(--mut);line-height:1.25}
@@ -1156,7 +1157,7 @@ function renderCmp() {
   $('cmpStroke').innerHTML = `<thead><tr><th>${T('Stroke mm')}</th><th>${T('Fork x mm')} Excel</th><th>${T('Fork x mm')} ${T('Corrected')}</th><th>${T('Tipping load kg')} Excel</th><th>${T('Tipping load kg')} ${T('Corrected')}</th><th>${T('Change')}</th></tr></thead><tbody>${xl.table.map((r1, i) => { const r2 = co.table[i], dv = r2.tip - r1.tip; return `<tr><td>${nf(r1.stroke)}</td><td class="mut">${nf(r1.forkX)}</td><td>${nf(r2.forkX)}</td><td class="mut">${nf(r1.tip)}</td><td class="d">${nf(r2.tip)}</td><td>${isFinite(dv) ? (dv > 0 ? '+' : '') + nf(dv) : '–'}</td></tr>`; }).join('')}</tbody>`;
 }
 function setView(c) {
-  cmpOn = c; $('cmpView').hidden = !c; $('calcView').hidden = c; $('calcNav').hidden = c;
+  cmpOn = c; $('cmpView').hidden = !c; $('calcView').hidden = c; $('calcNav').hidden = c; $('dock').classList.toggle('cmp', c);
   $('vCalc').setAttribute('aria-pressed', !c); $('vCmp').setAttribute('aria-pressed', c);
   renderCmp();
 }
