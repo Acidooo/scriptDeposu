@@ -272,9 +272,6 @@ const TELEHANDLER_SFS = [
   {key:"t455", par:"4.5.5", plr:"b", sil:1, name:"4.5.5 Multi-function controls – seçili modun görsel gösterimi", sftype:"Monitoring of parameters (speed, temperature, pressure, load)",
    trigger:"Multi-function kumandada mod seçimi", reaction:"Seçili mod(lar) operatöre görsel olarak gösterilir", safestate:"Operatör seçili modu biliyor", opmode:"Normal çalışma",
    note:"2nd para – Visual indication shall be provided to inform the operator of the selected mode(s) of operation."},
-  {key:"t458", par:"4.5.8", plr:"b", sil:1, name:"4.5.8 Axle oscillation locking – otomatik lock / unlock", sftype:"Interlocking function",
-   trigger:"Aks salınım kilidini gerektiren koşul", reaction:"Aks salınım kilidi otomatik olarak kilitlenir / açılır", safestate:"Yanal stabilite korunmuş", opmode:"Normal çalışma",
-   note:"For trucks equipped with axle oscillation locking, the lock/unlock shall be automatic."},
   {key:"t48a", par:"4.8", plr:"b", sil:1, name:"4.8 Stabilizing devices (1st indent) – stabilizatörlerin konumunda tutulması", sftype:"Interlocking function",
    trigger:"Hortum patlaması veya yağ kaçağı", reaction:"Her stabilizatör silindirindeki yük tutma valfi ayağı konumunda tutar", safestate:"Stabilizatör konumunda", opmode:"Stabilizatörlü çalışma",
    note:"Stabilizing devices shall be fitted with interlocking devices, e.g. load holding valves which keep them in position in case of hose failure or oil leakage."},
@@ -310,7 +307,6 @@ function estimateTH(key){
     case "t426":  return io("Travel speed sensor (standstill detection)", "B", [el("Travel speed sensor", {mode:"mttfd", mttfd:50, doc:EST + " (hız sensörü, tipik – üretici MTTFd ile değiştirin)"})], "Parking brake solenoid valve (de-energize to apply)", "1", [hyd("Parking brake release solenoid valve")]);
     case "t4513": return io("Control lockout push button", "1", [sw("Control lockout push button", 100000, 1800)], "Pilot pressure cut-off", "1", [pilot()]);
     case "t455":  return io("Mode selector switch", "1", [sw("Mode selector switch", 1000000, 1800)], "Mode indicator (display / lamp)", "B", [lamp("Display / mode indicator lamp")]);
-    case "t458":  return io("Lock condition proximity sensor", "1", [sw("Inductive proximity switch (low load)", 20000000, 120)], "Axle oscillation lock valves", "1", [hyd("Axle oscillation lock solenoid valve")]);
     case "t48a":  return [ss(1, "O – Stabilizer load holding valves", "O", "1", [hyd("Load holding valve – stabilizer L cylinder", 1200), hyd("Load holding valve – stabilizer R cylinder", 1200)])];
     case "t48d":  return io("Stabilizer foot pressure sensors", "B", [el("Stabilizer L foot pressure sensor", {mode:"mttfd", mttfd:50, dc:60, dcMeasure:"Monitoring of sensor characteristics (analog sinyal aralığı) – sensör arızası ekranda gösterilir", doc:EST + " (basınç sensörü, tipik – üretici MTTFd ile değiştirin)"}), el("Stabilizer R foot pressure sensor", {mode:"mttfd", mttfd:50, dc:60, dcMeasure:"Monitoring of sensor characteristics (analog sinyal aralığı) – sensör arızası ekranda gösterilir", doc:EST + " (basınç sensörü, tipik – üretici MTTFd ile değiştirin)"})], "Cab display (stabilizer status / fault)", "B", [lamp("Cab display – stabilizer status and sensor fault")]);
   }
@@ -322,7 +318,7 @@ const PL_INFO = [
   {pl:"a", pfh:"≥ 1×10⁻⁵ … < 1×10⁻⁴", sil:"– (karşılığı yok)", risk:"En düşük risk azaltımı. Hafif yaralanma, seyrek maruziyet, kaçınmak mümkün (S1 F1 P1).",
    arch:"Category B (MTTFd Low–Medium); Category 2/3 düşük MTTFd ile", th:"Telehandler'da nadiren gerekir."},
   {pl:"b", pfh:"≥ 3×10⁻⁶ … < 1×10⁻⁵", sil:"SIL 1", risk:"Düşük risk. Genellikle hafif yaralanma veya kaçınmanın mümkün olduğu durumlar.",
-   arch:"Category B (MTTFd Medium); Category 1; Category 2/3 (MTTFd Low)", th:"EN 1459-1: 4.2.3 Unintended movement, 4.5.5 mod göstergesi, 4.5.8 axle locking, 4.8 stabilizer."},
+   arch:"Category B (MTTFd Medium); Category 1; Category 2/3 (MTTFd Low)", th:"EN 1459-1: 4.2.3 Unintended movement, 4.5.5 mod göstergesi, 4.8 stabilizer."},
   {pl:"c", pfh:"≥ 1×10⁻⁶ … < 3×10⁻⁶", sil:"SIL 1", risk:"Orta risk. Ciddi yaralanma mümkün ama maruziyet seyrek ve kaçınma imkânı var (S2 F1 P1).",
    arch:"Category 1 (MTTFd High); Category 2 (DC Low–Medium, MTTFd Medium–High); Category 3 (MTTFd Low–Medium)", th:"EN 1459-1: 4.2.5 operatör yokken sürüş engeli, park freni → neutral."},
   {pl:"d", pfh:"≥ 1×10⁻⁷ … < 1×10⁻⁶", sil:"SIL 2", risk:"Yüksek risk. Ciddi yaralanma veya ölüm; kaçınmak zor ya da maruziyet sık (S2 F1 P2 / S2 F2 P1).",
