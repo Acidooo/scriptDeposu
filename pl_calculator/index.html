@@ -279,7 +279,7 @@ const TELEHANDLER_SFS = [
    trigger:"Hortum patlaması veya yağ kaçağı", reaction:"Load holding valves stabilizatörü konumunda tutar", safestate:"Stabilizatör konumunda", opmode:"Stabilizatörlü çalışma",
    note:"Stabilizing devices shall be fitted with interlocking devices, e.g. load holding valves which keep them in position in case of hose failure or oil leakage."},
   {key:"t48d", par:"4.8", plr:"b", sil:1, name:"4.8 Stabilizing devices (4th indent) – stabilizatör konum göstergesi", sftype:"Monitoring of parameters (speed, temperature, pressure, load)",
-   trigger:"Stabilizatör load chart'a uygun konuma uzatıldı", reaction:"Operatöre gösterge (sensör, operatör konumundan görünen boya işareti vb.)", safestate:"Operatör stabilizatör durumunu biliyor", opmode:"Stabilizatörlü çalışma",
+   trigger:"Her iki stabilizatör ayağı yere tam basıyor (ayak basınç sensörleri)", reaction:"Operatöre gösterge (kabin ekranı / lamba)", safestate:"Operatör stabilizatör durumunu biliyor", opmode:"Stabilizatörlü çalışma",
    note:"An indication shall be given to the operator when each stabilizing device is extended to level and/or support the truck in conformity with the load chart(s)."}
 ];
 function telehandlerSF(t, n){
@@ -312,7 +312,7 @@ function estimateTH(key){
     case "t455":  return io("Mode selector switch", "1", [sw("Mode selector switch", 1000000, 1800)], "Mode indicator (display / lamp)", "B", [lamp("Display / mode indicator lamp")]);
     case "t458":  return io("Lock condition proximity sensor", "1", [sw("Inductive proximity switch (low load)", 20000000, 120)], "Axle oscillation lock valves", "1", [hyd("Axle oscillation lock solenoid valve")]);
     case "t48a":  return [ss(1, "O – Stabilizer load holding valves", "O", "1", [hyd("Pilot-operated check valve on stabilizer cylinder", 1200)])];
-    case "t48d":  return io("Stabilizer position sensors", "1", [sw("Stabilizer L down proximity switch", 20000000, 1800), sw("Stabilizer R down proximity switch", 20000000, 1800)], "Stabilizer indicator (display / lamp)", "B", [lamp("Stabilizer indicator lamp")]);
+    case "t48d":  return io("Stabilizer foot pressure sensors", "B", [el("Stabilizer L foot pressure sensor", {mode:"mttfd", mttfd:50, doc:EST + " (basınç sensörü, tipik – üretici MTTFd ile değiştirin)"}), el("Stabilizer R foot pressure sensor", {mode:"mttfd", mttfd:50, doc:EST + " (basınç sensörü, tipik – üretici MTTFd ile değiştirin)"})], "Stabilizer indicator (display / lamp)", "B", [lamp("Stabilizer indicator lamp")]);
   }
   return [];
 }
