@@ -1012,14 +1012,11 @@ function exampleProject(){
   const sf1 = Object.assign(newSF(1), {name:"SF1 – Load Moment Control (LLMC) – devrilme yönündeki hareketlerin kesilmesi", sftype:"Load moment limitation",
     trigger:"Yük momenti ~%90'a ulaşıyor (uyarı) / sınıra ulaşıyor (kesme)", reaction:"~%90'da operatöre uyarı; sınırda moment artıran hareketler kontrol ünitesi tarafından kesilir", safestate:"Momenti artıran hareketler durdurulmuş", opmode:"Normal çalışma", responsetime:"≤ 300 ms",
     S:"S2", F:"F1", P:"P2", plrDoc:"Örnek – kendi risk değerlendirmenize göre güncelleyin."});
-  const s1 = Object.assign(newSS(1), {name:"I – Load cell'ler (2 adet)", role:"I", cat:"3", ccf:{sep:true, prot:true, wtc:true, fmea:true, emc:true, env:true}, catReq:{"3":{0:true,1:true,2:true,3:true}}});
-  s1.ch.c1.blocks = [mkBl("Load cell 1", [mkEl({name:"Load cell / strain gauge 1", mode:"mttfd", mttfd:60, dc:90, dcMeasure:"Cross monitoring without dynamic test (iki sensör karşılaştırması)"})])];
-  s1.ch.c2.blocks = [mkBl("Load cell 2", [mkEl({name:"Load cell / strain gauge 2", mode:"mttfd", mttfd:60, dc:90, dcMeasure:"Cross monitoring without dynamic test (iki sensör karşılaştırması)"})])];
-  const s2 = Object.assign(newSS(2), {name:"L – Yük moment kontrol ünitesi", role:"L", method:"direct", directPL:"d", directPFH:"", directCat:"3", manufacturer:"Üretici verisi: Redundant Performance Level PL d", desc:"Üretici yedekli (redundant) yapıda PL d veriyor. PFHd veri föyünde varsa girin; yoksa Safety Function PL'i Table 11 (simplified method) ile belirlenir."});
-  const s3 = Object.assign(newSS(3), {name:"O – Hidrolik shut-off valfleri (2 Channel)", role:"O", cat:"3", ccf:{sep:true, prot:true, wtc:true, fmea:true, emc:true, env:true}, catReq:{"3":{0:true,1:true,2:true,3:true}}});
+  const s1 = Object.assign(newSS(1), {name:"I/L – Yük moment sistemi (load cell'ler, PLC, indikatör)", role:"I/L/O", method:"direct", directPL:"d", directPFH:"", directCat:"3", manufacturer:"Üretici verisi: Redundant Performance Level PL d (load cell'ler, PLC ve indikatör dahil)", desc:"Üretici yedekli (redundant) yapıda tüm sistem için PL d veriyor: 2 load cell, PLC ve indikatör. PFHd veri föyünde varsa girin; yoksa Safety Function PL'i Table 11 (simplified method) ile belirlenir."});
+  const s3 = Object.assign(newSS(2), {name:"O – Hidrolik shut-off valfleri (2 Channel)", role:"O", cat:"3", ccf:{sep:true, prot:true, wtc:true, fmea:true, emc:true, env:true}, catReq:{"3":{0:true,1:true,2:true,3:true}}});
   s3.ch.c1.blocks = [mkBl("Shut-off valve 1", [mkEl({name:"Solenoid shut-off valve 1", mode:"mttfd", mttfd:150, dc:60, dcMeasure:"Fault detection by the process", doc:"Typical value: ISO 13849-1 Table C.1 – Hydraulic components"})])];
   s3.ch.c2.blocks = [mkBl("Ana kumanda valfi", [mkEl({name:"Proportional directional valve (orta konum)", mode:"mttfd", mttfd:150, dc:60, dcMeasure:"Fault detection by the process", doc:"Typical value: ISO 13849-1 Table C.1"})])];
-  sf1.sss = [s1, s2, s3];
+  sf1.sss = [s1, s3];
   const sf2 = telehandlerSF(TELEHANDLER_SFS.find(t => t.key === "t425a"), 2);
   Object.assign(sf2, {trigger:"Seat switch operatör yok bildiriyor", reaction:"Sürüş tahriki (powered travel) devre dışı", desc:"Örnek çözüm: seat switch + safety controller + pilot cut-off valf."});
   const t1 = Object.assign(newSS(1), {name:"I – Seat switch", role:"I", cat:"1", catReq:{"1":{0:true,1:true,2:true}}});
