@@ -2,6 +2,9 @@
 
 Sürüm numarası sayfanın üstünde, başlığın altında görünür. Her yayında küçük sürüm bir artar (v1.0 → v1.1 …).
 
+## v1.5 · 16.12.2026
+- "Excel'de bulunan hatalar" bölümündeki 13 maddenin başlıkları ve açıklamaları kısa, sade Türkçeyle yeniden yazıldı; İngilizce metinler de aynı içeriğe getirildi.
+
 ## v1.4 · 16.12.2026
 - Üçüncü sürgü: operatör tilt'i (mm tilt stroke'u, + geri, − öne). Hem üstteki kontrol panelinde hem aşağı inen panelde var; çift tıklayınca sıfırlanır.
 - Modelde tilt boyu = kompanzasyon payı + operatör payı. Bom hareket ederken operatör payı sabit kalır, kompanzasyon payı değişir; silindir uç noktalarında durur.
