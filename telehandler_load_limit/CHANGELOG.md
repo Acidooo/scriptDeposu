@@ -2,6 +2,13 @@
 
 Sürüm numarası sayfanın üstünde, başlığın altında görünür. Her yayında küçük sürüm bir artar (v1.0 → v1.1 …).
 
+## v1.4 · 16.12.2026
+- Üçüncü sürgü: operatör tilt'i (mm tilt stroke'u, + geri, − öne). Hem üstteki kontrol panelinde hem aşağı inen panelde var; çift tıklayınca sıfırlanır.
+- Modelde tilt boyu = kompanzasyon payı + operatör payı. Bom hareket ederken operatör payı sabit kalır, kompanzasyon payı değişir; silindir uç noktalarında durur.
+- Sürgünün altında tilt silindiri boyu, iki payı ve çatal açısı gösteriliyor; uç noktaya dayanınca uyarı çıkıyor.
+- Çatal açısı bölümüne ikisinin nasıl birlikte çalıştığını anlatan not eklendi (TR/EN).
+- Paralellik analizi operatör tilt'inden bağımsız (sıfır tilt ile) hesaplanıyor.
+
 ## v1.3 · 15.12.2026
 - Yük diyagramı bölümüne "Rakipler" kapalı bölmesi eklendi: iki rakibin yük diyagramları, marka ve model adları kapatılmış.
 
