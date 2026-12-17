@@ -2,6 +2,10 @@
 
 Sürüm numarası sayfanın üstünde, başlığın altında görünür. Her yayında küçük sürüm bir artar (v1.0 → v1.1 …).
 
+## v1.6 · 17.12.2026
+- F noktası artık "çatal ucu" değil, "yük merkezi" olarak anılıyor: makinede ölçülen değerlere göre (D1–uç 1695 mm, topuk–uç 1250 mm) F topuktan yaklaşık 600 mm ileride. Hesaplar değişmedi, yalnızca yazılar (TR/EN) düzeltildi.
+- Yük diyagramındaki çatal simgesi gerçek ölçeğe getirildi: kırmızı nokta yük merkezi F, çatal ucu 650 mm ileride, topuk 600 mm geride.
+
 ## v1.5 · 16.12.2026
 - "Excel'de bulunan hatalar" bölümündeki 13 maddenin başlıkları ve açıklamaları kısa, sade Türkçeyle yeniden yazıldı; İngilizce metinler de aynı içeriğe getirildi.
 
