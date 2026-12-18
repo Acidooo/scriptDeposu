@@ -72,6 +72,7 @@ const PAIR_CODE_RE = /^(TWS?|TP|TWIST|BURGU)[\s\-_.]*\d/i;
 
 const ADDR_RE = /^[A-Za-z0-9][A-Za-z0-9_.\-]*(\/[A-Za-z0-9_.\-]+)+$/;
 const SPLICE_RE = /^(S|SP|SPL|EK)\d+[A-Z]?$/i;
+const DASH_PIN_RE = /^((?:CN|X)[A-Z]{0,2}\d+[A-Z]?)-([A-Z0-9]{1,4})$/i;
 const TERMINAL_RE = /^(T|G|GND|KT)\d+[A-Z]?$/i;
 const STD_SIZES = [0.13, 0.14, 0.22, 0.25, 0.34, 0.35, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 16, 25, 35, 50, 70, 95, 120];
 const COLOR_TOKENS = new Set(['W', 'B', 'R', 'Y', 'G', 'Bl', 'Br', 'Gr', 'O', 'P', 'V', 'S', 'L', 'Pk', 'Vi', 'Gy', 'Or',
@@ -92,6 +93,9 @@ export function parseAddress(a) {
   const parts = raw.split('/');
   if (!valid || parts.length < 2) return { raw, node: raw, pin: '', kind: 'node', valid };
   const last = parts[parts.length - 1];
+  // "A/CN12-3": the dash gives the pin (user's convention)
+  const dash = DASH_PIN_RE.exec(last);
+  if (dash) return { raw, node: parts.slice(0, -1).concat(dash[1]).join('/'), pin: dash[2], kind: 'connector', valid };
   if (parts.length === 2) {
     if (SPLICE_RE.test(last)) return { raw, node: raw, pin: '', kind: 'splice', valid };
     if (TERMINAL_RE.test(last)) return { raw, node: raw, pin: '', kind: 'terminal', valid };

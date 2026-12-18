@@ -58,10 +58,16 @@ export function nodeOfAddress(a) {
   const t = s(a);
   if (!t) return '';
   const p = t.split('/');
+  const d = DASH_PIN.exec(p[p.length - 1]);
+  if (d) return p.slice(0, -1).concat(d[1]).join('/');
   return p.length > 2 ? p.slice(0, -1).join('/') : t;
 }
+// "M/CN12-3": the dash gives the pin
+const DASH_PIN = /^((?:CN|X)[A-Z]{0,2}\d+[A-Z]?)-([A-Z0-9]{1,4})$/i;
 function pinOfAddress(a) {
   const p = s(a).split('/');
+  const d = DASH_PIN.exec(p[p.length - 1]);
+  if (d) return d[2];
   return p.length > 2 ? p[p.length - 1] : '';
 }
 

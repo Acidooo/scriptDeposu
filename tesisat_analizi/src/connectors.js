@@ -131,6 +131,13 @@ export function parseAddress(addr) {
   const parts = s.split('/');
   for (let i = 0; i < parts.length; i++) {
     const m = ID_RE.exec(parts[i]);
+    // "CN12-3": connector CN12, pin 3 (the dash gives the pin)
+    const d = !m && /^([A-Z]{1,4})(\d{1,4}[A-Z]?)-([A-Z0-9]{1,4})$/.exec(parts[i]);
+    if (d && kindOf(d[1]) === 'connector') {
+      const short = d[1] + d[2];
+      const prefix = parts.slice(0, i).join('/');
+      return { conn: prefix ? prefix + '/' + short : short, short, prefix, letters: d[1], pin: [d[3]].concat(parts.slice(i + 1)).join('/'), kind: 'connector' };
+    }
     if (!m) continue;
     const short = m[1] + m[2];
     const prefix = parts.slice(0, i).join('/');
