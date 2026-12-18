@@ -3,6 +3,7 @@ import { sniff, ACCEPT } from './formats.js';
 import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js';
 import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js';
 import * as conn from './ui-conn.js';
+import { initDiff } from './ui-diff.js';
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
 const KEY_LABEL = { from: '1. Adres', to: '2. Adres', color: 'Renk', size: 'Kesit', type: 'Kablo tipi', code: 'Kablo kodu' };
@@ -27,6 +28,7 @@ let potRules = conn.loadRules();
 let exemptTypes = conn.loadExempt();
 let exemptJoints = conn.loadExemptJoints();
 const EMPTY_POT = { byRow: new Map(), byAddress: new Map() };
+let diffUI = null; // set at the end of this file (ui-diff.js)
 
 // ---------- state ----------
 const docs = [];
@@ -258,6 +260,7 @@ function renderDocSelect() {
   sel.disabled = !docs.length;
   $('#closeDocBtn').disabled = !cur;
   $('#exportBtn').disabled = !cur;
+  diffUI?.onDocsChanged();
 }
 $('#docSelect').onchange = (e) => selectDoc(docs[Number(e.target.value)]);
 $('#closeDocBtn').onclick = () => {
@@ -480,6 +483,7 @@ function selectTable(id, zoom = false) {
 function showTab(name) {
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${name}`));
+  diffUI?.onTab(name); updateMarks();
 }
 document.querySelectorAll('.tabs button').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
 
@@ -504,7 +508,7 @@ function potCell(info) {
     (info.why && !info.conflict ? ` <span class="why">${esc(conn.WHY_SHORT[info.why] || '')}</span>` : '') + '</td>';
 }
 
-function renderAll() { renderCounts(); renderTableFilter(); renderPins(); renderTables(); renderIssues(); renderSummary(); updateMarks(); }
+function renderAll() { renderCounts(); renderTableFilter(); renderPins(); renderTables(); renderIssues(); renderSummary(); diffUI?.onDocsChanged(); updateMarks(); }
 
 function renderCounts() {
   const d = cur;
@@ -743,6 +747,8 @@ $('#showInfo').onchange = (e) => {
 function updateMarks() {
   const d = cur;
   if (!d) { preview.marks = []; preview.draw(); return; }
+  const dm = diffUI?.marksFor(d); // Revizyon tab: added / removed / changed wires
+  if (dm) { preview.marks = dm; preview.draw(); return; }
   const set = view.issueFocus ? new Set(view.issueFocus.rowRefs.map(refKey)) : null;
   preview.marks = d.rows.filter((r) => (set ? set.has(rowKey(r)) : d.issueIndex.has(rowKey(r))) && Number.isFinite(Number(r.x)))
     .map((r) => ({ x: Number(r.x), y: Number(r.y), severity: set ? view.issueFocus.severity : d.issueIndex.get(rowKey(r)).severity }));
@@ -1207,6 +1213,7 @@ function buildXlsxOffThread(doc) {
     potByAddress: [...doc.pot.byAddress.entries()].map(([k, i]) => [k, { label: i.label, why: conn.WHY_LABEL[i.why] || '', weak: i.weak, conflict: i.conflict }]),
     descByNode: Object.fromEntries((Array.isArray(doc.summary) ? doc.summary : []).map((n) => [n.name, descOfNode(doc, n.name).description]).filter((x) => x[1])),
     nodeOfAddress: Object.fromEntries(doc.rows.flatMap((r) => [r.from, r.to]).filter(Boolean).map((a) => [a, nodeOf(a)])),
+    extraSheets: diffUI?.sheetsFor(doc) || [],
   };
   try {
     exportWorker ||= new Worker(new URL('./export-worker.js', import.meta.url), { type: 'module' });
@@ -1230,6 +1237,9 @@ $('#exportBtn').onclick = async () => {
   } catch (e) { console.error(e); setStatus('Excel oluşturulamadı: ' + (e.message || e), true); }
   finally { btn.disabled = !cur; }
 };
+
+// revision compare (Revizyon tab)
+diffUI = initDiff({ docs, getCur: () => cur, selectDoc, preview, esc, setStatus, saveBytes, buildXlsx, updateMarks });
 
 renderAll();
 modulesReady.then(() => { if (!parser) setStatus('Dosya okuyucu henüz eklenmedi; örnek veriyle deneyebilirsiniz.'); });

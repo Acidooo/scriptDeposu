@@ -125,6 +125,13 @@
   .pinchip { display:inline-block; padding:0 5px; margin:1px; border-radius:4px; background:#eef0f3; cursor:pointer; font-size:11px; }
   .pinchip.multi { background: var(--warn-bg); outline: 1px solid var(--warn); }
   .pinchip.gap { background:#fff; outline:1px dashed var(--line); color: var(--muted); cursor: default; }
+  .dtag { display: inline-block; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 17px; margin-right: 4px; }
+  .dtag.added { background: #dff3e4; color: #1a7f37; } .dtag.removed { background: var(--err-bg); color: var(--err); }
+  .dtag.changed { background: #efe6fd; color: #8250df; } .dtag.same { background: #eef0f3; color: var(--muted); }
+  #diffTable tr { cursor: pointer; } #diffTable tr.d-removed td { color: #7d1a20; } 
+  #diffTable td.dchg { background: #f6f0ff; } #diffTable td.dchg del { color: var(--err); margin-right: 3px; }
+  .dconn { margin: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+  .dconn summary { cursor: pointer; font-weight: 600; }
   .samples { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 11px; white-space: normal !important; }
 </style>
 </head>
@@ -166,6 +173,7 @@
       <button data-tab="tables">Tablolar <span class="badge" id="tableCount">0</span></button>
       <button data-tab="checks">Kontroller <span class="badge" id="checkCount">0</span></button>
       <button data-tab="summary">Konnektörler</button>
+      <button data-tab="diff" title="İki revizyonu karşılaştır">Revizyon <span class="badge" id="diffCount">0</span></button>
     </nav>
 
     <div class="pane active" id="pane-pins">
@@ -206,6 +214,24 @@
         <button id="sumRulesBtn">Gerilim kuralları</button></div>
       <div class="toolbar muted" id="sumInfo" style="padding:4px 8px"></div>
       <div class="scroll" id="summaryBox"></div>
+    </div>
+
+    <div class="pane" id="pane-diff">
+      <div class="toolbar">
+        <label class="muted" for="diffOld">Eski</label> <select id="diffOld" style="max-width:30%"></select>
+        <button id="diffSwapBtn" class="mini" title="Eski ile yeniyi değiştir">⇄</button>
+        <label class="muted" for="diffNew">Yeni</label> <select id="diffNew" style="max-width:30%"></select>
+        <button id="diffShowBtn" title="Çizimde eski ve yeni revizyon arasında geç">Çizimde göster</button>
+        <button id="diffXlsBtn" title="Farkı ayrı bir Excel dosyası olarak indir">Farkı Excel'e indir</button>
+      </div>
+      <div class="toolbar">
+        <label><input type="checkbox" id="dshow-changed" checked> <span class="dtag changed">Değişen</span> <span class="muted" id="dc-changed"></span></label>
+        <label><input type="checkbox" id="dshow-added" checked> <span class="dtag added">Eklenen</span> <span class="muted" id="dc-added"></span></label>
+        <label><input type="checkbox" id="dshow-removed" checked> <span class="dtag removed">Silinen</span> <span class="muted" id="dc-removed"></span></label>
+        <label><input type="checkbox" id="dshow-same"> Aynı <span class="muted" id="dc-same"></span></label>
+        <input id="diffSearch" type="text" placeholder="Ara (adres, kod, renk…)" style="flex:1;min-width:120px">
+      </div>
+      <div class="scroll" id="diffBox"></div>
     </div>
   </aside>
 </main>
