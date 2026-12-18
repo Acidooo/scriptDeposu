@@ -217,7 +217,7 @@ async function readByKind(info, buf, name, job) {
     if (!parser?.parseFile) throw new Error('Dosya okuyucu yüklenemedi.');
     try { return await parser.parseFile(buf, name, { onProgress }); }
     catch (e) {
-      if (info.binary) throw new Error('İkili DXF okunamadı. Çizim programında ASCII DXF ya da DWG olarak kaydedin. (' + (e.message || e) + ')');
+      if (info.binary) throw new Error('İkili DXF okunamadı. CAD programında ASCII DXF ya da DWG olarak kaydedin. (' + (e.message || e) + ')');
       throw e;
     }
   }
