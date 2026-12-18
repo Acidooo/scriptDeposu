@@ -2,6 +2,7 @@
 import { sniff, ACCEPT } from './formats.js';
 import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js';
 import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js';
+import * as conn from './ui-conn.js';
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
 const KEY_LABEL = { from: '1. Adres', to: '2. Adres', color: 'Renk', size: 'Kesit', type: 'Kablo tipi', code: 'Kablo kodu' };
@@ -19,12 +20,18 @@ const modulesReady = (async () => {
   try { parser = await import('./parser-client.js'); } // runs the reader in Web Workers (one per file)
   catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
   try { checks = await import('./checks.js'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
+  potRules = conn.loadRules(checks?.DEFAULT_COLOR_HINTS);
+  exemptTypes = conn.loadExempt(checks?.DEFAULT_EXEMPT_TYPES);
 })();
+let potRules = conn.loadRules();
+let exemptTypes = conn.loadExempt();
+let exemptJoints = conn.loadExemptJoints();
+const EMPTY_POT = { byRow: new Map(), byAddress: new Map() };
 
 // ---------- state ----------
 const docs = [];
 let cur = null;
-const view = { sortKey: null, sortDir: 1, search: '', tableId: '', onlyIssues: false, selRow: null, issueFocus: null, showErr: true, showWarn: true, rule: '' };
+const view = { sortKey: null, sortDir: 1, search: '', tableId: '', onlyIssues: false, selRow: null, issueFocus: null, showErr: true, showWarn: true, showInfo: false, rule: '' };
 
 function setStatus(msg, isErr = false) { const s = $('#status'); s.textContent = msg || ''; s.title = msg || ''; s.classList.toggle('err', !!isErr); }
 
@@ -81,19 +88,33 @@ async function recompute() {
   d.rowKey = rowKey;
   let issues = [], summary = null;
   await modulesReady;
+  const opts = { ...conn.checkOptions(potRules), info: true, exemptTypes, exemptJoints };
+  d.userDesc ||= conn.loadUserDescriptions(d.fileName);
+  d.addrDesc = new Map();
+  d.pot = EMPTY_POT;
+  if (checks?.potentials) {
+    try { d.pot = conn.potentialIndex(checks.potentials(d.rows, opts.potentialRules, opts), d.rows, rowKey); } catch (e) { console.error(e); }
+  }
   if (checks?.runChecks) {
-    try { issues = (await checks.runChecks(d.rows)) || []; d.checksSource = ''; }
+    try { issues = (await checks.runChecks(d.rows, opts)) || []; d.checksSource = ''; }
     catch (e) { console.error(e); issues = localChecks(d.rows); d.checksSource = 'Kontrol modülü hata verdi, basit kontroller gösteriliyor.'; }
   } else { issues = localChecks(d.rows); d.checksSource = 'Basit kontroller (asıl kontrol modülü henüz yok).'; }
-  try { summary = checks?.summary ? await checks.summary(d.rows) : localSummary(d.rows); } catch (e) { console.error(e); summary = localSummary(d.rows); }
+  try { summary = checks?.summary ? await checks.summary(d.rows, opts) : localSummary(d.rows); } catch (e) { console.error(e); summary = localSummary(d.rows); }
   d.issues = issues;
   d.summary = summary;
+  buildIssueIndex(d);
+}
+const SEV_RANK = { error: 0, warn: 1, info: 2 };
+// Row -> worst issue; 'info' issues count only while "Bilgi" is ticked.
+function buildIssueIndex(d) {
   d.issueIndex = new Map();
-  for (const is of issues) {
+  for (const is of d.issues) {
+    const sev = SEV_RANK[is.severity] != null ? is.severity : 'warn';
+    if (sev === 'info' && !view.showInfo) continue;
     for (const ref of is.rowRefs || []) {
       const k = refKey(ref);
-      const e = d.issueIndex.get(k) || { severity: 'warn', messages: [] };
-      if (is.severity === 'error') e.severity = 'error';
+      const e = d.issueIndex.get(k) || { severity: sev, messages: [] };
+      if (SEV_RANK[sev] < SEV_RANK[e.severity]) e.severity = sev;
       e.messages.push(is.message);
       d.issueIndex.set(k, e);
     }
@@ -463,6 +484,26 @@ function showTab(name) {
 document.querySelectorAll('.tabs button').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
 
 // ---------- rendering ----------
+// connector part of an address ("M/CN12/1" -> "M/CN12") and its description
+function nodeOf(a) {
+  const t = String(a ?? '').trim();
+  if (!t) return '';
+  if (checks?.parseAddress) { const p = checks.parseAddress(t); return p?.node || t; }
+  const parts = t.split('/');
+  return parts.length > 2 ? parts.slice(0, -1).join('/') : t;
+}
+function descOfNode(d, name) { return conn.describe(name, d.userDesc, d.result.connectors); }
+function descOfAddr(d, a) {
+  if (!a) return '';
+  if (!d.addrDesc.has(a)) d.addrDesc.set(a, descOfNode(d, nodeOf(a)).description);
+  return d.addrDesc.get(a);
+}
+function potCell(info) {
+  if (!info) return '<td></td>';
+  return `<td title="${esc(info.title)}"><span class="${conn.potClass(info)}">${esc(conn.potText(info))}</span>` +
+    (info.why && !info.conflict ? ` <span class="why">${esc(conn.WHY_SHORT[info.why] || '')}</span>` : '') + '</td>';
+}
+
 function renderAll() { renderCounts(); renderTableFilter(); renderPins(); renderTables(); renderIssues(); renderSummary(); updateMarks(); }
 
 function renderCounts() {
@@ -473,10 +514,12 @@ function renderCounts() {
   const tc = $('#tableCount'); tc.textContent = nt; tc.className = 'badge' + (low ? ' warn' : nt ? ' ok' : '');
   tc.title = low ? `${low} tablo kontrol edilmeli` : '';
   const ne = d ? d.issues.filter((i) => i.severity === 'error').length : 0;
-  const nw = d ? d.issues.length - ne : 0;
-  const cc = $('#checkCount'); cc.textContent = d ? d.issues.length : 0;
+  const ni = d ? d.issues.filter((i) => i.severity === 'info').length : 0;
+  const nw = d ? d.issues.length - ne - ni : 0;
+  const cc = $('#checkCount'); cc.textContent = d ? ne + nw + (view.showInfo ? ni : 0) : 0;
   cc.className = 'badge' + (ne ? ' err' : nw ? ' warn' : d ? ' ok' : '');
-  cc.title = d ? `${ne} hata, ${nw} uyarı` : '';
+  cc.title = d ? `${ne} hata, ${nw} uyarı, ${ni} bilgi` : '';
+  $('#infoCount').textContent = ni ? `(${ni})` : '';
 }
 
 function renderTableFilter() {
@@ -487,7 +530,7 @@ function renderTableFilter() {
 
 const PIN_COLS = [
   { key: 'table', label: 'Tablo' }, { key: 'rowIndex', label: '#' },
-  ...KEYS.map((k) => ({ key: k, label: KEY_LABEL[k] })),
+  ...KEYS.map((k) => ({ key: k, label: KEY_LABEL[k] })), { key: 'potential', label: 'Gerilim' },
   { key: 'twisted', label: 'Twisted' }, { key: 'note', label: 'Not' }, { key: 'issue', label: 'Sorun' },
 ];
 
@@ -501,12 +544,13 @@ function visibleRows() {
   if (view.onlyIssues) rows = rows.filter((r) => d.issueIndex.has(rowKey(r)));
   if (view.search) {
     const q = lower(view.search);
-    rows = rows.filter((r) => [r.from, r.to, r.color, r.size, r.type, r.code, r.note, title.get(String(r.tableId))].some((v) => lower(v).includes(q)));
+    rows = rows.filter((r) => [r.from, r.to, r.color, r.size, r.type, r.code, r.note, title.get(String(r.tableId)),
+      d.pot.byRow.get(rowKey(r))?.label, descOfAddr(d, r.from), descOfAddr(d, r.to)].some((v) => lower(v).includes(q)));
   }
   if (view.sortKey) {
     const k = view.sortKey, dir = view.sortDir;
-    const val = (r) => k === 'table' ? title.get(String(r.tableId)) : k === 'issue' ? (d.issueIndex.get(rowKey(r))?.severity === 'error' ? 0 : d.issueIndex.has(rowKey(r)) ? 1 : 2)
-      : k === 'twisted' ? (r.twisted ? 0 : 1) : r[k];
+    const val = (r) => k === 'table' ? title.get(String(r.tableId)) : k === 'issue' ? (SEV_RANK[d.issueIndex.get(rowKey(r))?.severity] ?? 3)
+      : k === 'twisted' ? (r.twisted ? 0 : 1) : k === 'potential' ? (d.pot.byRow.get(rowKey(r))?.label || '') : r[k];
     rows = rows.slice().sort((a, b) => {
       const va = val(a), vb = val(b);
       if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
@@ -538,7 +582,7 @@ function renderPins() {
   $('#pinFoot').textContent = `${pinList.length} / ${d.rows.length} satır`;
   $('#issueChip').innerHTML = view.issueFocus ? `<span class="chip">${view.issueFocus.pseudo ? 'Seçili' : 'Seçili sorun'}: ${esc(trim(view.issueFocus.message, 40))}<button title="Kaldır">×</button></span>` : '';
 }
-const PIN_W = { table: 120, rowIndex: 46, from: 130, to: 130, color: 64, size: 74, type: 84, code: 92, twisted: 64, note: 110, issue: 320 };
+const PIN_W = { table: 120, rowIndex: 46, from: 130, to: 130, color: 64, size: 74, type: 84, code: 92, potential: 104, twisted: 64, note: 110, issue: 320 };
 let lastWindow = '';
 function renderPinWindow(force = false) {
   const sc = $('#pinScroll');
@@ -557,9 +601,12 @@ function renderPinWindow(force = false) {
     const r = pinList[i];
     const k = rowKey(r);
     const is = d.issueIndex.get(k);
-    const cls = [is ? is.severity === 'error' ? 'err' : 'warn' : '', view.selRow === k ? 'sel' : ''].join(' ');
+    const cls = [is ? ({ error: 'err', warn: 'warn', info: 'info' }[is.severity] || 'warn') : '', view.selRow === k ? 'sel' : ''].join(' ');
     html += `<tr class="${cls}" data-i="${i}"><td>${esc(pinTitles.get(String(r.tableId)))}</td><td>${esc(r.rowIndex)}</td>` +
-      KEYS.map((key) => `<td title="${esc(r[key])}">${esc(r[key])}</td>`).join('') +
+      KEYS.map((key) => {
+        const dsc = key === 'from' || key === 'to' ? descOfAddr(d, r[key]) : '';
+        return `<td title="${esc(r[key])}${dsc ? esc(' — ' + dsc) : ''}">${esc(r[key])}${dsc ? '<span class="desc-dot"></span>' : ''}</td>`;
+      }).join('') + potCell(d.pot.byRow.get(k)) +
       `<td>${r.twisted ? 'Evet' : ''}</td><td title="${esc(r.note)}">${esc(r.note)}</td><td title="${esc(is?.messages.join('\n'))}">${is ? `<span class="sevdot ${is.severity}"></span>${esc(is.messages[0])}${is.messages.length > 1 ? ` (+${is.messages.length - 1})` : ''}` : ''}</td></tr>`;
   }
   if (end < n) html += `<tr class="spacer" style="height:${(n - end) * ROW_H}px"><td colspan="${PIN_COLS.length}"></td></tr>`;
@@ -656,13 +703,14 @@ function renderIssues() {
   rf.innerHTML = '<option value="">Tüm kurallar</option>' + rules.map((r) => `<option value="${esc(r)}" ${r === view.rule ? 'selected' : ''}>${esc(ruleLabel(r))} (${d.issues.filter((i) => i.rule === r).length})</option>`).join('');
   if (!d) { box.innerHTML = ''; return; }
   if (!d.issues.length) { box.innerHTML = '<div class="note info">Sorun bulunmadı.</div>'; return; }
-  const list = d.issues.filter((i) => (i.severity === 'error' ? view.showErr : view.showWarn) && (!view.rule || i.rule === view.rule));
-  const order = list.slice().sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
+  const shownSev = (sv) => (sv === 'error' ? view.showErr : sv === 'info' ? view.showInfo : view.showWarn);
+  const list = d.issues.filter((i) => shownSev(i.severity) && (!view.rule || i.rule === view.rule));
+  const order = list.slice().sort((a, b) => (SEV_RANK[a.severity] ?? 1) - (SEV_RANK[b.severity] ?? 1));
   const MAX = 1000;
   box.innerHTML = order.slice(0, MAX).map((i) => {
     const n = d.issues.indexOf(i);
     return `<div class="issue ${view.issueFocus === i ? 'sel' : ''}" data-n="${n}"><span class="sevdot ${i.severity}"></span>${esc(i.message)}
-      <div class="rule">${i.severity === 'error' ? 'Hata' : 'Uyarı'}${i.rule ? ' · ' + esc(ruleLabel(i.rule)) : ''} · ${(i.rowRefs || []).length} satır</div></div>`;
+      <div class="rule">${{ error: 'Hata', info: 'Bilgi' }[i.severity] || 'Uyarı'}${i.rule ? ' · ' + esc(ruleLabel(i.rule)) : ''} · ${(i.rowRefs || []).length} satır</div></div>`;
   }).join('') + (order.length > MAX ? `<div class="note">İlk ${MAX} sorun gösteriliyor (${order.length}). Kural seçerek daraltın.</div>` : '')
     || '<div class="note info">Filtreye uyan sorun yok.</div>';
 }
@@ -686,6 +734,11 @@ $('#issueList').addEventListener('click', (e) => {
 });
 $('#showErr').onchange = (e) => { view.showErr = e.target.checked; renderIssues(); };
 $('#showWarn').onchange = (e) => { view.showWarn = e.target.checked; renderIssues(); };
+$('#showInfo').onchange = (e) => {
+  view.showInfo = e.target.checked;
+  if (cur) buildIssueIndex(cur);
+  renderCounts(); renderIssues(); renderPins(); updateMarks();
+};
 
 function updateMarks() {
   const d = cur;
@@ -697,7 +750,25 @@ function updateMarks() {
 }
 
 const KIND_LABEL = { connector: 'Konnektör', splice: 'Ek (splice)', terminal: 'Terminal', node: 'Nokta' };
-const sumView = { q: '', onlyGaps: false };
+const sumView = { q: '', onlyGaps: false, onlyNoDesc: false, editing: null };
+function nodeRows(d, n) {
+  const refs = (n.pins || []).flatMap((p) => p.rowRefs || []);
+  if (refs.length) { const set = new Set(refs.map(refKey)); return d.rows.filter((r) => set.has(rowKey(r))); }
+  return d.rows.filter((r) => nodeOf(r.from) === n.name || nodeOf(r.to) === n.name);
+}
+function nodePot(d, n) {
+  if (!(n.pins || []).length) return d.pot.byAddress.get(n.name) || null;
+  return null;
+}
+function pinPot(d, p) { const ref = (p.rowRefs || [])[0]; return ref ? d.pot.byRow.get(refKey(ref)) : null; }
+function potSummary(d, n) {
+  const one = nodePot(d, n);
+  if (one) return `<span class="${conn.potClass(one)}" title="${esc(one.title)}">${esc(conn.potText(one))}</span>`;
+  const cnt = new Map();
+  for (const p of n.pins || []) { const i = pinPot(d, p); if (!i) continue; const k = conn.potText(i); if (!cnt.has(k)) cnt.set(k, { i, n: 0 }); cnt.get(k).n++; }
+  return [...cnt.entries()].sort((a, b) => collator.compare(a[0], b[0]))
+    .map(([k, v]) => `<span class="${conn.potClass(v.i)}">${esc(k)}</span>${v.n > 1 ? `<span class="muted">×${v.n}</span>` : ''}`).join(' ');
+}
 function renderSummary() {
   const box = $('#summaryBox');
   const d = cur;
@@ -709,30 +780,165 @@ function renderSummary() {
       rows.slice(1).map((r) => '<tr>' + r.map((c) => `<td style="white-space:normal">${esc(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
     return;
   }
-  const q = lower(sumView.q);
-  const shown = list.filter((n) => (!q || lower(n.name).includes(q)) && (!sumView.onlyGaps || (n.missingPins || []).length));
-  box.innerHTML = '<table class="grid"><thead><tr><th>Ad</th><th>Tür</th><th>Kablo</th><th>Pinler</th><th>En büyük</th><th>Boş pinler</th></tr></thead><tbody>' +
+  const q = lower(sumView.q).replace(/\s+/g, '');
+  const shown = list.filter((n) => {
+    const ds = descOfNode(d, n.name);
+    if (sumView.onlyGaps && !(n.missingPins || []).length) return false;
+    if (sumView.onlyNoDesc && ds.description) return false;
+    if (!q) return true;
+    return lower(n.name).replace(/\s+/g, '').includes(q) || lower(ds.description).replace(/\s+/g, '').includes(q)
+      || lower(ds.conn?.label).replace(/\s+/g, '').includes(q);
+  });
+  const nDesc = list.filter((n) => n.kind === 'connector' && descOfNode(d, n.name).description).length;
+  const nConn = list.filter((n) => n.kind === 'connector').length;
+  $('#sumInfo').textContent = `${shown.length} / ${list.length} · açıklaması olan konnektör: ${nDesc} / ${nConn}`;
+  box.innerHTML = '<table class="grid sum"><thead><tr><th>Ad</th><th>Açıklama</th><th>Tür</th><th>Gerilim</th><th>Kablo</th><th>Pinler</th><th>En büyük</th><th>Boş pinler</th></tr></thead><tbody>' +
     shown.map((n) => {
       const ni = list.indexOf(n);
-      const pins = (n.pins || []).map((p, pi) => `<span class="pinchip ${(p.rowRefs || []).length > 1 ? 'multi' : ''}" data-n="${ni}" data-p="${pi}" title="${(p.rowRefs || []).length} kablo">${esc(p.pin)}</span>`).join('');
+      const ds = descOfNode(d, n.name);
+      const pins = (n.pins || []).map((p, pi) => {
+        const pi2 = pinPot(d, p);
+        const many = (p.rowRefs || []).length > 1;
+        return `<span class="pinchip ${many ? 'multi' : ''} ${pi2 ? conn.potClass(pi2).replace('pot ', 'p-') : ''}" data-n="${ni}" data-p="${pi}" title="${(p.rowRefs || []).length} kablo${pi2 ? ' · ' + esc(pi2.label) : ''}">${esc(p.pin)}</span>`;
+      }).join('');
       const gaps = (n.missingPins || []).map((g) => `<span class="pinchip gap">${esc(g)}</span>`).join('');
-      return `<tr><td>${esc(n.name)}</td><td>${esc(KIND_LABEL[n.kind] || n.kind || '')}</td><td>${esc(n.wireCount ?? '')}</td>
+      const editing = sumView.editing === n.name;
+      const descHtml = editing
+        ? `<input class="descEdit" data-n="${ni}" type="text" value="${esc(ds.description)}" placeholder="Açıklama yazın, Enter ile kaydedin">`
+        : `<span class="desc ${ds.unsure ? 'unsure' : ''} ${ds.source === 'elle' ? 'mine' : ''}" title="${esc(ds.sourceLabel ? 'Kaynak: ' + ds.sourceLabel + (ds.unsure ? ' (emin değil)' : '') : 'Açıklama bulunamadı')}">${ds.description ? esc(ds.description) : '<span class="muted">—</span>'}</span>` +
+          ` <button class="mini edit" data-n="${ni}" title="Açıklamayı düzelt">düzenle</button>`;
+      return `<tr><td><button class="link loc" data-n="${ni}" title="Çizimde göster ve kablolarını işaretle">${esc(n.name)}</button></td>
+        <td style="white-space:normal;min-width:180px">${descHtml}</td><td>${esc(KIND_LABEL[n.kind] || n.kind || '')}</td><td>${potSummary(d, n)}</td>
+        <td><button class="mini wires" data-n="${ni}" title="Kablolarını pin listesinde göster">${esc(n.wireCount ?? '')}</button></td>
         <td style="white-space:normal">${pins}</td><td>${esc(n.maxPin ?? '')}</td><td style="white-space:normal">${gaps}</td></tr>`;
     }).join('') + '</tbody></table>' + (shown.length ? '' : '<div class="note info">Eşleşen konnektör yok.</div>');
+  const inp = box.querySelector('.descEdit');
+  if (inp) { inp.focus(); inp.select(); }
+}
+function focusNode(n, toPins) {
+  const d = cur;
+  const rows = nodeRows(d, n);
+  const ds = descOfNode(d, n.name);
+  view.issueFocus = { severity: 'warn', message: `${n.name}${ds.description ? ' (' + ds.description + ')' : ''} kabloları`, rowRefs: rows.map((r) => ({ tableId: r.tableId, rowIndex: r.rowIndex })), pseudo: true };
+  view.tableId = ''; renderTableFilter();
+  renderPins(); renderIssues(); updateMarks();
+  if (toPins) showTab('pins');
+  if (Number.isFinite(Number(ds.x)) && Number.isFinite(Number(ds.y)) && ds.x !== null) preview.focus(Number(ds.x), Number(ds.y), 18);
+  else if (rows[0]) preview.focus(Number(rows[0].x), Number(rows[0].y));
+}
+function saveDesc(name, value) {
+  const d = cur;
+  const v = String(value ?? '').trim();
+  const fromDrawing = conn.describe(name, null, d.result.connectors).description;
+  if (!v || v === fromDrawing) delete d.userDesc[name]; else d.userDesc[name] = v;
+  conn.saveUserDescriptions(d.fileName, d.userDesc);
+  d.addrDesc = new Map();
+  sumView.editing = null;
+  renderSummary(); renderPinWindow(true);
+  setStatus(v ? `${name} açıklaması kaydedildi.` : `${name} için çizimdeki açıklama kullanılıyor.`);
 }
 $('#summaryBox').addEventListener('click', (e) => {
+  const d = cur;
+  if (!d) return;
+  const b = e.target.closest('button[data-n]');
+  if (b) {
+    const n = d.summary[Number(b.dataset.n)];
+    if (b.classList.contains('edit')) { sumView.editing = n.name; renderSummary(); return; }
+    if (b.classList.contains('loc')) { focusNode(n, false); return; }
+    if (b.classList.contains('wires')) { focusNode(n, true); return; }
+  }
   const chip = e.target.closest('.pinchip[data-p]');
   if (!chip) return;
-  const n = cur.summary[Number(chip.dataset.n)];
+  const n = d.summary[Number(chip.dataset.n)];
   const p = n.pins[Number(chip.dataset.p)];
   view.issueFocus = { severity: 'warn', message: `${n.name}/${p.pin} pini`, rowRefs: p.rowRefs || [], pseudo: true };
   view.tableId = ''; renderTableFilter();
   renderPins(); renderIssues(); updateMarks(); showTab('pins');
-  const r = cur.rows.find((x) => (p.rowRefs || []).some((ref) => refKey(ref) === rowKey(x)));
+  const r = d.rows.find((x) => (p.rowRefs || []).some((ref) => refKey(ref) === rowKey(x)));
   if (r) preview.focus(Number(r.x), Number(r.y));
+});
+$('#summaryBox').addEventListener('keydown', (e) => {
+  const inp = e.target.closest('.descEdit');
+  if (!inp) return;
+  const n = cur.summary[Number(inp.dataset.n)];
+  if (e.key === 'Enter') { e.preventDefault(); saveDesc(n.name, inp.value); }
+  else if (e.key === 'Escape') { sumView.editing = null; renderSummary(); }
+});
+$('#summaryBox').addEventListener('focusout', (e) => {
+  const inp = e.target.closest('.descEdit');
+  if (!inp || sumView.editing == null) return;
+  const n = cur.summary[Number(inp.dataset.n)];
+  if (n && sumView.editing === n.name) saveDesc(n.name, inp.value);
 });
 $('#sumSearch').addEventListener('input', (e) => { sumView.q = e.target.value; renderSummary(); });
 $('#sumOnlyGaps').onchange = (e) => { sumView.onlyGaps = e.target.checked; renderSummary(); };
+$('#sumOnlyNoDesc').onchange = (e) => { sumView.onlyNoDesc = e.target.checked; renderSummary(); };
+$('#sumSearch').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !cur?.summary?.length) return;
+  const q = lower(sumView.q).replace(/\s+/g, '');
+  const exact = cur.summary.find((n) => lower(conn.describe(n.name, null, cur.result.connectors).conn?.label || n.name.split('/').pop()).replace(/\s+/g, '') === q || lower(n.name) === q);
+  const first = exact || cur.summary.find((n) => lower(n.name).includes(q) || lower(descOfNode(cur, n.name).description).includes(q));
+  if (first) focusNode(first, false);
+});
+
+// ---------- voltage rules ----------
+function renderRules() {
+  const d = cur;
+  const counts = conn.ruleCounts(d?.rows || [], potRules);
+  const fieldOpts = (f) => Object.entries(conn.FIELD_LABEL).map(([k, v]) => `<option value="${k}" ${k === f ? 'selected' : ''}>${v}</option>`).join('');
+  $('#rulesTable').innerHTML = '<thead><tr><th>Açık</th><th>Tür</th><th>Alan</th><th>Değer / desen</th><th>Gerilim</th><th>Eşleşen kablo</th><th></th></tr></thead><tbody>' +
+    potRules.map((r, i) => `<tr data-i="${i}">
+      <td><input type="checkbox" data-f="enabled" ${r.enabled !== false ? 'checked' : ''}></td>
+      <td><select data-f="kind"><option value="rule" ${r.kind !== 'hint' ? 'selected' : ''}>Kural</option><option value="hint" ${r.kind === 'hint' ? 'selected' : ''}>Renk ipucu</option></select></td>
+      <td><select data-f="field" ${r.kind === 'hint' ? 'disabled' : ''}>${fieldOpts(r.kind === 'hint' ? 'color' : r.field)}</select></td>
+      <td><input type="text" data-f="pattern" value="${esc(r.pattern)}" style="width:140px"></td>
+      <td><input type="text" data-f="potential" value="${esc(r.potential)}" list="potList" style="width:80px"></td>
+      <td>${counts[i] == null ? '<span class="muted">—</span>' : counts[i]}</td>
+      <td><button class="mini del" title="Kuralı sil">Sil</button></td></tr>`).join('') + '</tbody>';
+}
+function applyRules() {
+  conn.saveRules(potRules);
+  if (!cur) return;
+  recompute().then(() => { renderAll(); renderRules(); });
+}
+function openRules() { renderRules(); $('#exemptText').value = exemptTypes.join('\n'); $('#exemptJoints').checked = exemptJoints; $('#rulesDlg').showModal(); }
+$('#rulesBtn').onclick = openRules;
+$('#exemptText').addEventListener('change', (e) => {
+  exemptTypes = e.target.value.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+  conn.saveExempt(exemptTypes);
+  if (cur) recompute().then(renderAll);
+});
+$('#exemptJoints').onchange = (e) => {
+  exemptJoints = e.target.checked;
+  conn.saveExemptJoints(exemptJoints);
+  if (cur) recompute().then(renderAll);
+};
+$('#exemptReset').onclick = () => {
+  conn.resetExempt();
+  exemptTypes = conn.loadExempt(checks?.DEFAULT_EXEMPT_TYPES);
+  $('#exemptText').value = exemptTypes.join('\n');
+  if (cur) recompute().then(renderAll);
+};
+$('#sumRulesBtn').onclick = openRules;
+$('#rulesClose').onclick = () => $('#rulesDlg').close();
+$('#rulesAdd').onclick = () => { potRules.push({ kind: 'rule', field: 'address', pattern: '', potential: '', enabled: true }); renderRules(); const ins = $('#rulesTable').querySelectorAll('input[data-f="pattern"]'); ins[ins.length - 1]?.focus(); };
+$('#rulesReset').onclick = () => { potRules = conn.defaultRules(checks?.DEFAULT_COLOR_HINTS); applyRules(); renderRules(); };
+$('#rulesTable').addEventListener('change', (e) => {
+  const tr = e.target.closest('tr[data-i]');
+  if (!tr) return;
+  const r = potRules[Number(tr.dataset.i)];
+  const f = e.target.dataset.f;
+  if (!r || !f) return;
+  r[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value.trim();
+  if (f === 'kind' && r.kind === 'hint') r.field = 'color';
+  applyRules();
+});
+$('#rulesTable').addEventListener('click', (e) => {
+  const b = e.target.closest('button.del');
+  if (!b) return;
+  potRules.splice(Number(b.closest('tr').dataset.i), 1);
+  applyRules(); renderRules();
+});
 
 // ---------- manual column mapping ----------
 // mapState: { mode: 'table'|'region', table?, bbox, texts, clusters, textH }
@@ -992,18 +1198,23 @@ preview.onRegion = (bbox) => {
 
 // ---------- export (built in a worker so the page stays responsive) ----------
 let exportWorker = null;
+function localPayload(p) { return { ...p, issueIndex: new Map(p.issueIndex), rowKey }; }
 function buildXlsxOffThread(doc) {
   const payload = {
     fileName: doc.fileName, tables: doc.tables.map(({ id, title }) => ({ id, title })), rows: doc.rows,
     issues: doc.issues, issueIndex: [...doc.issueIndex.entries()], summary: doc.summary,
+    potByRow: [...doc.pot.byRow.entries()].map(([k, i]) => [k, { label: i.label, why: conn.WHY_LABEL[i.why] || '', weak: i.weak, conflict: i.conflict }]),
+    potByAddress: [...doc.pot.byAddress.entries()].map(([k, i]) => [k, { label: i.label, why: conn.WHY_LABEL[i.why] || '', weak: i.weak, conflict: i.conflict }]),
+    descByNode: Object.fromEntries((Array.isArray(doc.summary) ? doc.summary : []).map((n) => [n.name, descOfNode(doc, n.name).description]).filter((x) => x[1])),
+    nodeOfAddress: Object.fromEntries(doc.rows.flatMap((r) => [r.from, r.to]).filter(Boolean).map((a) => [a, nodeOf(a)])),
   };
   try {
     exportWorker ||= new Worker(new URL('./export-worker.js', import.meta.url), { type: 'module' });
   } catch (e) { exportWorker = null; }
-  if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(doc)));
+  if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(localPayload(payload))));
   return new Promise((resolve, reject) => {
     exportWorker.onmessage = (e) => (e.data.ok ? resolve(e.data.bytes) : reject(new Error(e.data.error)));
-    exportWorker.onerror = (e) => { exportWorker = null; try { resolve(buildXlsx(harnessSheets(doc))); } catch (err) { reject(err); } e.preventDefault?.(); };
+    exportWorker.onerror = (e) => { exportWorker = null; try { resolve(buildXlsx(harnessSheets(localPayload(payload)))); } catch (err) { reject(err); } e.preventDefault?.(); };
     exportWorker.postMessage(payload);
   });
 }

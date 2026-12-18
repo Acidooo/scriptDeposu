@@ -2,6 +2,8 @@
 // finds wire list ("pin list") tables by their header words and returns rows.
 // Runs in the browser and in Node (ES module, no build step). See CONTRACT.md.
 
+import { findConnectors } from './connectors.js';
+
 const LIBREDWG_URL = new URL('../vendor/libredwg/dist/libredwg-web.js', import.meta.url).href;
 
 // ---------------------------------------------------------------- public API
@@ -56,8 +58,11 @@ export function analyzeDrawing(drawing, warnings = []) {
     lines: flat.lines,
     warnings,
     space,
+    connectors: {},
   };
-  Object.defineProperty(result, '_internal', { value: { texts: flat.texts, tables }, enumerable: false });
+  try { result.connectors = findConnectors(flat.texts, tables, flat.inserts, warnings); }
+  catch (e) { warnings.push('Konnektör açıklamaları okunamadı: ' + e.message); }
+  Object.defineProperty(result, '_internal', { value: { texts: flat.texts, tables, inserts: flat.inserts }, enumerable: false });
   return result;
 }
 
@@ -80,6 +85,7 @@ export function rebuildTable(result, tableId, columns) {
   t.confidence = 1;
   internal.tables[internal.tables.indexOf(old)] = t;
   result.tables[idx] = publicTable(t);
+  refreshConnectors(result);
   return result.tables[idx];
 }
 
@@ -101,7 +107,13 @@ export function tableFromRegion(result, bbox, columns, title = 'Elle seçilen ta
   internal.tables.push(t);
   const pub = publicTable(t);
   result.tables.push(pub);
+  refreshConnectors(result);
   return pub;
+}
+
+function refreshConnectors(result) {
+  const i = result._internal;
+  try { result.connectors = findConnectors(i.texts, i.tables, i.inserts || [], []); } catch (e) { /* keep the old map */ }
 }
 
 // ---------------------------------------------------------------- file kind

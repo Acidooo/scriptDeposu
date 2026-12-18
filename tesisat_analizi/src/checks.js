@@ -2,15 +2,30 @@
 // Plain ES module, no dependencies; runs in the browser and in Node.
 //
 // Exports
-//   runChecks(rows)   -> Issue[]  { severity:'error'|'warn', rule, message, rowRefs:[{tableId,rowIndex}] }
-//   summary(rows)     -> NodeUse[] one entry per connector / splice / terminal, natural order:
-//                        { name, kind:'connector'|'splice'|'terminal'|'node', pins:[{pin, rowRefs}],
+//   runChecks(rows, options?) -> Issue[]  { severity:'error'|'warn'|'info', rule, message, rowRefs:[{tableId,rowIndex}] }
+//                        options = { potentialRules?: PotentialRule[], colorHints?: array|false, info?: boolean,
+//                                    exemptTypes?: string[],   cable types that need no wire code (DEFAULT_EXEMPT_TYPES)
+//                                    exemptJoints?: boolean }  default true: wires to a splice or T point need no code
+//                        missing-code is always 'info'; potential-unknown only when info:true
+//   potentials(rows, potentialRules?, {colorHints?}) -> { nets: NetPotential[], byAddress: {address: netId} }
+//                        NetPotential = { id, addresses, rowRefs, potential: '12V'|'GND'|...|null, weak,
+//                                         potentials:[string], sources:[{potential, why, detail}], conflict, splices,
+//                                         colorMismatch:[{rowRef, color, expected}] }
+//                        why: 'rule' | 'terminal' | 'code' | 'color'. Colour is only a hint (weak:true when the
+//                        potential comes from colour alone); it never overrides the others and never makes a short.
+//   DEFAULT_COLOR_HINTS -> [{ color, potential }]  solid colours only: R = 12V, BL (black here, not blue) = GND
+//                        pass options.colorHints (array, or false to switch off) to runChecks/summary/checkFiles
+//   PotentialRule = { field: 'address'|'code'|'color', pattern: string, potential: string, note? }
+//                        pattern: glob (* any, ? one char, case-insensitive) or /regex/flags
+//   summary(rows, options?) -> NodeUse[] one entry per connector / splice / terminal, natural order:
+//                        { name, kind:'connector'|'splice'|'terminal'|'node', pins:[{pin, rowRefs, potential}], potential,
 //                          pinCount, wireCount, maxPin, missingPins:[number] }
 //                        (splices/terminals have pins:[] and use wireCount)
 //   nets(rows)        -> [{ id, addresses:[string], rowRefs }]  electrically joined groups (wires + splices)
 //   parseAddress(a)   -> { raw, node, pin, kind, valid }
 //   RULES             -> rule id -> short Turkish label (for filters in the UI)
-//   checkFiles(files) -> [{ fileId, issues, summary, stats:{rows, errors, warns, ms} }]
+//   checkFiles(files, options?) -> [{ fileId, issues, summary, nets, stats:{rows, errors, warns, ms} }]
+//                        nets = [{ id, potential, conflict, addresses }]
 //                        files = [{ fileId, rows }]; every rowRef also carries fileId
 //   handleMessage(msg)-> worker protocol, see the end of this file
 //
@@ -27,7 +42,7 @@ export const RULES = {
   'shared-code': 'Aynı kod tek hatta birden fazla kabloda (sinyal adı olabilir)',
   'missing-address': 'Adres eksik',
   'missing-field': 'Renk / kesit / tip eksik',
-  'missing-code': 'Kablo kodu yok',
+  'missing-code': 'Kablo kodu yok (bilgi)',
   'same-endpoints': 'Kablo aynı noktada başlayıp bitiyor',
   'bad-address': 'Adres biçimi hatalı',
   'missing-pin': 'Konnektör adresinde pin yok',
@@ -38,6 +53,10 @@ export const RULES = {
   'twisted-unpaired': 'Bükümlü (twisted) kablo çifti eksik',
   'twisted-mismatch': 'Bükümlü çiftin kesitleri farklı',
   'pins-bridged': 'Aynı konnektörde iki pin birbirine bağlı (kısa devre?)',
+  'potential-short': 'Aynı hatta iki farklı gerilim (kısa devre)',
+  'potential-splice': 'Ek (splice) üzerinden iki farklı gerilim birleşiyor',
+  'potential-color': 'Kablo rengi beklenen gerilimle uyuşmuyor',
+  'potential-unknown': 'Konnektör pinlerinin gerilimi bilinmiyor (bilgi)',
 };
 
 const ADDR_RE = /^[A-Za-z0-9][A-Za-z0-9_.\-]*(\/[A-Za-z0-9_.\-]+)+$/;
@@ -122,9 +141,139 @@ export function nets(rows) {
     .map((g, i) => ({ id: i + 1, ...g }));
 }
 
-// ---------- checks ----------
-export function runChecks(rows) {
+
+// ---------- net potentials (12V, 5V, GND...) ----------
+// Sources, strongest first: the user's rules, chassis terminals (M/T200 = GND), voltage labels in wire codes.
+// Plain numbers are never read as voltages, because wire codes are usually numbers: DIN terminal names
+// count only with a prefix (KL30, Kl.15, CL31).
+const GND_WORDS = new Set(['GND', 'GROUND', 'SASE', 'SAS', 'CHASSIS', 'EARTH', 'MASSE', 'MASS', 'PE', '0V', 'B-', '-B', 'BAT-', 'AGND', 'DGND', 'PGND']);
+const DIN = { 30: 'BAT+', 31: 'GND', 15: 'KONTAK', 50: 'MARS', '15A': 'KONTAK', '30A': 'BAT+' };
+
+function trUpper(t) {
+  return t.toUpperCase().replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+}
+
+// "12V", "+12V", "12 VDC", "3V3", "5V_SENS", "GND_ECU", "ŞASE", "KL30", "+B" -> normalised potential or null
+export function potentialFromLabel(v) {
+  const t = trUpper(s(v)).replace(/\s+/g, '');
+  if (!t) return null;
+  const first = t.split(/[_\-.\/:]/).filter(Boolean)[0] || t;
+  for (const cand of [t, first]) {
+    if (GND_WORDS.has(cand) || /^(A|D|P)?GND\d*$/.test(cand) || /^SASE\d*$/.test(cand)) return 'GND';
+    if (/^(\+B|B\+|BAT\+?|VBAT|UBAT)$/.test(cand)) return 'BAT+';
+    let m = cand.match(/^(?:KL|CL|KL\.|TERM)\.?(30A?|31|15A?|50)$/);
+    if (m) return DIN[m[1]];
+    m = cand.match(/^\+?(\d{1,3})V(\d)$/);                       // 3V3
+    if (m) return `${m[1]}.${m[2]}V`;
+    m = cand.match(/^\+?(\d{1,3}(?:[.,]\d+)?)V(?:DC)?$/);        // 12V, +24V, 5VDC
+    if (m) return `${m[1].replace(',', '.')}V`;
+    m = cand.match(/^V(\d{1,3})$/);                               // V12
+    if (m) return `${m[1]}V`;
+  }
+  return null;
+}
+
+function normPotential(p) {
+  const n = potentialFromLabel(p);
+  return n || s(p).toUpperCase();
+}
+
+function ruleMatcher(pattern) {
+  const p = s(pattern);
+  const re = p.match(/^\/(.+)\/([a-z]*)$/);
+  if (re) { try { return new RegExp(re[1], re[2].includes('i') ? re[2] : re[2] + 'i'); } catch (e) { return null; } }
+  const esc = p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+  return new RegExp(`^${esc}$`, 'i');
+}
+
+function compileRules(rules) {
+  return (Array.isArray(rules) ? rules : [])
+    .filter((r) => r && s(r.pattern) && s(r.potential) && ['address', 'code', 'color'].includes(r.field))
+    .map((r) => ({ ...r, re: ruleMatcher(r.pattern), pot: normPotential(r.potential) }))
+    .filter((r) => r.re);
+}
+
+// The user's drawings: red is mostly 12V, black (written BL, not blue) mostly GND. A hint, not a fact.
+export const DEFAULT_COLOR_HINTS = [
+  { color: 'R', potential: '12V' }, { color: 'KIRMIZI', potential: '12V' }, { color: 'RED', potential: '12V' },
+  { color: 'BL', potential: 'GND' }, { color: 'SIYAH', potential: 'GND' }, { color: 'BLACK', potential: 'GND' },
+];
+
+function colorHintMap(hints) {
+  const m = new Map();
+  for (const h of (hints === false ? [] : Array.isArray(hints) ? hints : DEFAULT_COLOR_HINTS)) {
+    if (h && s(h.color) && s(h.potential)) m.set(trUpper(s(h.color)).replace(/\s+/g, ''), normPotential(h.potential));
+  }
+  return m;
+}
+
+export function potentials(rows, potentialRules = [], { colorHints } = {}) {
   rows = usable(rows);
+  const rules = compileRules(potentialRules);
+  const hints = colorHintMap(colorHints);
+  const wireHints = [];
+  const all = nets(rows);
+  const byAddress = {};
+  for (const n of all) for (const a of n.addresses) byAddress[a] = n.id;
+  const info = new Map(all.map((n) => [n.id, { srcs: [] }]));
+  const add = (id, potential, why, detail) => {
+    if (id == null || !potential) return;
+    const list = info.get(id).srcs;
+    if (!list.some((x) => x.potential === potential && x.detail === detail)) list.push({ potential, why, detail });
+  };
+  for (const n of all) {
+    for (const a of n.addresses) {
+      for (const r of rules) if (r.field === 'address' && r.re.test(a)) add(n.id, r.pot, 'rule', `${a} (kural: ${r.pattern})`);
+      if (parseAddress(a).kind === 'terminal') add(n.id, 'GND', 'terminal', `${a} (şase terminali)`);
+    }
+  }
+  for (const r of rows) {
+    const id = byAddress[s(r.from) || s(r.to)];
+    const code = s(r.code), color = s(r.color);
+    for (const ru of rules) {
+      if (ru.field === 'code' && code && ru.re.test(code)) add(id, ru.pot, 'rule', `kod ${code} (kural: ${ru.pattern})`);
+      if (ru.field === 'color' && color && ru.re.test(color)) add(id, ru.pot, 'rule', `renk ${color} (kural: ${ru.pattern})`);
+    }
+    const fromCode = potentialFromLabel(code);
+    if (fromCode) add(id, fromCode, 'code', `kod ${code}`);
+    const hint = color && hints.get(trUpper(color).replace(/\s+/g, ''));
+    if (hint && id != null) wireHints.push({ id, row: r, color, expected: hint });
+  }
+  const out = all.map((n) => {
+    const srcs = info.get(n.id).srcs;
+    const pots = [...new Set(srcs.map((x) => x.potential))].sort(natural);
+    const splices = n.addresses.filter((a) => parseAddress(a).kind === 'splice');
+    const hinted = wireHints.filter((h) => h.id === n.id);
+    let potential = pots.length === 1 ? pots[0] : null, weak = false;
+    const colorPots = [...new Set(hinted.map((h) => h.expected))];
+    if (!pots.length && colorPots.length === 1) {          // colour alone: a weak guess
+      potential = colorPots[0]; weak = true;
+      srcs.push({ potential, why: 'color', detail: `renk ${[...new Set(hinted.map((h) => h.color))].join('/')}` });
+    }
+    // wires whose colour says something else than the net's voltage (or, with no voltage, than each other)
+    const colorMismatch = [];
+    if (pots.length === 1) for (const h of hinted) { if (h.expected !== pots[0]) colorMismatch.push({ rowRef: ref(h.row), color: h.color, expected: h.expected }); }
+    else if (!pots.length && colorPots.length > 1) for (const h of hinted) colorMismatch.push({ rowRef: ref(h.row), color: h.color, expected: h.expected });
+    return { ...n, potential, weak, potentials: pots, sources: srcs, conflict: pots.length > 1, splices, colorMismatch };
+  });
+  return { nets: out, byAddress };
+}
+
+// ---------- checks ----------
+// Cables that usually carry no wire code (shielded, multi-core, special). Taken from the user's drawings:
+// every code-less row there whose type was not plain FLRY was LIY(ST)CY, SHIELDED or a WKC multi-core cable.
+// The UI can pass its own list as options.exemptTypes (glob like '*SHIELD*' or /regex/).
+export const DEFAULT_EXEMPT_TYPES = ['*SHIELD*', '*SHLD*', '*EKRAN*', '*(ST)*', '*LIYCY*', '*LIYY*', '*CY', '*CY-*', '*CAN*', 'WKC*', '*TWIST*', '*KOAKS*', '*COAX*'];
+
+function exemptMatcher(list) {
+  const res = (Array.isArray(list) ? list : DEFAULT_EXEMPT_TYPES).map((p) => ruleMatcher(p)).filter(Boolean);
+  return (r) => { const t = s(r.type); return !!t && res.some((re) => re.test(t)); };
+}
+
+export function runChecks(rows, options = {}) {
+  rows = usable(rows);
+  const exempt = exemptMatcher(options.exemptTypes);
+  const exemptJoints = options.exemptJoints !== false;   // wires to a splice or T point need no code (user's drawings)
   const issues = [];
   const push = (severity, rule, message, rs) => issues.push({ severity, rule, message, rowRefs: rs.map(ref) });
 
@@ -138,7 +287,9 @@ export function runChecks(rows) {
     for (const [k, name] of [['color', 'renk'], ['size', 'kesit'], ['type', 'kablo tipi']]) {
       if (!s(r[k])) push('warn', 'missing-field', `${name[0].toUpperCase() + name.slice(1)} eksik: ${label(r)}`, [r]);
     }
-    if (!s(r.code) && (from || to)) push('warn', 'missing-code', `Kablo kodu yok: ${label(r)}`, [r]);
+    if (!s(r.code) && (from || to) && !exempt(r) && !(exemptJoints && [from, to].some((a) => ['splice', 'terminal'].includes(parseAddress(a).kind)))) {
+      push('info', 'missing-code', `Kablo kodu yok: ${label(r)}`, [r]);
+    }
     for (const a of [from, to]) {
       if (!a) continue;
       const p = parseAddress(a);
@@ -248,16 +399,51 @@ export function runChecks(rows) {
     }
   }
 
-  const order = { error: 0, warn: 1 };
+  // two different potentials on one net: a short circuit (or a wrong label / rule)
+  const pot = potentials(rows, options.potentialRules, options);
+  for (const n of pot.nets) {
+    const rs = rowsOfNet.get(n.id) || [];
+    if (n.conflict) {
+      const why = n.potentials.map((p) => `${p} (${n.sources.filter((x) => x.potential === p).map((x) => x.detail).slice(0, 3).join(', ')})`).join(' ve ');
+      if (n.splices.length) push('error', 'potential-splice', `${n.splices.join(', ')} eki üzerinden iki farklı gerilim birleşiyor: ${why}`, rs);
+      else push('error', 'potential-short', `Aynı hatta iki farklı gerilim, kısa devre: ${why}`, rs);
+    }
+    if (n.colorMismatch.length) {
+      const mm = n.colorMismatch.map((m) => `${m.color} (${m.expected} beklenirdi)`);
+      const rowsMm = n.colorMismatch.map((m) => rows.find((r) => r.tableId === m.rowRef.tableId && r.rowIndex === m.rowRef.rowIndex)).filter(Boolean);
+      const head = n.potentials.length === 1 ? `Hat ${n.potentials[0]}` : 'Hatta farklı renkler';
+      push('warn', 'potential-color', `${head}, renge göre beklenen gerilimle uyuşmuyor: ${[...new Set(mm)].join(', ')} (${rowsMm.map(label).slice(0, 3).join(', ')}${rowsMm.length > 3 ? '…' : ''})`, rowsMm);
+    }
+  }
+  if (options.info) {
+    const unknown = new Map();
+    for (const n of pot.nets) {
+      if (n.potentials.length) continue;
+      for (const a of n.addresses) {
+        const p = parseAddress(a);
+        if (p.kind !== 'connector') continue;
+        if (!unknown.has(p.node)) unknown.set(p.node, { pins: [], rows: [] });
+        unknown.get(p.node).pins.push(p.pin || '?');
+        unknown.get(p.node).rows.push(...(rowsOfNet.get(n.id) || []).filter((r) => s(r.from) === a || s(r.to) === a));
+      }
+    }
+    for (const [conn, u] of [...unknown].sort((a, b) => natural(a[0], b[0]))) {
+      push('info', 'potential-unknown', `${conn}: ${u.pins.length} pinin gerilimi bilinmiyor (${u.pins.sort(natural).slice(0, 12).join(', ')}${u.pins.length > 12 ? '…' : ''})`, u.rows);
+    }
+  }
+
+  const order = { error: 0, warn: 1, info: 2 };
   return issues.sort((a, b) => order[a.severity] - order[b.severity]);
 }
 
 // ---------- connector / pin usage ----------
-export function summary(rows) {
+export function summary(rows, options = {}) {
   rows = usable(rows);
+  const pot = potentials(rows, options.potentialRules, options);
+  const potOf = (a) => pot.nets[pot.byAddress[a] - 1]?.potential ?? null;
   const nodes = new Map();
   const get = (name, kind) => {
-    if (!nodes.has(name)) nodes.set(name, { name, kind, pins: new Map(), wireCount: 0 });
+    if (!nodes.has(name)) nodes.set(name, { name, kind, pins: new Map(), wireCount: 0, potential: null });
     return nodes.get(name);
   };
   for (const r of rows) {
@@ -267,19 +453,19 @@ export function summary(rows) {
       const n = get(p.node || a, p.kind === 'empty' ? 'node' : p.kind);
       n.wireCount++;
       if (p.pin) {
-        if (!n.pins.has(p.pin)) n.pins.set(p.pin, []);
-        n.pins.get(p.pin).push(ref(r));
-      }
+        if (!n.pins.has(p.pin)) n.pins.set(p.pin, { rowRefs: [], potential: potOf(a) });
+        n.pins.get(p.pin).rowRefs.push(ref(r));
+      } else if (p.kind === 'splice' || p.kind === 'terminal') n.potential = potOf(a);
     }
   }
   return [...nodes.values()]
     .map((n) => {
-      const pins = [...n.pins.entries()].map(([pin, rowRefs]) => ({ pin, rowRefs })).sort((a, b) => natural(a.pin, b.pin));
+      const pins = [...n.pins.entries()].map(([pin, v]) => ({ pin, rowRefs: v.rowRefs, potential: v.potential })).sort((a, b) => natural(a.pin, b.pin));
       const nums = pins.map((p) => p.pin).filter((p) => /^\d+$/.test(p)).map(Number);
       const maxPin = nums.length ? Math.max(...nums) : null;
       const missingPins = [];
       if (maxPin != null && maxPin <= 200) for (let i = 1; i <= maxPin; i++) if (!nums.includes(i)) missingPins.push(i);
-      return { name: n.name, kind: n.kind, pins, pinCount: pins.length, wireCount: n.wireCount, maxPin, missingPins };
+      return { name: n.name, kind: n.kind, potential: n.potential, pins, pinCount: pins.length, wireCount: n.wireCount, maxPin, missingPins };
     })
     .sort((a, b) => natural(a.name, b.name));
 }
@@ -287,27 +473,36 @@ export function summary(rows) {
 // ---------- several files at once ----------
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-export function checkFiles(files) {
+export function checkFiles(files, options = {}) {
   return (files || []).map(({ fileId, rows }) => {
     const t0 = now();
     const tagged = (rows || []).map((r) => ({ ...r, fileId }));
-    const issues = runChecks(tagged).map((i) => ({ ...i, rowRefs: i.rowRefs.map((x) => ({ ...x, fileId })) }));
-    const sum = summary(tagged);
-    return { fileId, issues, summary: sum, stats: { rows: tagged.length,
+    const issues = runChecks(tagged, options).map((i) => ({ ...i, rowRefs: i.rowRefs.map((x) => ({ ...x, fileId })) }));
+    const sum = summary(tagged, options);
+    const netList = potentials(tagged, options.potentialRules, options).nets.map((n) => ({ id: n.id, potential: n.potential, weak: n.weak, conflict: n.conflict, addresses: n.addresses }));
+    return { fileId, issues, summary: sum, nets: netList, stats: { rows: tagged.length,
       errors: issues.filter((i) => i.severity === 'error').length,
       warns: issues.filter((i) => i.severity === 'warn').length, ms: Math.round((now() - t0) * 10) / 10 } };
   });
 }
 
 // ---------- worker protocol ----------
-// request : { id, op: 'runChecks' | 'summary' | 'nets' | 'checkFiles', rows?, files? }
+// request : { id, op: 'runChecks' | 'summary' | 'nets' | 'potentials' | 'checkFiles', rows?, files?, options? }
+//           options = { potentialRules?, colorHints?, info? }
 // response: { id, ok: true, result } or { id, ok: false, error }
 export function handleMessage(msg) {
   const { id, op } = msg || {};
+  const options = msg?.options || {};
   try {
-    const fn = { runChecks, summary, nets, checkFiles }[op];
-    if (!fn) throw new Error(`unknown op: ${op}`);
-    return { id, ok: true, result: fn(op === 'checkFiles' ? msg.files : msg.rows) };
+    const call = {
+      runChecks: () => runChecks(msg.rows, options),
+      summary: () => summary(msg.rows, options),
+      nets: () => nets(msg.rows),
+      potentials: () => potentials(msg.rows, options.potentialRules, options),
+      checkFiles: () => checkFiles(msg.files, options),
+    }[op];
+    if (!call) throw new Error(`unknown op: ${op}`);
+    return { id, ok: true, result: call() };
   } catch (e) {
     return { id, ok: false, error: String((e && e.message) || e) };
   }

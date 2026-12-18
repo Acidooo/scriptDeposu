@@ -105,7 +105,7 @@ export function paint(ctx, scene, v) {
   for (const m of v.marks || []) {
     const sx = X(m.x), sy = Y(m.y);
     if (sx < -20 || sy < -20 || sx > v.w + 20 || sy > v.h + 20) continue;
-    ctx.strokeStyle = m.severity === 'error' ? '#cf222e' : '#b7791f';
+    ctx.strokeStyle = m.severity === 'error' ? '#cf222e' : m.severity === 'info' ? '#4f86d9' : '#b7791f';
     ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.stroke();
   }
   if (v.focusMark) {
