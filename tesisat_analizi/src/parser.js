@@ -1,0 +1,943 @@
+// Harness drawing parser: reads DWG (via LibreDWG WebAssembly) or DXF (own reader),
+// finds wire list ("pin list") tables by their header words and returns rows.
+// Runs in the browser and in Node (ES module, no build step). See CONTRACT.md.
+
+const LIBREDWG_URL = new URL('../vendor/libredwg/dist/libredwg-web.js', import.meta.url).href;
+
+// ---------------------------------------------------------------- public API
+
+export const COLUMN_KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
+
+/**
+ * @param {ArrayBuffer|Uint8Array} arrayBuffer file content
+ * @param {string} fileName used to pick DWG or DXF
+ * @param {{onProgress?:(msg:string)=>void}} [options]
+ */
+export async function parseFile(arrayBuffer, fileName = '', options = {}) {
+  const progress = options.onProgress || (() => {});
+  const bytes = arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer);
+  const warnings = [];
+  const kind = detectKind(bytes, fileName);
+  let drawing;
+  if (kind === 'dwg') {
+    progress('DWG okunuyor…');
+    drawing = await readDwg(bytes, warnings);
+  } else if (kind === 'dxf') {
+    progress('DXF okunuyor…');
+    try {
+      drawing = readDxf(bytes, warnings);
+    } catch (e) {
+      warnings.push('DXF okuyucu hata verdi, LibreDWG ile deneniyor: ' + e.message);
+      drawing = await readDxfWithLibreDwg(bytes, warnings);
+    }
+  } else {
+    throw new Error('Desteklenmeyen dosya türü. DWG veya DXF bekleniyor.');
+  }
+  progress('Tablolar aranıyor…');
+  return analyzeDrawing(drawing, warnings);
+}
+
+/** Builds the result from an already-normalized drawing (used by tests too). */
+export function analyzeDrawing(drawing, warnings = []) {
+  let flat = flatten(drawing, drawing.model, warnings);
+  let tables = findTables(flat.texts, warnings);
+  let space = 'model';
+  if (!tables.length && drawing.paper && drawing.paper.length) {
+    const flatP = flatten(drawing, drawing.paper, warnings);
+    const tablesP = findTables(flatP.texts, warnings);
+    if (tablesP.length) { flat = flatP; tables = tablesP; space = 'paper'; }
+  }
+  if (!tables.length) warnings.push('Başlık satırı bulunan kablo listesi tablosu bulunamadı.');
+  const blockTables = findAttributeTables(flat.inserts, tables.length);
+  tables.push(...blockTables);
+  const result = {
+    tables: tables.map(publicTable),
+    texts: flat.texts.map(t => ({ text: t.text, x: t.cx, y: t.cy, h: t.h, layer: t.layer, rot: t.rot, w: t.w })),
+    lines: flat.lines,
+    warnings,
+    space,
+  };
+  Object.defineProperty(result, '_internal', { value: { texts: flat.texts, tables }, enumerable: false });
+  return result;
+}
+
+/**
+ * Re-reads one table with user-chosen columns.
+ * columns: [{key, x}] where key is one of COLUMN_KEYS (or 'ignore'), x in drawing units.
+ * Returns the new table and replaces it in result.tables.
+ */
+export function rebuildTable(result, tableId, columns) {
+  const internal = result._internal;
+  const idx = result.tables.findIndex(t => t.id === tableId);
+  if (!internal || idx < 0) throw new Error('Tablo bulunamadı: ' + tableId);
+  const old = internal.tables.find(t => t.id === tableId);
+  if (old.fromBlocks) throw new Error('Bu tablo blok özniteliklerinden okundu; sütunları çizimdeki etiketlerden geliyor, elle değiştirilemez.');
+  const cols = columns.filter(c => c.key)
+    .map(c => ({ key: c.key, header: c.header || c.key, x: +c.x }))
+    .sort((a, b) => a.x - b.x);
+  const t = buildTable(internal.texts, { id: tableId, title: old.title, columns: cols, headerBottom: old.headerBottom, headerTop: old.headerTop, h: old.h, manual: true }, internal.tables.filter(o => o !== old && o.hd).map(o => o.hd));
+  if (!t) throw new Error('Bu sütunlarla satır bulunamadı.');
+  t.confidence = 1;
+  internal.tables[internal.tables.indexOf(old)] = t;
+  result.tables[idx] = publicTable(t);
+  return result.tables[idx];
+}
+
+/**
+ * Builds a table from a user-drawn region. bbox [x0,y0,x1,y1] covers the data rows (header may be outside).
+ * columns: [{key, x}]
+ */
+export function tableFromRegion(result, bbox, columns, title = 'Elle seçilen tablo') {
+  const internal = result._internal;
+  if (!internal) throw new Error('Sonuç nesnesi eksik.');
+  const [x0, y0, x1, y1] = [Math.min(bbox[0], bbox[2]), Math.min(bbox[1], bbox[3]), Math.max(bbox[0], bbox[2]), Math.max(bbox[1], bbox[3])];
+  const inside = internal.texts.filter(t => t.cx >= x0 && t.cx <= x1 && t.cy >= y0 && t.cy <= y1);
+  const cols = columns.filter(c => c.key).map(c => ({ key: c.key, header: c.header || c.key, x: +c.x })).sort((a, b) => a.x - b.x);
+  const id = 'T' + (result.tables.length + 1) + 'm';
+  const h = median(inside.map(t => t.h)) || 1;
+  const t = buildTable(inside, { id, title, columns: cols, headerBottom: y1 + 1e-6, headerTop: y1, h, manual: true, left: x0, right: x1, bottomLimit: y0 }, []);
+  if (!t) throw new Error('Seçilen bölgede satır bulunamadı.');
+  t.confidence = 1;
+  internal.tables.push(t);
+  const pub = publicTable(t);
+  result.tables.push(pub);
+  return pub;
+}
+
+// ---------------------------------------------------------------- file kind
+
+function detectKind(bytes, name) {
+  const head = String.fromCharCode(...bytes.slice(0, 6));
+  if (/^AC10\d\d/.test(head)) return 'dwg';
+  if (/\.dwg$/i.test(name)) return 'dwg';
+  if (/\.dxf$/i.test(name)) return 'dxf';
+  const start = new TextDecoder('latin1').decode(bytes.slice(0, 64));
+  if (/^\s*0\s*\r?\n\s*SECTION/.test(start) || /^\S+ Binary DXF/.test(start)) return 'dxf';
+  return 'unknown';
+}
+
+// ---------------------------------------------------------------- normalized drawing
+// drawing = { model: Entity[], paper: Entity[], blocks: Map<name,{base:{x,y}, entities}>, blockByHandle: Map }
+// Entity kinds:
+//  {kind:'text', text, x, y, h, rot, wf, halign, valign, ax, ay, layer, invisible}
+//  {kind:'mtext', text, x, y, h, rot, attach, width, layer}
+//  {kind:'line', pts:[[x,y],...], closed, layer}
+//  {kind:'insert', name, x, y, sx, sy, rot, cols, rows, colSp, rowSp, attribs:[text...], layer}
+//  {kind:'table', block, x, y, rowHeights, colWidths, cells:[{text,h}], layer}
+
+// ---------------------------------------------------------------- DWG via LibreDWG
+
+let libPromise = null;
+async function getLibreDwg() {
+  if (!libPromise) {
+    libPromise = (async () => {
+      const mod = await import(LIBREDWG_URL);
+      const lib = await mod.LibreDwg.create();
+      return { mod, lib };
+    })();
+    libPromise.catch(() => { libPromise = null; });
+  }
+  return libPromise;
+}
+
+async function readDwg(bytes, warnings) {
+  const { mod, lib } = await getLibreDwg();
+  const ver = String.fromCharCode(...bytes.slice(0, 6));
+  const supported = ['AC1012', 'AC1014', 'AC1015', 'AC1018', 'AC1021', 'AC1024', 'AC1027', 'AC1032'];
+  if (!supported.includes(ver)) warnings.push(`DWG sürümü ${ver} beklenmeyen bir sürüm, okuma eksik olabilir.`);
+  const data = lib.dwg_read_data(bytes, mod.Dwg_File_Type.DWG);
+  if (!data) throw new Error('DWG dosyası açılamadı.');
+  let db;
+  try { db = lib.convert(data); } finally { try { lib.dwg_free(data); } catch (e) { /* ignore */ } }
+  return fromLibreDb(db, warnings);
+}
+
+async function readDxfWithLibreDwg(bytes, warnings) {
+  const { mod, lib } = await getLibreDwg();
+  const data = lib.dwg_read_data(bytes, mod.Dwg_File_Type.DXF);
+  if (!data) throw new Error('DXF dosyası açılamadı.');
+  let db;
+  try { db = lib.convert(data); } finally { try { lib.dwg_free(data); } catch (e) { /* ignore */ } }
+  return fromLibreDb(db, warnings);
+}
+
+/** exported for tests */
+export function fromLibreDb(db, warnings = []) {
+  const blocks = new Map();
+  const blockByHandle = new Map();
+  let model = [], paper = [];
+  for (const br of db.tables.BLOCK_RECORD.entries) {
+    const ents = [];
+    for (const e of br.entities || []) {
+      const n = libreEntity(e);
+      if (n) ents.push(n);
+    }
+    const name = br.name || '';
+    const up = name.toUpperCase();
+    const base = br.basePoint ? { x: br.basePoint.x || 0, y: br.basePoint.y || 0 } : { x: 0, y: 0 };
+    if (up === '*MODEL_SPACE') model = ents;
+    else if (up.startsWith('*PAPER_SPACE')) paper = paper.concat(ents);
+    blocks.set(up, { name, base, entities: ents });
+    if (br.handle) blockByHandle.set(String(br.handle).toUpperCase(), up);
+  }
+  // table entities reference their anonymous block by handle
+  const fixTables = list => list.forEach(e => {
+    if (e.kind === 'table' && e.blockHandle && !e.block) e.block = blockByHandle.get(String(e.blockHandle).toUpperCase()) || '';
+  });
+  fixTables(model); fixTables(paper); blocks.forEach(b => fixTables(b.entities));
+  if (!model.length && db.entities && db.entities.length) {
+    warnings.push('Model alanı blok kaydı boş geldi, tüm varlıklar kullanılıyor.');
+    model = db.entities.map(libreEntity).filter(Boolean);
+  }
+  return { model, paper, blocks };
+}
+
+function pt(p) { return p ? [p.x || 0, p.y || 0] : [0, 0]; }
+
+function libreEntity(e) {
+  if (!e || e.isVisible === false) return null;
+  const layer = e.layer || '';
+  switch (e.type) {
+    case 'TEXT':
+      return libreText(e, layer);
+    case 'ATTDEF':
+      return null; // ATTDEF are definitions inside blocks, values come from ATTRIB
+    case 'ATTRIB': {
+      const t = libreText(e.text || {}, layer);
+      if (!t || (e.flags & 1)) return null;
+      t.tag = e.tag || '';
+      return t;
+    }
+    case 'MTEXT': {
+      const dir = e.direction || { x: 1, y: 0 };
+      const rot = (dir.x || dir.y) ? Math.atan2(dir.y || 0, dir.x || 0) * 180 / Math.PI : (e.rotation || 0);
+      return { kind: 'mtext', text: e.text || '', x: e.insertionPoint?.x || 0, y: e.insertionPoint?.y || 0, h: e.textHeight || 1, rot, attach: e.attachmentPoint || 1, width: e.rectWidth || 0, layer };
+    }
+    case 'LINE': {
+      return { kind: 'line', pts: [pt(e.startPoint), pt(e.endPoint)], closed: false, layer };
+    }
+    case 'LWPOLYLINE': {
+      return { kind: 'line', pts: (e.vertices || []).map(v => [v.x, v.y]), closed: !!(e.flag & 1), layer };
+    }
+    case 'POLYLINE2D':
+    case 'POLYLINE3D': {
+      const v = (e.vertices || []).map(v => [v.x ?? v.point?.x ?? 0, v.y ?? v.point?.y ?? 0]);
+      return v.length ? { kind: 'line', pts: v, closed: !!(e.flag & 1), layer } : null;
+    }
+    case 'INSERT': {
+      const attribs = (e.attribs || []).map(a => {
+        if (!a || (a.flags & 1)) return null;
+        const t = libreText(a.text || {}, a.layer || layer);
+        if (t) t.tag = a.tag || '';
+        return t;
+      }).filter(Boolean);
+      return {
+        kind: 'insert', name: (e.name || '').toUpperCase(), x: e.insertionPoint?.x || 0, y: e.insertionPoint?.y || 0,
+        sx: e.xScale || 1, sy: e.yScale || 1, rot: radOrDeg(e.rotation),
+        cols: e.columnCount || 1, rows: e.rowCount || 1, colSp: e.columnSpacing || 0, rowSp: e.rowSpacing || 0,
+        attribs, layer,
+      };
+    }
+    case 'ACAD_TABLE': {
+      return {
+        kind: 'table', blockHandle: e.blockRecordHandle || '', block: '', x: e.startPoint?.x || 0, y: e.startPoint?.y || 0,
+        dir: e.directionVector, rowHeights: e.rowHeightArr || [], colWidths: e.columnWidthArr || [],
+        cells: (e.cells || []).map(c => ({ text: c.text || '', h: c.textHeight || 0 })), layer,
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+function libreText(t, layer) {
+  if (t == null || t.text == null) return null;
+  // LibreDWG gives radians
+  return {
+    kind: 'text', text: String(t.text), x: t.startPoint?.x || 0, y: t.startPoint?.y || 0,
+    ax: t.endPoint?.x || 0, ay: t.endPoint?.y || 0, h: t.textHeight || 1,
+    rot: radOrDeg(t.rotation), wf: t.xScale || 1, halign: t.halign || 0, valign: t.valign || 0, layer,
+  };
+}
+function radOrDeg(r) { return r ? r * 180 / Math.PI : 0; }
+
+// ---------------------------------------------------------------- DXF reader
+
+/** exported for tests */
+export function readDxf(bytes, warnings = []) {
+  let text = decodeDxf(bytes);
+  if (/^\S+ Binary DXF/.test(text)) throw new Error('İkili (binary) DXF desteklenmiyor');
+  const lines = text.split(/\r?\n/);
+  const pairs = [];
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    const code = parseInt(lines[i].trim(), 10);
+    if (Number.isNaN(code)) throw new Error('DXF biçimi bozuk (satır ' + (i + 1) + ')');
+    pairs.push([code, lines[i + 1]]);
+  }
+  const blocks = new Map();
+  let model = [], paper = [];
+  let i = 0;
+  const n = pairs.length;
+  while (i < n) {
+    if (pairs[i][0] === 0 && pairs[i][1].trim() === 'SECTION') {
+      const name = pairs[i + 1][1].trim();
+      i += 2;
+      if (name === 'ENTITIES') {
+        const r = readEntityList(pairs, i, ['ENDSEC']);
+        i = r.next;
+        for (const e of r.entities) (e.paper ? paper : model).push(e);
+      } else if (name === 'BLOCKS') {
+        while (i < n && !(pairs[i][0] === 0 && pairs[i][1].trim() === 'ENDSEC')) {
+          if (pairs[i][0] === 0 && pairs[i][1].trim() === 'BLOCK') {
+            const head = readGroup(pairs, i + 1);
+            const bname = (head.get(2) || head.get(3) || '').toUpperCase();
+            const base = { x: num(head.get(10)), y: num(head.get(20)) };
+            const r = readEntityList(pairs, head.next, ['ENDBLK']);
+            i = r.next;
+            // skip ENDBLK group
+            i = readGroup(pairs, i + 1).next;
+            blocks.set(bname, { name: bname, base, entities: r.entities });
+            if (bname === '*MODEL_SPACE' && !model.length) model = r.entities.slice();
+            if (bname.startsWith('*PAPER_SPACE')) paper = paper.concat(r.entities);
+          } else i++;
+        }
+      } else {
+        while (i < n && !(pairs[i][0] === 0 && pairs[i][1].trim() === 'ENDSEC')) i++;
+      }
+    }
+    i++;
+  }
+  return { model, paper, blocks };
+}
+
+function decodeDxf(bytes) {
+  // ASCII DXF: R2007+ is UTF-8, older uses $DWGCODEPAGE
+  const latin = new TextDecoder('latin1').decode(bytes.slice(0, Math.min(bytes.length, 20000)));
+  const ver = (latin.match(/\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d{4})/) || [])[1] || '';
+  const cp = (latin.match(/\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*(\S+)/) || [])[1] || '';
+  if (ver >= 'AC1021' || !ver) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { /* fall through */ }
+  }
+  const m = cp.match(/(\d{3,4})/);
+  const enc = m ? 'windows-' + m[1] : 'windows-1254';
+  try { return new TextDecoder(enc).decode(bytes); } catch (e) { return new TextDecoder('windows-1252').decode(bytes); }
+}
+
+function num(v) { const f = parseFloat(v); return Number.isFinite(f) ? f : 0; }
+
+// reads group codes until the next code 0; returns Map (first value per code) plus all pairs
+function readGroup(pairs, i) {
+  const map = new Map();
+  const all = [];
+  while (i < pairs.length && pairs[i][0] !== 0) {
+    all.push(pairs[i]);
+    if (!map.has(pairs[i][0])) map.set(pairs[i][0], pairs[i][1]);
+    i++;
+  }
+  map.next = i; map.all = all;
+  return map;
+}
+
+function readEntityList(pairs, i, endNames) {
+  const entities = [];
+  while (i < pairs.length) {
+    const [code, raw] = pairs[i];
+    const type = raw.trim();
+    if (code === 0 && endNames.includes(type)) break;
+    if (code !== 0) { i++; continue; }
+    const g = readGroup(pairs, i + 1);
+    i = g.next;
+    const layer = g.get(8) || '';
+    const paper = g.get(67) && g.get(67).trim() === '1';
+    let e = null;
+    switch (type) {
+      case 'TEXT': e = dxfText(g, layer); break;
+      case 'MTEXT': e = dxfMtext(g, layer); break;
+      case 'LINE': e = { kind: 'line', pts: [[num(g.get(10)), num(g.get(20))], [num(g.get(11)), num(g.get(21))]], closed: false, layer }; break;
+      case 'LWPOLYLINE': {
+        const pts = []; let cur = null;
+        for (const [c, v] of g.all) {
+          if (c === 10) { cur = [num(v), 0]; pts.push(cur); } else if (c === 20 && cur) cur[1] = num(v);
+        }
+        e = { kind: 'line', pts, closed: (parseInt(g.get(70) || '0', 10) & 1) === 1, layer };
+        break;
+      }
+      case 'POLYLINE': {
+        const pts = [];
+        while (i < pairs.length && !(pairs[i][0] === 0 && pairs[i][1].trim() === 'SEQEND')) {
+          if (pairs[i][0] === 0 && pairs[i][1].trim() === 'VERTEX') {
+            const v = readGroup(pairs, i + 1); pts.push([num(v.get(10)), num(v.get(20))]); i = v.next;
+          } else i++;
+        }
+        if (i < pairs.length) i = readGroup(pairs, i + 1).next;
+        e = { kind: 'line', pts, closed: (parseInt(g.get(70) || '0', 10) & 1) === 1, layer };
+        break;
+      }
+      case 'INSERT': {
+        e = {
+          kind: 'insert', name: (g.get(2) || '').toUpperCase(), x: num(g.get(10)), y: num(g.get(20)),
+          sx: g.has(41) ? num(g.get(41)) : 1, sy: g.has(42) ? num(g.get(42)) : 1, rot: num(g.get(50)),
+          cols: parseInt(g.get(70) || '1', 10) || 1, rows: parseInt(g.get(71) || '1', 10) || 1,
+          colSp: num(g.get(44)), rowSp: num(g.get(45)), attribs: [], layer,
+        };
+        if (g.get(66) && g.get(66).trim() === '1') {
+          while (i < pairs.length && !(pairs[i][0] === 0 && pairs[i][1].trim() === 'SEQEND')) {
+            if (pairs[i][0] === 0 && pairs[i][1].trim() === 'ATTRIB') {
+              const a = readGroup(pairs, i + 1);
+              i = a.next;
+              const flags = parseInt(a.get(70) || '0', 10);
+              if (!(flags & 1)) {
+                const t = dxfText(a, a.get(8) || layer);
+                if (t) { t.tag = a.get(2) || ''; e.attribs.push(t); }
+              }
+            } else i++;
+          }
+          if (i < pairs.length) i = readGroup(pairs, i + 1).next;
+        }
+        break;
+      }
+      case 'ACAD_TABLE': {
+        // DXF table points to an anonymous block (*T..) holding its rendered text and lines
+        e = { kind: 'insert', name: (g.get(2) || '').toUpperCase(), x: num(g.get(10)), y: num(g.get(20)), sx: 1, sy: 1, rot: 0, cols: 1, rows: 1, colSp: 0, rowSp: 0, attribs: [], layer, isTable: true };
+        break;
+      }
+      default: break;
+    }
+    if (e) { e.paper = paper; entities.push(e); }
+  }
+  return { entities, next: i };
+}
+
+function dxfText(g, layer) {
+  const s = g.get(1);
+  if (s == null) return null;
+  return {
+    kind: 'text', text: s, x: num(g.get(10)), y: num(g.get(20)), ax: num(g.get(11)), ay: num(g.get(21)),
+    h: num(g.get(40)) || 1, rot: num(g.get(50)), wf: g.has(41) ? num(g.get(41)) || 1 : 1,
+    halign: parseInt(g.get(72) || '0', 10), valign: parseInt(g.get(g.has(74) && !g.has(73) ? 74 : 73) || '0', 10), layer,
+  };
+}
+
+function dxfMtext(g, layer) {
+  let s = '';
+  for (const [c, v] of g.all) if (c === 3) s += v;
+  s += g.get(1) || '';
+  let rot = num(g.get(50));
+  if (g.has(11) && !g.has(50)) rot = Math.atan2(num(g.get(21)), num(g.get(11))) * 180 / Math.PI;
+  return { kind: 'mtext', text: s, x: num(g.get(10)), y: num(g.get(20)), h: num(g.get(40)) || 1, rot, attach: parseInt(g.get(71) || '1', 10), width: num(g.get(41)), layer };
+}
+
+// ---------------------------------------------------------------- flatten (expand blocks)
+
+const CHAR_W = 0.78; // average glyph width / text height, rough
+
+function flatten(drawing, entities, warnings) {
+  const texts = [], lines = [], inserts = [];
+  const I = [1, 0, 0, 1, 0, 0]; // affine [a,b,c,d,e,f]: x'=a*x+c*y+e, y'=b*x+d*y+f
+  let count = 0;
+  const visit = (list, M, depth, owner) => {
+    for (const e of list) {
+      if (++count > 2e6) { warnings.push('Çizim çok büyük, bir kısmı atlandı.'); return; }
+      if (e.kind === 'text' || e.kind === 'mtext') {
+        const t = placeText(e, M);
+        if (t) { t.owner = owner; texts.push(t); }
+      } else if (e.kind === 'line') {
+        for (let k = 0; k + 1 < e.pts.length; k++) lines.push(seg(M, e.pts[k], e.pts[k + 1]));
+        if (e.closed && e.pts.length > 2) lines.push(seg(M, e.pts[e.pts.length - 1], e.pts[0]));
+      } else if (e.kind === 'insert') {
+        const blk = drawing.blocks.get(e.name);
+        if (depth > 10) continue;
+        const atts = [];
+        for (let r = 0; r < Math.max(1, e.rows); r++) {
+          for (let c = 0; c < Math.max(1, e.cols); c++) {
+            const local = insertMatrix(e, blk ? blk.base : { x: 0, y: 0 }, c * e.colSp, r * e.rowSp);
+            const MM = mul(M, local);
+            if (blk && !/^\*D/.test(e.name)) visit(blk.entities, MM, depth + 1, owner || e);
+          }
+        }
+        for (const a of e.attribs) {
+          const t = placeText(a, M);
+          if (t) { t.tag = a.tag; t.owner = e; texts.push(t); atts.push(t); }
+        }
+        if (atts.length) inserts.push({ name: e.name, attribs: atts });
+      } else if (e.kind === 'table') {
+        const blk = e.block && drawing.blocks.get(e.block);
+        if (blk && blk.entities.length) {
+          visit(blk.entities, mul(M, insertMatrix({ x: e.x, y: e.y, sx: 1, sy: 1, rot: 0 }, blk.base, 0, 0)), depth + 1, owner);
+        } else {
+          // fall back to the cell grid: rows go down from the insertion point
+          const nC = e.colWidths.length, nR = e.rowHeights.length;
+          let yy = e.y;
+          for (let r = 0; r < nR; r++) {
+            let xx = e.x;
+            for (let c = 0; c < nC; c++) {
+              const cell = e.cells[r * nC + c];
+              const s = cell ? cleanMtext(cell.text) : '';
+              if (s) {
+                const h = cell.h || e.rowHeights[r] * 0.4;
+                const t = placeText({ kind: 'mtext', text: s, x: xx + e.colWidths[c] / 2, y: yy - e.rowHeights[r] / 2, h, rot: 0, attach: 5, width: 0, layer: e.layer }, M);
+                if (t) texts.push(t);
+              }
+              xx += e.colWidths[c];
+            }
+            yy -= e.rowHeights[r];
+          }
+        }
+      }
+    }
+  };
+  visit(entities, I, 0, null);
+  return { texts, lines, inserts };
+}
+
+function seg(M, p, q) {
+  const a = ap(M, p[0], p[1]), b = ap(M, q[0], q[1]);
+  return [round(a[0]), round(a[1]), round(b[0]), round(b[1])];
+}
+function round(v) { return Math.round(v * 1000) / 1000; }
+function ap(M, x, y) { return [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]; }
+function mul(A, B) {
+  return [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3],
+    A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+}
+function insertMatrix(e, base, dx, dy) {
+  const r = (e.rot || 0) * Math.PI / 180; // degrees (LibreDWG radians converted on read)
+  const cs = Math.cos(r), sn = Math.sin(r);
+  const sx = e.sx || 1, sy = e.sy || 1;
+  // translate(-base) then array offset, scale, rotate, translate(ins)
+  const T1 = [1, 0, 0, 1, -base.x + dx / sx, -base.y + dy / sy];
+  const S = [sx, 0, 0, sy, 0, 0];
+  const R = [cs, sn, -sn, cs, 0, 0];
+  const T2 = [1, 0, 0, 1, e.x, e.y];
+  return mul(T2, mul(R, mul(S, T1)));
+}
+
+/** Places a text: returns {text, cx, cy, h, w, rot, layer} in world coords (estimated center). */
+function placeText(e, M) {
+  let raw = e.kind === 'mtext' ? cleanMtext(e.text) : cleanText(e.text);
+  if (!raw || !raw.trim()) return null;
+  const linesT = raw.split('\n');
+  const nLines = linesT.length;
+  const maxLen = Math.max(...linesT.map(l => l.length));
+  const h = e.h || 1;
+  let w = maxLen * h * CHAR_W * (e.wf || 1);
+  if (e.kind === 'mtext' && e.width > 0 && e.width < w) w = Math.max(e.width, h);
+  const lineH = h * 1.667;
+  const H = e.kind === 'mtext' ? h + (nLines - 1) * lineH : h;
+  // local offset from anchor to center (unrotated)
+  let ox = 0, oy = 0, axp = e.x, ayp = e.y;
+  if (e.kind === 'mtext') {
+    const a = e.attach || 1;
+    const col = (a - 1) % 3, row = Math.floor((a - 1) / 3);
+    ox = col === 0 ? w / 2 : col === 1 ? 0 : -w / 2;
+    oy = row === 0 ? -H / 2 : row === 1 ? 0 : H / 2;
+  } else {
+    const ha = e.halign || 0, va = e.valign || 0;
+    const useAlign = ha !== 0 || va !== 0;
+    if (useAlign && (e.ax || e.ay)) { axp = e.ax; ayp = e.ay; }
+    if (ha === 3 || ha === 5) { // aligned / fit between the two points
+      axp = (e.x + (e.ax || e.x)) / 2; ayp = (e.y + (e.ay || e.y)) / 2; ox = 0; oy = h / 2;
+      const len = Math.hypot((e.ax || e.x) - e.x, (e.ay || e.y) - e.y);
+      if (len > 0) w = len;
+    } else {
+      ox = ha === 0 ? w / 2 : (ha === 1 || ha === 4) ? 0 : -w / 2;
+      if (ha === 4) oy = 0; // middle: centered both ways
+      else oy = va === 0 ? h / 2 : va === 1 ? h / 2 + h * 0.2 : va === 2 ? 0 : -h / 2;
+    }
+  }
+  const r = (e.rot || 0) * Math.PI / 180;
+  const lx = axp + ox * Math.cos(r) - oy * Math.sin(r);
+  const ly = ayp + ox * Math.sin(r) + oy * Math.cos(r);
+  const [cx, cy] = ap(M, lx, ly);
+  const scale = Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])) || 1;
+  const rotW = (Math.atan2(M[1], M[0]) * 180 / Math.PI + (e.rot || 0)) % 360;
+  return { text: raw.replace(/\n/g, ' ').trim(), lines: linesT.map(l => l.trim()).filter(Boolean), cx, cy, h: h * scale, w: w * scale, hh: H * scale, rot: rotW, layer: e.layer || '' };
+}
+
+function cleanText(s) {
+  return decodeSpecial(String(s)).replace(/%%[uUoO]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function decodeSpecial(s) {
+  return s
+    .replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').replace(/%%%/g, '%')
+    .replace(/%%(\d{3})/g, (_, d) => String.fromCharCode(+d))
+    .replace(/\\U\+([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\M\+[0-9a-fA-F](\w{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+
+/** exported for tests: strips MTEXT formatting, returns text with \n line breaks */
+export function cleanMtext(s) {
+  if (s == null) return '';
+  let t = decodeSpecial(String(s));
+  t = t.replace(/\\P/g, '\n').replace(/\\X/g, '\n').replace(/\\~/g, ' ');
+  t = t.replace(/\\[ACcFfHhQqTtWw][^;\\{}]*;/g, '');
+  t = t.replace(/\\p[^;]*;/g, '');
+  t = t.replace(/\\S([^;]*)[\^/#]([^;]*);/g, '$1/$2');
+  t = t.replace(/\\[LlOoKkNn]/g, '');
+  t = t.replace(/\\\\/g, '\u0000').replace(/\\\{/g, '\u0001').replace(/\\\}/g, '\u0002');
+  t = t.replace(/[{}]/g, '');
+  t = t.replace(/\u0000/g, '\\').replace(/\u0001/g, '{').replace(/\u0002/g, '}');
+  return t.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).join('\n').trim();
+}
+
+// ---------------------------------------------------------------- header recognition
+
+export function normalizeWord(s) {
+  return String(s).toLocaleUpperCase('tr-TR')
+    .replace(/İ/g, 'I').replace(/I/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U')
+    .replace(/Ö/g, 'O').replace(/Ç/g, 'C').replace(/Â/g, 'A').replace(/Î/g, 'I').replace(/Û/g, 'U');
+}
+
+function words(s) { return normalizeWord(s).replace(/[^A-Z0-9.]+/g, ' ').trim().split(' ').filter(Boolean); }
+
+const ROLE_WORDS = {
+  code: ['KODU', 'KOD', 'NUMBER', 'NUMARASI', 'NUMARA', 'WIRENO', 'NO', 'ID'],
+  type: ['TIPI', 'TIP', 'TYPE', 'CINSI'],
+  size: ['CAPI', 'CAP', 'KESIT', 'KESITI', 'SIZE', 'GAUGE', 'AWG', 'CSA', 'SECTION', 'MM2'],
+  color: ['RENK', 'RENGI', 'COLOR', 'COLOUR', 'RENKI'],
+};
+const FROM_WORDS = ['FROM', 'BASLANGIC', 'KAYNAK', 'START', 'SOURCE'];
+const TO_WORDS = ['TO', 'BITIS', 'HEDEF', 'END', 'DEST', 'DESTINATION', 'TARGET'];
+const ADDR_WORDS = ['ADRES', 'ADRESI', 'ADDRESS', 'PIN', 'KONNEKTOR', 'CONNECTOR', 'TERMINAL'];
+const NEUTRAL_WORDS = ['KABLO', 'WIRE', 'CABLE', 'TEL', '1.', '2.', '1', '2'];
+
+/** role of a header fragment: 'from'|'to'|'addr'|'color'|'size'|'type'|'code'|'neutral'|null */
+function headerRole(text) {
+  const ws = words(text);
+  if (!ws.length || ws.length > 8) return null;
+  const has = list => ws.some(w => list.includes(w.replace(/\.$/, '')) || list.includes(w));
+  const joined = ws.join(' ');
+  if (has(FROM_WORDS) || /^1\.? ?(ADRES|ADDRESS|PIN)/.test(joined)) return 'from';
+  if ((has(TO_WORDS) && ws.length <= 4) || /^2\.? ?(ADRES|ADDRESS|PIN)/.test(joined)) return 'to';
+  if (has(ADDR_WORDS)) return 'addr';
+  if (has(['WIRE', 'CABLE', 'KABLO']) && has(['NO', 'NO.', 'NR', 'NR.', 'ID'])) return 'code';
+  for (const role of ['code', 'type', 'size', 'color']) {
+    const list = ROLE_WORDS[role].filter(w => !['NO', 'ID'].includes(w));
+    if (has(list)) return role;
+  }
+  if (ws.every(w => NEUTRAL_WORDS.includes(w) || /^\($/.test(w))) return 'neutral';
+  return null;
+}
+
+// ---------------------------------------------------------------- table finding
+
+function findTables(texts, warnings) {
+  // candidate header fragments
+  const frags = [];
+  for (const t of texts) {
+    if (Math.abs(((t.rot % 180) + 180) % 180) > 5 && Math.abs(((t.rot % 180) + 180) % 180) < 175) continue;
+    const role = headerRole(t.text);
+    if (role && role !== 'neutral') frags.push({ t, role });
+  }
+  if (!frags.length) return [];
+  // cluster fragments into header cells (same column: x close, y close)
+  const cells = [];
+  for (const f of frags) {
+    const t = f.t;
+    let cell = cells.find(c => Math.abs(c.cx - t.cx) < Math.max(c.w, t.w) * 0.6 + t.h && Math.abs(c.cy - t.cy) < 4 * t.h && compatible(c.role, f.role));
+    if (!cell) { cell = { frags: [], role: f.role, cx: t.cx, cy: t.cy, w: t.w, h: t.h }; cells.push(cell); }
+    cell.frags.push(f);
+    cell.role = mergeRole(cell.role, f.role);
+    const xs = cell.frags.flatMap(g => [g.t.cx - g.t.w / 2, g.t.cx + g.t.w / 2]);
+    const ys = cell.frags.flatMap(g => [g.t.cy - g.t.hh / 2, g.t.cy + g.t.hh / 2]);
+    cell.x0 = Math.min(...xs); cell.x1 = Math.max(...xs); cell.y0 = Math.min(...ys); cell.y1 = Math.max(...ys);
+    cell.cx = (cell.x0 + cell.x1) / 2; cell.cy = (cell.y0 + cell.y1) / 2; cell.w = cell.x1 - cell.x0;
+    cell.h = Math.max(cell.h, t.h);
+  }
+  // group cells into header rows: overlapping y bands, then split by x into tables
+  cells.sort((a, b) => b.cy - a.cy);
+  const bands = [];
+  for (const c of cells) {
+    let b = bands.find(b => c.y1 >= b.y0 - c.h * 0.5 && c.y0 <= b.y1 + c.h * 0.5);
+    if (!b) { b = { cells: [], y0: c.y0, y1: c.y1 }; bands.push(b); }
+    b.cells.push(c); b.y0 = Math.min(b.y0, c.y0); b.y1 = Math.max(b.y1, c.y1);
+  }
+  const tables = [];
+  for (const b of bands) {
+    const row = b.cells.sort((a, c) => a.cx - c.cx);
+    const hMed = median(row.map(c => c.h));
+    let cur = [];
+    const flush = () => { if (cur.length) { const t = makeHeader(cur, b); if (t) tables.push(t); } cur = []; };
+    for (const c of row) {
+      const prev = cur[cur.length - 1];
+      const gap = prev ? c.x0 - prev.x1 : 0;
+      const roles = assignRoles(cur.concat([c]));
+      const dup = !roles;
+      if (prev && (dup || gap > hMed * 30)) flush();
+      cur.push(c);
+    }
+    flush();
+  }
+  // build rows for each header
+  const built = [];
+  const headers = tables.sort((a, b) => b.headerTop - a.headerTop);
+  for (const hd of headers) {
+    const others = headers.filter(o => o !== hd);
+    const t = buildTable(texts, hd, others);
+    if (t) { Object.defineProperty(t, 'hd', { value: hd, enumerable: false }); built.push(t); }
+  }
+  built.sort((a, b) => (b.bbox[3] - a.bbox[3]) > Math.max(a.h, b.h) * 20 ? 1 : (a.bbox[3] - b.bbox[3]) > Math.max(a.h, b.h) * 20 ? -1 : a.bbox[0] - b.bbox[0]);
+  built.forEach((t, k) => { t.id = 'T' + (k + 1); t.title = t.title || ('Tablo ' + (k + 1)); t.rows.forEach(r => (r.tableId = t.id)); });
+  return built;
+}
+
+function compatible(a, b) {
+  if (a === b) return true;
+  const addr = r => r === 'addr' || r === 'from' || r === 'to';
+  if (addr(a) && addr(b)) return !(a === 'from' && b === 'to') && !(a === 'to' && b === 'from');
+  return false;
+}
+function mergeRole(a, b) { return a === 'addr' ? b : a; }
+
+// returns roles array or null if a role repeats
+function assignRoles(cells) {
+  const out = [];
+  const used = new Set();
+  for (const c of cells) {
+    let r = c.role;
+    if (r === 'addr') r = used.has('from') ? 'to' : 'from';
+    if (used.has(r)) return null;
+    used.add(r); out.push(r);
+  }
+  return out;
+}
+
+function makeHeader(cells, band) {
+  const roles = assignRoles(cells);
+  if (!roles) return null;
+  if (!roles.includes('from') || !roles.includes('to')) {
+    if (roles.length < 3) return null;
+  }
+  const columns = cells.map((c, k) => ({ key: roles[k], header: c.frags.map(f => f.t.text).join(' '), x: c.cx, x0: c.x0, x1: c.x1 }));
+  const h = median(cells.map(c => c.h));
+  return {
+    columns,
+    headerTop: Math.max(...cells.map(c => c.y1)),
+    headerBottom: Math.min(...cells.map(c => c.y0)),
+    h,
+    roleScore: roles.length,
+  };
+}
+
+function median(a) {
+  const v = a.filter(Number.isFinite).sort((x, y) => x - y);
+  if (!v.length) return 0;
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}
+
+const TWIST_RE = /^T\s*W\s*I\s*S\s*T\s*E\s*D$|^TWIST(ED)?$|^BURGU(LU)?$|^TW$/;
+
+function buildTable(texts, hd, otherHeaders) {
+  const cols = hd.columns.slice().sort((a, b) => a.x - b.x);
+  if (!cols.length) return null;
+  const h = hd.h || 1;
+  // column boundaries from the header
+  const bounds = cols.map((c, k) => {
+    const prev = cols[k - 1], next = cols[k + 1];
+    const half = next ? (next.x - c.x) / 2 : prev ? (c.x - prev.x) / 2 : h * 6;
+    let left = prev ? (prev.x + c.x) / 2 : c.x - half;
+    let right = next ? (c.x + next.x) / 2 : c.x + half;
+    if (!prev && c.x0 != null) left = Math.min(left, c.x0 - h);
+    if (!next && c.x1 != null) right = Math.max(right, c.x1 + h * 0.5);
+    return { key: c.key, left, right, hx: c.x };
+  });
+  let left = hd.left != null ? hd.left : bounds[0].left;
+  let right = hd.right != null ? hd.right : bounds[bounds.length - 1].right;
+  let bottomLimit = hd.bottomLimit != null ? hd.bottomLimit : -Infinity;
+  for (const o of otherHeaders) {
+    const ox0 = Math.min(...o.columns.map(c => c.x0 ?? c.x)), ox1 = Math.max(...o.columns.map(c => c.x1 ?? c.x));
+    if (o.headerTop < hd.headerBottom) {
+      // another header below us in the same x range ends this table
+      // (overlap measured against our own column centres, so a touching neighbour's header does not count)
+      if (ox1 > cols[0].x && ox0 < cols[cols.length - 1].x) bottomLimit = Math.max(bottomLimit, o.headerTop);
+    } else if (o.headerBottom <= hd.headerTop + h && o.headerTop >= hd.headerBottom - h) {
+      // side by side: do not reach into the neighbour
+      if (ox0 > cols[0].x && ox0 - h * 0.5 < right) right = ox0 - h * 0.5;
+      if (ox1 < cols[0].x && ox1 > left) left = ox1;
+    }
+  }
+  bounds[bounds.length - 1].right = Math.max(right, bounds[bounds.length - 1].left + h);
+  bounds[0].left = Math.min(left, bounds[0].right - h);
+  const yTop = hd.headerBottom - h * 0.15;
+  const cand = texts.filter(t => t.cx >= left && t.cx <= right && t.cy < yTop && t.cy > bottomLimit);
+  // notes (twisted pairs, shield remarks) are kept apart from the cells
+  const notes = [], data = [];
+  for (const t of cand) {
+    const nw = normalizeWord(t.text).replace(/[^A-Z]/g, '');
+    if (TWIST_RE.test(nw)) notes.push({ t, kind: 'twisted' });
+    else data.push(t);
+  }
+  for (const t of texts) {
+    if (t.cx > right && t.cx < right + h * 6 && t.cy < yTop && t.cy > bottomLimit) {
+      if (TWIST_RE.test(normalizeWord(t.text).replace(/[^A-Z]/g, ''))) notes.push({ t, kind: 'twisted' });
+    }
+  }
+  if (!data.length) return null;
+  data.sort((a, b) => b.cy - a.cy);
+  const inCol = (t, b) => t.cx >= b.left && t.cx < b.right;
+  // row pitch from the address columns
+  const addrB = bounds.filter(b => b.key === 'from' || b.key === 'to');
+  const addrTexts = data.filter(t => addrB.some(b => inCol(t, b)));
+  const ysA = uniqSorted((addrTexts.length > 3 ? addrTexts : data).map(t => t.cy));
+  const diffs = [];
+  for (let k = 1; k < ysA.length && k < 300; k++) { const d = ysA[k - 1] - ysA[k]; if (d > h * 0.6 && d < h * 6) diffs.push(d); }
+  const pitch = median(diffs) || h * 2;
+  // split into blocks at large vertical gaps
+  const blocks = [];
+  let prevY = yTop;
+  for (const t of data) {
+    if (!blocks.length || prevY - t.cy > pitch * 4.6) blocks.push({ gap: prevY - t.cy, items: [] });
+    blocks[blocks.length - 1].items.push(t);
+    prevY = t.cy;
+  }
+  if (blocks[0].gap > Math.max(pitch * 4, h * 8)) return null;
+  // learn column anchors (left / center / right edge) from the first block
+  const anchors = bounds.map(b => {
+    const its = blocks[0].items.filter(t => inCol(t, b));
+    const a = { key: b.key, n: its.length };
+    for (const [name, f] of [['L', t => t.cx - t.w / 2], ['C', t => t.cx], ['R', t => t.cx + t.w / 2]]) {
+      const v = its.map(f);
+      const m = median(v);
+      const mad = median(v.map(x => Math.abs(x - m)));
+      a[name] = m; a[name + 'tight'] = its.length >= 3 && mad < h * 0.3;
+    }
+    return a;
+  });
+  const anchorDist = (t, a) => {
+    let d = Infinity;
+    if (a.Ltight) d = Math.min(d, Math.abs(t.cx - t.w / 2 - a.L));
+    if (a.Ctight) d = Math.min(d, Math.abs(t.cx - a.C));
+    if (a.Rtight) d = Math.min(d, Math.abs(t.cx + t.w / 2 - a.R));
+    return d;
+  };
+  const assign = t => {
+    // nearest tight anchor among this column and its neighbours, else header bounds
+    let k = bounds.findIndex(b => inCol(t, b));
+    if (k < 0) k = t.cx >= right ? bounds.length - 1 : -1;
+    if (k < 0) return null;
+    let best = k, bestD = anchorDist(t, anchors[k]);
+    for (const j of [k - 1, k + 1]) {
+      if (j < 0 || j >= anchors.length) continue;
+      const d = anchorDist(t, anchors[j]);
+      if (d < bestD - h * 0.2 && d < h * 0.5) { best = j; bestD = d; }
+    }
+    return { b: bounds[best], d: bestD };
+  };
+  // accept later blocks only while they still line up with the columns
+  const kept = blocks[0].items.slice();
+  for (let k = 1; k < blocks.length; k++) {
+    const bl = blocks[k];
+    if (bl.gap > pitch * 30) break;
+    const aligned = bl.items.filter(t => { const r = assign(t); return r && r.d < h * 0.5; }).length;
+    if (aligned / bl.items.length < 0.7 || aligned < 2) break;
+    kept.push(...bl.items);
+  }
+  // cluster into rows
+  const rowsC = [];
+  for (const t of kept) {
+    const r = rowsC[rowsC.length - 1];
+    if (r && r.top - t.cy < pitch * 0.5) { r.items.push(t); r.ys.push(t.cy); } else rowsC.push({ top: t.cy, items: [t], ys: [t.cy] });
+  }
+  const rows = [];
+  let unassigned = 0;
+  for (const rc of rowsC) {
+    const row = { tableId: hd.id || '', rowIndex: 0, from: '', to: '', color: '', size: '', type: '', code: '', twisted: false, note: '', x: 0, y: median(rc.ys) };
+    let any = false;
+    for (const t of rc.items.sort((a, b) => a.cx - b.cx)) {
+      const r = assign(t);
+      if (!r) { unassigned++; continue; }
+      row[r.b.key] = row[r.b.key] ? row[r.b.key] + ' ' + t.text : t.text;
+      if (r.b.key === 'from') row.x = t.cx;
+      any = true;
+    }
+    if (!row.x) row.x = rc.items[0].cx;
+    if (any) rows.push(row);
+  }
+  // a twisted note marks the two nearest rows (a twisted pair)
+  const twistGroups = [];
+  for (const n of notes) {
+    const near = rows.map(r => ({ r, d: Math.abs(r.y - n.t.cy) })).filter(o => o.d < pitch * 1.6).sort((a, b) => a.d - b.d).slice(0, 2);
+    if (!near.length) continue;
+    near.forEach(o => (o.r.twisted = true));
+    twistGroups.push(near.map(o => o.r));
+  }
+  twistGroups.forEach((g, k) => g.forEach(r => { r.twistGroup = k + 1; if (!r.note) r.note = 'TWISTED'; }));
+  rows.forEach((r, k) => (r.rowIndex = k));
+  // confidence
+  const keys = new Set(cols.map(c => c.key));
+  let conf = 0.35;
+  if (keys.has('from') && keys.has('to')) conf += 0.3;
+  conf += 0.06 * [...keys].filter(k => !['from', 'to'].includes(k)).length;
+  const addrCells = rows.flatMap(r => [r.from, r.to]).filter(Boolean);
+  const addrLike = addrCells.length ? addrCells.filter(s => !/\s/.test(s) && s.length <= 24).length / addrCells.length : 0;
+  const full = rows.filter(r => r.from && r.to).length;
+  if (rows.length) conf *= (0.6 + 0.4 * (full / rows.length)) * (0.5 + 0.5 * addrLike);
+  if (rows.length < 2) conf *= 0.6;
+  if (!hd.manual && keys.size <= 2 && addrLike < 0.5) return null; // e.g. a parts list that mentions "konnektör"
+  const allY = kept.map(t => t.cy);
+  const bbox = [left, Math.min(...allY) - pitch / 2, right, hd.headerTop];
+  return {
+    id: hd.id || '', title: hd.title || '', bbox, confidence: Math.min(1, Math.round(conf * 100) / 100),
+    columns: cols.map(c => ({ key: c.key, header: c.header, x: c.x, x0: c.x0, x1: c.x1 })),
+    rows, h, pitch, headerTop: hd.headerTop, headerBottom: hd.headerBottom, unassigned,
+  };
+}
+
+function uniqSorted(a) {
+  const s = a.slice().sort((x, y) => y - x);
+  const out = [];
+  for (const v of s) if (!out.length || Math.abs(out[out.length - 1] - v) > 1e-6) out.push(v);
+  return out;
+}
+
+// tables made of block inserts whose attribute tags name the columns (FROM, TO, COLOR ...)
+function findAttributeTables(inserts, offset) {
+  const byName = new Map();
+  for (const ins of inserts) {
+    const roles = {};
+    for (const a of ins.attribs) {
+      let r = headerRole(a.tag || '');
+      if (r === 'addr') r = roles.from == null ? 'from' : 'to';
+      if (r && r !== 'neutral' && roles[r] == null) roles[r] = a;
+    }
+    if (roles.from && roles.to) {
+      if (!byName.has(ins.name)) byName.set(ins.name, []);
+      byName.get(ins.name).push(roles);
+    }
+  }
+  const tables = [];
+  let k = offset;
+  for (const [name, list] of byName) {
+    if (list.length < 2) continue;
+    k++;
+    const id = 'B' + k;
+    list.sort((a, b) => b.from.cy - a.from.cy || a.from.cx - b.from.cx);
+    const keys = COLUMN_KEYS.filter(key => list.some(r => r[key]));
+    const rows = list.map((r, i) => {
+      const row = { tableId: id, rowIndex: i, twisted: false, note: '', x: r.from.cx, y: r.from.cy };
+      for (const key of COLUMN_KEYS) row[key] = r[key] ? r[key].text : '';
+      return row;
+    });
+    const xs = list.flatMap(r => Object.values(r).map(a => a.cx)), ys = list.flatMap(r => Object.values(r).map(a => a.cy));
+    tables.push({
+      id, title: 'Blok: ' + name, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], confidence: 0.9,
+      columns: keys.map(key => ({ key, header: (list[0][key] && list[0][key].tag) || key, x: list[0][key] ? list[0][key].cx : 0 })),
+      rows, h: 1, pitch: 1, headerTop: Math.max(...ys), headerBottom: Math.max(...ys), fromBlocks: true,
+    });
+  }
+  return tables;
+}
+
+function publicTable(t) {
+  return {
+    id: t.id, title: t.title, bbox: t.bbox.map(round), confidence: t.confidence,
+    columns: t.columns.filter(c => c.key !== 'ignore').map(c => ({ key: c.key, header: c.header, x: round(c.x) })),
+    rows: t.rows.map(r => ({
+      tableId: t.id, rowIndex: r.rowIndex, from: r.from || '', to: r.to || '', color: r.color || '', size: r.size || '',
+      type: r.type || '', code: r.code || '', twisted: !!r.twisted, note: r.note || '', x: round(r.x), y: round(r.y),
+      ...(r.twistGroup ? { twistGroup: r.twistGroup } : {}),
+    })),
+  };
+}
