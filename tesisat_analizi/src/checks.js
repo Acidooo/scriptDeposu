@@ -260,10 +260,10 @@ export function potentials(rows, potentialRules = [], { colorHints } = {}) {
 }
 
 // ---------- checks ----------
-// Cables that usually carry no wire code (shielded, multi-core, special). Taken from the user's drawings:
-// every code-less row there whose type was not plain FLRY was LIY(ST)CY, SHIELDED or a WKC multi-core cable.
+// Cables that usually carry no wire code (shielded, multi-core, special). Common shielded and
+// multi-core cable type names.
 // The UI can pass its own list as options.exemptTypes (glob like '*SHIELD*' or /regex/).
-export const DEFAULT_EXEMPT_TYPES = ['*SHIELD*', '*SHLD*', '*EKRAN*', '*(ST)*', '*LIYCY*', '*LIYY*', '*CY', '*CY-*', '*CAN*', 'WKC*', '*TWIST*', '*KOAKS*', '*COAX*'];
+export const DEFAULT_EXEMPT_TYPES = ['*SHIELD*', '*SHLD*', '*EKRAN*', '*(ST)*', '*LIYCY*', '*LIYY*', '*CY', '*CY-*', '*CAN*', '*TWIST*', '*KOAKS*', '*COAX*'];
 
 function exemptMatcher(list) {
   const res = (Array.isArray(list) ? list : DEFAULT_EXEMPT_TYPES).map((p) => ruleMatcher(p)).filter(Boolean);
