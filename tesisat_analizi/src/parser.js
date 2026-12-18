@@ -124,7 +124,7 @@ function detectKind(bytes, name) {
   if (/\.dwg$/i.test(name)) return 'dwg';
   if (/\.dxf$/i.test(name)) return 'dxf';
   const start = new TextDecoder('latin1').decode(bytes.slice(0, 64));
-  if (/^\s*0\s*\r?\n\s*SECTION/.test(start) || /^\S+ Binary DXF/.test(start)) return 'dxf';
+  if (/^\s*0\s*\r?\n\s*SECTION/.test(start) || start.includes('Binary DXF\r\n')) return 'dxf';
   return 'unknown';
 }
 
@@ -293,7 +293,7 @@ function radOrDeg(r) { return r ? r * 180 / Math.PI : 0; }
 /** exported for tests */
 export function readDxf(bytes, warnings = []) {
   let text = decodeDxf(bytes);
-  if (/^\S+ Binary DXF/.test(text)) throw new Error('İkili (binary) DXF desteklenmiyor');
+  if (text.slice(0, 40).includes('Binary DXF')) throw new Error('İkili (binary) DXF desteklenmiyor');
   const lines = text.split(/\r?\n/);
   const pairs = [];
   for (let i = 0; i + 1 < lines.length; i += 2) {

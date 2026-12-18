@@ -1,4 +1,4 @@
-// Reads a vector PDF (e.g. a CAD "Print as PDF") into the parser's normalized drawing shape,
+// Reads a vector PDF (a CAD program's "Print as PDF") into the parser's normalized drawing shape,
 // so the same table detection (parser.js analyzeDrawing) runs on it.
 // pdf.js does the heavy PDF parsing in its own Web Worker; this module only converts its output.
 // readPdf(bytes, {onProgress}) -> { drawing, warnings, pages }   (throws a Turkish Error for scanned / empty PDFs)
@@ -107,7 +107,7 @@ export async function readPdf(bytes, { onProgress, pdfjsLib } = {}) {
     task.destroy();
   }
   if (nText < 10) {
-    if (nImages) throw new Error('Bu PDF taranmış veya resim olarak kaydedilmiş görünüyor; içinde okunabilir yazı yok. Çizim programında "Yazdır → PDF" ile vektör PDF alın ya da DWG/DXF kullanın.');
+    if (nImages) throw new Error('Bu PDF taranmış veya resim olarak kaydedilmiş görünüyor; içinde okunabilir yazı yok. CAD programında "Yazdır → PDF" ile vektör PDF alın ya da DWG/DXF kullanın.');
     throw new Error('PDF\'te okunabilir yazı bulunamadı (yazılar çizgiye çevrilmiş olabilir). DWG/DXF kullanın ya da PDF\'i yazılar metin kalacak şekilde alın.');
   }
   if (nImages && nText < 200) warnings.push('PDF\'te resimler var; resim içindeki yazılar okunamaz.');

@@ -4,7 +4,7 @@
 export const ACCEPT = '.dwg,.dxf,.pdf,.xlsx,.csv,.tsv,.txt';
 export const ACCEPT_TEXT = 'DWG (R13–R2018), DXF, vektör PDF, Excel (.xlsx) veya CSV pin listesi';
 
-// DWG version strings → release names. LibreDWG reads R13 (AC1012) to R2018 (AC1032).
+// DWG version strings → DWG release names. LibreDWG reads R13 (AC1012) to R2018 (AC1032).
 const DWG_VERSIONS = {
   'AC1.50': 'R2.05', 'AC2.10': 'R2.10', AC1001: 'R2.22', AC1002: 'R2.5', AC1003: 'R2.6', AC1004: 'R9',
   AC1006: 'R10', AC1009: 'R11/R12',
@@ -12,7 +12,7 @@ const DWG_VERSIONS = {
   AC1024: 'R2010', AC1027: 'R2013', AC1032: 'R2018',
 };
 export const DWG_SUPPORTED = ['AC1012', 'AC1014', 'AC1015', 'AC1018', 'AC1021', 'AC1024', 'AC1027', 'AC1032'];
-const SAVE_AS = 'Çizim programında "Farklı Kaydet" ile R2000–R2018 DWG (en güvenlisi R2000) olarak kaydedip tekrar deneyin.';
+const SAVE_AS = 'CAD programında "Farklı Kaydet" ile R2000–R2018 DWG (en güvenlisi R2000) olarak kaydedip tekrar deneyin.';
 
 function ascii(bytes, n, from = 0) {
   let s = '';
@@ -39,7 +39,7 @@ export function sniff(bytes, fileName = '') {
   if (ext === 'dwg') throw new Error('Dosya .dwg uzantılı ama içeriği DWG değil (bozuk olabilir). ' + SAVE_AS);
 
   // DXF
-  if (/^\S+ Binary DXF/.test(head)) return { kind: 'dxf', label: 'İkili DXF', binary: true };
+  if (head.startsWith('AutoCAD Binary DXF')) return { kind: 'dxf', label: 'İkili DXF', binary: true };
   const t = head.replace(/^\uFEFF|^\xEF\xBB\xBF/, '');
   if (/^\s*(0\s*\r?\n\s*SECTION|999\s*\r?\n)/.test(t)) return { kind: 'dxf', label: 'DXF' };
   if (ext === 'dxf') throw new Error('Dosya .dxf uzantılı ama içeriği DXF değil (bozuk olabilir).');
