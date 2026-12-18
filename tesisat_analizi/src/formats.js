@@ -39,7 +39,7 @@ export function sniff(bytes, fileName = '') {
   if (ext === 'dwg') throw new Error('Dosya .dwg uzantılı ama içeriği DWG değil (bozuk olabilir). ' + SAVE_AS);
 
   // DXF
-  if (/^S+ Binary DXF/.test(head)) return { kind: 'dxf', label: 'İkili DXF', binary: true };
+  if (head.includes('Binary DXF\r\n')) return { kind: 'dxf', label: 'İkili DXF', binary: true };
   const t = head.replace(/^\uFEFF|^\xEF\xBB\xBF/, '');
   if (/^\s*(0\s*\r?\n\s*SECTION|999\s*\r?\n)/.test(t)) return { kind: 'dxf', label: 'DXF' };
   if (ext === 'dxf') throw new Error('Dosya .dxf uzantılı ama içeriği DXF değil (bozuk olabilir).');
