@@ -111,7 +111,7 @@
 <header>
   <h1>Tesisat Analizi</h1>
   <button id="openBtn" class="primary">Dosya aç…</button>
-  <input id="fileInput" type="file" accept=".dwg,.dxf" multiple hidden>
+  <input id="fileInput" type="file" accept=".dwg,.dxf,.pdf,.xlsx,.csv,.tsv,.txt" multiple hidden>
   <label class="muted" for="docSelect">Tesisat:</label>
   <select id="docSelect" disabled><option>Dosya yok</option></select>
   <button id="closeDocBtn" disabled title="Seçili tesisatı listeden kaldır">Kapat</button>
@@ -131,8 +131,8 @@
     <div class="legend" id="legend" hidden>Tablolar:<span style="background:#1a7f37"></span>bulundu<span style="background:#b7791f"></span>kontrol et<span style="background:#1f6feb"></span>seçili</div>
     <div id="empty">
       <div class="drop">
-        <h2>DWG veya DXF dosyasını buraya sürükleyin</h2>
-        <p>Dosya bilgisayarınızdan çıkmaz; tüm okuma tarayıcıda yapılır.<br>Birden fazla tesisat açabilirsiniz.</p>
+        <h2>Tesisat dosyasını buraya sürükleyin</h2>
+        <p>DWG (R13–R2018, en iyisi R2000), DXF, vektör PDF ya da pin listesi olarak Excel (.xlsx) veya CSV.<br>Dosya bilgisayarınızdan çıkmaz; tüm okuma tarayıcıda yapılır. Birden fazla tesisat açabilirsiniz.</p>
         <button id="openBtn2" class="primary">Dosya seç…</button>
         <button id="mockBtn">Örnek veriyle dene</button>
       </div>

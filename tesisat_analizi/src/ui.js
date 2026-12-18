@@ -1,4 +1,5 @@
 // Page logic: file loading, drawing preview, pin table, column mapping, checks, Excel export.
+import { sniff, ACCEPT } from './formats.js';
 import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js';
 import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js';
 
@@ -149,34 +150,75 @@ function renderJobs() {
   box.innerHTML = [...jobs.entries()].map(([name, j]) => `<div class="job ${j.err ? 'err' : ''}"><b>${esc(name)}</b> <span>${esc(j.msg)}</span></div>`).join('');
 }
 async function openFiles(files) {
-  files = [...files].filter((f) => /\.(dwg|dxf)$/i.test(f.name));
-  if (!files.length) { setStatus('Sadece .dwg veya .dxf dosyaları açılabilir.', true); return; }
+  files = [...files];
+  if (!files.length) return;
   await modulesReady;
-  if (!parser?.parseFile) { setStatus('Dosya okuyucu yüklenemedi. Şimdilik "Örnek veriyle dene" kullanılabilir.', true); return; }
   setStatus(files.length > 1 ? `${files.length} dosya okunuyor…` : '');
+  const rejected = [];
   await Promise.all(files.map(async (f) => {
     const job = { msg: 'sırada…' };
     jobs.set(f.name, job); renderJobs();
     try {
       const buf = await f.arrayBuffer();
+      let info;
+      try { info = sniff(new Uint8Array(buf), f.name); }
+      catch (e) { e.rejected = true; throw e; }
+      job.msg = info.label + ' okunuyor…'; renderJobs();
       const t0 = performance.now();
-      const res = await parser.parseFile(buf, f.name, { onProgress: (m) => { job.msg = m; renderJobs(); } });
+      const res = await readByKind(info, buf, f.name, job);
+      res.sourceKind = info.label;
       addDoc(f.name, res);
       const n = res.tables.length;
       const rows = res.tables.reduce((s, t) => s + t.rows.length, 0);
-      setStatus(`${f.name}: ${n} tablo, ${rows} satır (${((res.parseMs ?? performance.now() - t0) / 1000).toFixed(1)} sn).`);
+      const extra = res.pages > 1 ? `, ${res.pages} sayfa` : '';
+      setStatus(`${f.name} (${info.label}${extra}): ${n} tablo, ${rows} satır (${((res.parseMs ?? performance.now() - t0) / 1000).toFixed(1)} sn).`);
       jobs.delete(f.name);
     } catch (e) {
-      console.error(e);
-      job.msg = 'okunamadı: ' + (e.message || e); job.err = true;
-      setStatus(`${f.name} okunamadı: ${e.message || e}`, true);
-      setTimeout(() => { jobs.delete(f.name); renderJobs(); }, 8000);
+      if (!e.rejected) console.error(e);
+      const msg = e.message || String(e);
+      if (e.rejected) rejected.push(`${f.name}: ${msg}`);
+      job.msg = (e.rejected ? 'açılmadı: ' : 'okunamadı: ') + msg; job.err = true;
+      setStatus(`${f.name} ${e.rejected ? 'açılmadı' : 'okunamadı'}: ${msg}`, true);
+      setTimeout(() => { jobs.delete(f.name); renderJobs(); }, 12000);
     }
     renderJobs();
   }));
+  if (rejected.length > 1) setStatus(`${rejected.length} dosya açılmadı. Ayrıntı sol alttaki listede.`, true);
+}
+
+// DWG/DXF go to the parser workers; PDF, Excel and CSV are turned into the same drawing shape here and
+// then run through the same table detection (parser.js analyzeDrawing).
+let localParserP = null;
+const localParser = () => (localParserP ||= import('./parser.js'));
+async function readByKind(info, buf, name, job) {
+  const onProgress = (m) => { job.msg = m; renderJobs(); };
+  if (info.kind === 'dwg' || info.kind === 'dxf') {
+    if (!parser?.parseFile) throw new Error('Dosya okuyucu yüklenemedi.');
+    try { return await parser.parseFile(buf, name, { onProgress }); }
+    catch (e) {
+      if (info.binary) throw new Error('İkili DXF okunamadı. Çizim programında ASCII DXF ya da DWG olarak kaydedin. (' + (e.message || e) + ')');
+      throw e;
+    }
+  }
+  const p = await localParser();
+  let r;
+  if (info.kind === 'pdf') {
+    const { readPdf } = await import('./pdf-reader.js');
+    r = await readPdf(new Uint8Array(buf), { onProgress });
+  } else {
+    onProgress('Tablo okunuyor…');
+    const { readTableFile } = await import('./table-import.js');
+    r = await readTableFile(new Uint8Array(buf), info.kind, name);
+  }
+  onProgress('Tablolar aranıyor…');
+  await new Promise((res) => setTimeout(res, 0));
+  const result = p.analyzeDrawing(r.drawing, r.warnings);
+  if (r.pages) result.pages = r.pages;
+  return result;
 }
 
 $('#openBtn').onclick = $('#openBtn2').onclick = () => $('#fileInput').click();
+$('#fileInput').accept = ACCEPT;
 $('#fileInput').onchange = (e) => { openFiles(e.target.files); e.target.value = ''; };
 $('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js'); addDoc('ornek-veri.dxf', mockResult()); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
 
@@ -713,8 +755,35 @@ function findColumns(texts, h) {
 function openMapping(id) {
   const t = cur.result.tables.find((x) => String(x.id) === id);
   if (!t?.bbox) { setStatus('Bu tablonun çizimdeki yeri bilinmiyor, elle eşlenemiyor.', true); return; }
-  startMapping({ mode: 'table', table: t, bbox: normBox(t.bbox) });
+  startMapping({ mode: 'table', table: t, bbox: widenTableBox(t), tableBox: normBox(t.bbox) });
   selectTable(id, true);
+}
+
+// The reader's table box covers only the columns it recognised. Widen it sideways over neighbouring text
+// columns in the same rows (stopping at gaps and at other tables) so an unrecognised column can be mapped too.
+function widenTableBox(t) {
+  let [x0, y0, x1, y1] = normBox(t.bbox);
+  const band = cur.result.texts.filter((q) => q.y >= y0 && q.y <= y1 && String(q.text).trim());
+  if (!band.length) return [x0, y0, x1, y1];
+  const h = median(band.map((q) => q.h).filter((v) => v > 0)) || 1;
+  const others = cur.result.tables.filter((o) => o !== t && o.bbox).map((o) => normBox(o.bbox)).filter((b) => b[1] < y1 && b[3] > y0);
+  const limR = Math.min(x1 + (x1 - x0), ...others.filter((b) => b[0] >= x1 - h).map((b) => b[0]));
+  const limL = Math.max(x0 - (x1 - x0), ...others.filter((b) => b[2] <= x0 + h).map((b) => b[2]));
+  const gap = h * 6;
+  const minRows = Math.max(2, Math.round(t.rows.length * 0.2));
+  const half = (q) => textW(q) / 2;
+  // grow one text column at a time while a column of texts starts within `gap` of the current edge
+  for (let guard = 0; guard < 20; guard++) {
+    const next = band.filter((q) => q.x - half(q) > x1 && q.x - half(q) <= x1 + gap && q.x + half(q) <= limR);
+    if (next.length < minRows) break;
+    x1 = Math.max(...next.map((q) => q.x + half(q)));
+  }
+  for (let guard = 0; guard < 20; guard++) {
+    const next = band.filter((q) => q.x + half(q) < x0 && q.x + half(q) >= x0 - gap && q.x - half(q) >= limL);
+    if (next.length < minRows) break;
+    x0 = Math.min(...next.map((q) => q.x - half(q)));
+  }
+  return [x0, y0, x1, y1];
 }
 
 function startMapping(st) {
@@ -725,7 +794,9 @@ function startMapping(st) {
   if (st.table) {
     // the reader splits columns half-way between header centres; use the same split to preselect
     const pcols = st.table.columns.filter((col) => col.key && Number.isFinite(col.x)).sort((a, b) => a.x - b.x);
+    const tb = st.tableBox || st.bbox;
     const keyAt = (x) => {
+      if (x < tb[0] || x > tb[2]) return ''; // a column outside the reader's table: leave it for the user
       for (let k = 0; k < pcols.length; k++) {
         const left = k ? (pcols[k - 1].x + pcols[k].x) / 2 : -Infinity, right = k < pcols.length - 1 ? (pcols[k].x + pcols[k + 1].x) / 2 : Infinity;
         if (x >= left && x < right) return pcols[k].key;
@@ -893,7 +964,7 @@ function buildXlsxOffThread(doc) {
 }
 $('#exportBtn').onclick = async () => {
   if (!cur) return;
-  const base = cur.fileName.replace(/\.(dwg|dxf)$/i, '') || 'tesisat';
+  const base = cur.fileName.replace(/\.(dwg|dxf|pdf|xlsx|csv|tsv|txt)$/i, '') || 'tesisat';
   const btn = $('#exportBtn');
   btn.disabled = true; setStatus('Excel hazırlanıyor…');
   try {

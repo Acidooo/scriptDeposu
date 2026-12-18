@@ -1,0 +1,4 @@
+pdfjs-dist 6.5.438 (https://github.com/mozilla/pdf.js) - Mozilla PDF.js
+License: Apache-2.0 (see LICENSE-Apache-2.0.txt)
+Files legacy/build/pdf.min.mjs and legacy/build/pdf.worker.min.mjs (the build with fallbacks for older browsers) copied unchanged from the npm package, renamed from .mjs to .js so simple local web servers send them with a JavaScript type.
+Used by src/pdf-reader.js to read vector PDF drawings; PDF parsing runs in pdf.js's own Web Worker.
