@@ -7,6 +7,8 @@
 //          region:[x0,y0,x1,y1]|null }
 
 export const LOW_CONF = 0.6;
+// row mark colours: check severities, and revision compare (ui-diff.js)
+const MARK_COLOR = { error: '#cf222e', info: '#4f86d9', warn: '#b7791f', 'diff-added': '#1a7f37', 'diff-removed': '#cf222e', 'diff-changed': '#8250df', 'diff-same': '#9aa3ae' };
 
 export function normBox(b) { return [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])]; }
 export function textW(t) { return t.w > 0 ? t.w : String(t.text ?? '').length * (t.h || 1) * 0.6; }
@@ -105,7 +107,7 @@ export function paint(ctx, scene, v) {
   for (const m of v.marks || []) {
     const sx = X(m.x), sy = Y(m.y);
     if (sx < -20 || sy < -20 || sx > v.w + 20 || sy > v.h + 20) continue;
-    ctx.strokeStyle = m.severity === 'error' ? '#cf222e' : m.severity === 'info' ? '#4f86d9' : '#b7791f';
+    ctx.strokeStyle = MARK_COLOR[m.severity] || '#b7791f';
     ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.stroke();
   }
   if (v.focusMark) {
