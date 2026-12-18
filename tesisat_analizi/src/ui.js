@@ -4,6 +4,7 @@ import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js';
 import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js';
 import * as conn from './ui-conn.js';
 import { initDiff } from './ui-diff.js';
+import { initTrace } from './ui-trace.js';
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
 const KEY_LABEL = { from: '1. Adres', to: '2. Adres', color: 'Renk', size: 'Kesit', type: 'Kablo tipi', code: 'Kablo kodu' };
@@ -29,6 +30,7 @@ let exemptTypes = conn.loadExempt();
 let exemptJoints = conn.loadExemptJoints();
 const EMPTY_POT = { byRow: new Map(), byAddress: new Map() };
 let diffUI = null; // set at the end of this file (ui-diff.js)
+let traceUI = null; // pin trace tab (ui-trace.js), set at the end of this file
 
 // ---------- state ----------
 const docs = [];
@@ -413,7 +415,7 @@ class Preview {
     return {
       w: this.w, h: this.h, dpr: window.devicePixelRatio || 1, scale: this.scale, cx: this.cx, cy: this.cy,
       tables: (this.data?.tables || []).map((t) => ({ id: String(t.id), title: t.title, bbox: t.bbox, confidence: t.confidence, excluded: !!cur?.excluded.has(String(t.id)) })),
-      selTable: this.selTable, marks: this.marks, focusMark: this.focusMark, region: this.region, interactive: !!this.interactive,
+      selTable: this.selTable, marks: this.marks, focusMark: this.focusMark, region: this.region, route: this.route || null, interactive: !!this.interactive,
       guides: this.guides && { ...this.guides, cols: this.guides.cols.map((g) => ({ ...g, label: g.key ? KEY_LABEL[g.key] : '' })) },
     };
   }
@@ -483,7 +485,7 @@ function selectTable(id, zoom = false) {
 function showTab(name) {
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${name}`));
-  diffUI?.onTab(name); updateMarks();
+  diffUI?.onTab(name); traceUI?.onTab(name); updateMarks();
 }
 document.querySelectorAll('.tabs button').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
 
@@ -508,7 +510,7 @@ function potCell(info) {
     (info.why && !info.conflict ? ` <span class="why">${esc(conn.WHY_SHORT[info.why] || '')}</span>` : '') + '</td>';
 }
 
-function renderAll() { renderCounts(); renderTableFilter(); renderPins(); renderTables(); renderIssues(); renderSummary(); diffUI?.onDocsChanged(); updateMarks(); }
+function renderAll() { renderCounts(); renderTableFilter(); renderPins(); renderTables(); renderIssues(); renderSummary(); diffUI?.onDocsChanged(); traceUI?.onDocsChanged(); updateMarks(); }
 
 function renderCounts() {
   const d = cur;
@@ -749,6 +751,8 @@ function updateMarks() {
   if (!d) { preview.marks = []; preview.draw(); return; }
   const dm = diffUI?.marksFor(d); // Revizyon tab: added / removed / changed wires
   if (dm) { preview.marks = dm; preview.draw(); return; }
+  const tm = traceUI?.marksFor(d); // Pin izleme tab: wires on the traced pin's path
+  if (tm) { preview.marks = tm; preview.draw(); return; }
   const set = view.issueFocus ? new Set(view.issueFocus.rowRefs.map(refKey)) : null;
   preview.marks = d.rows.filter((r) => (set ? set.has(rowKey(r)) : d.issueIndex.has(rowKey(r))) && Number.isFinite(Number(r.x)))
     .map((r) => ({ x: Number(r.x), y: Number(r.y), severity: set ? view.issueFocus.severity : d.issueIndex.get(rowKey(r)).severity }));
@@ -812,7 +816,8 @@ function renderSummary() {
       const descHtml = editing
         ? `<input class="descEdit" data-n="${ni}" type="text" value="${esc(ds.description)}" placeholder="Açıklama yazın, Enter ile kaydedin">`
         : `<span class="desc ${ds.unsure ? 'unsure' : ''} ${ds.source === 'elle' ? 'mine' : ''}" title="${esc(ds.sourceLabel ? 'Kaynak: ' + ds.sourceLabel + (ds.unsure ? ' (emin değil)' : '') : 'Açıklama bulunamadı')}">${ds.description ? esc(ds.description) : '<span class="muted">—</span>'}</span>` +
-          ` <button class="mini edit" data-n="${ni}" title="Açıklamayı düzelt">düzenle</button>`;
+          ` <button class="mini edit" data-n="${ni}" title="Açıklamayı düzelt">düzenle</button>` +
+          (n.kind === 'connector' ? ` <button class="mini trace" data-n="${ni}" title="Pinout'u gir ve pinleri izle">pinler</button>` : '');
       return `<tr><td><button class="link loc" data-n="${ni}" title="Çizimde göster ve kablolarını işaretle">${esc(n.name)}</button></td>
         <td style="white-space:normal;min-width:180px">${descHtml}</td><td>${esc(KIND_LABEL[n.kind] || n.kind || '')}</td><td>${potSummary(d, n)}</td>
         <td><button class="mini wires" data-n="${ni}" title="Kablolarını pin listesinde göster">${esc(n.wireCount ?? '')}</button></td>
@@ -852,6 +857,7 @@ $('#summaryBox').addEventListener('click', (e) => {
     if (b.classList.contains('edit')) { sumView.editing = n.name; renderSummary(); return; }
     if (b.classList.contains('loc')) { focusNode(n, false); return; }
     if (b.classList.contains('wires')) { focusNode(n, true); return; }
+    if (b.classList.contains('trace')) { traceUI?.open(n.name); return; }
   }
   const chip = e.target.closest('.pinchip[data-p]');
   if (!chip) return;
@@ -1213,7 +1219,7 @@ function buildXlsxOffThread(doc) {
     potByAddress: [...doc.pot.byAddress.entries()].map(([k, i]) => [k, { label: i.label, why: conn.WHY_LABEL[i.why] || '', weak: i.weak, conflict: i.conflict }]),
     descByNode: Object.fromEntries((Array.isArray(doc.summary) ? doc.summary : []).map((n) => [n.name, descOfNode(doc, n.name).description]).filter((x) => x[1])),
     nodeOfAddress: Object.fromEntries(doc.rows.flatMap((r) => [r.from, r.to]).filter(Boolean).map((a) => [a, nodeOf(a)])),
-    extraSheets: diffUI?.sheetsFor(doc) || [],
+    extraSheets: [...(diffUI?.sheetsFor(doc) || []), ...(traceUI?.sheetsFor(doc) || [])],
   };
   try {
     exportWorker ||= new Worker(new URL('./export-worker.js', import.meta.url), { type: 'module' });
@@ -1240,6 +1246,12 @@ $('#exportBtn').onclick = async () => {
 
 // revision compare (Revizyon tab)
 diffUI = initDiff({ docs, getCur: () => cur, selectDoc, preview, esc, setStatus, saveBytes, buildXlsx, updateMarks });
+// connector pinouts and pin trace (Pin izleme tab)
+traceUI = initTrace({ getCur: () => cur, preview, esc, setStatus, saveBytes, updateMarks, showTab,
+  describe: (d, name) => descOfNode(d, name),
+  potInfo: (d, addr) => d.pot?.byAddress.get(addr) || null,
+  potHtml: (i) => `<span class="${conn.potClass(i)}" title="${esc(i.title)}">${esc(conn.potText(i))}</span>`,
+  onPinoutChanged: () => { if (cur) renderPinWindow?.(true); } });
 
 renderAll();
 modulesReady.then(() => { if (!parser) setStatus('Dosya okuyucu henüz eklenmedi; örnek veriyle deneyebilirsiniz.'); });

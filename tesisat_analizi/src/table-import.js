@@ -197,3 +197,9 @@ async function readXlsx(bytes, warnings) {
   }
   return sheets;
 }
+
+/** Cells of an Excel or CSV file without the drawing layout: [{ name, cells: string[][] }] (hidden sheets left out). */
+export async function readCells(bytes, kind, fileName = '') {
+  const warnings = [];
+  return kind === 'xlsx' ? readXlsx(bytes, warnings) : [{ name: fileName.replace(/\.[^.]+$/, '') || 'CSV', cells: readCsv(bytes, warnings) }];
+}

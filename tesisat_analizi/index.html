@@ -133,6 +133,27 @@
   .dconn { margin: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
   .dconn summary { cursor: pointer; font-weight: 600; }
   .samples { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 11px; white-space: normal !important; }
+  /* Pin izleme (ui-trace.js) */
+  .trHead { padding: 8px 10px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+  .trParts { display: flex; flex-wrap: wrap; gap: 4px; }
+  .partchip { background: #f0f2f5; border-radius: 4px; padding: 1px 6px; font-size: 12px; }
+  .trPanel { margin: 8px; padding: 8px 10px; border: 1px solid #9fd6d6; background: #effafa; border-radius: 6px; font-size: 12px; }
+  .trEnd { margin-top: 6px; }
+  .trEnd > button { font-weight: 600; }
+  .trChain { color: #57606a; margin: 2px 0 0 10px; line-height: 1.7; }
+  .trNode { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; white-space: nowrap; }
+  .trNode.k-splice { border-color: #8250df; color: #8250df; }
+  .trNode.k-ground { border-color: #57606a; }
+  .trWire { font-size: 11px; white-space: nowrap; }
+  .pinname { background: #ddf4e4; border-radius: 4px; padding: 0 5px; }
+  table.trPins tr.unused td { color: #8c959f; }
+  table.trPins input.pinIn { width: 100%; box-sizing: border-box; font-size: 12px; padding: 1px 4px; border: 1px solid transparent; background: transparent; }
+  table.trPins input.pinIn:hover, table.trPins input.pinIn:focus { border-color: var(--line); background: #fff; }
+  table.trPins input.pinIn[data-lib] { color: #0a6b6b; }
+  .trPaste { margin: 8px; font-size: 12px; }
+  .trPaste textarea { width: 100%; box-sizing: border-box; font: 12px ui-monospace, monospace; margin: 6px 0; }
+  .trForm { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin: 6px 0 10px; }
+  .note.warn { background: var(--warn-bg); }
 </style>
 </head>
 <body>
@@ -174,6 +195,7 @@
       <button data-tab="checks">Kontroller <span class="badge" id="checkCount">0</span></button>
       <button data-tab="summary">Konnektörler</button>
       <button data-tab="diff" title="İki revizyonu karşılaştır">Revizyon <span class="badge" id="diffCount">0</span></button>
+      <button data-tab="trace" title="Konnektör pinout'u ve pinin gittiği yer">Pin izleme</button>
     </nav>
 
     <div class="pane active" id="pane-pins">
@@ -232,6 +254,17 @@
         <input id="diffSearch" type="text" placeholder="Ara (adres, kod, renk…)" style="flex:1;min-width:120px">
       </div>
       <div class="scroll" id="diffBox"></div>
+    </div>
+
+    <div class="pane" id="pane-trace">
+      <div class="toolbar"><input id="trSearch" type="text" list="trList" placeholder="Konnektör, açıklama, parça no veya pin (örn. M/CN17/3)" style="flex:1;min-width:180px">
+        <datalist id="trList"></datalist>
+        <label title="Şase (T) noktasından geçip aynı şaseye bağlı diğer kabloları da göster"><input type="checkbox" id="trGround"> Şaseden geç</label>
+        <button id="trImportBtn" title="CSV veya Excel: Konnektör, Pin, İsim/Fonksiyon sütunları">Pinout içe aktar</button>
+        <input type="file" id="trImportFile" accept=".csv,.tsv,.txt,.xlsx" hidden>
+        <button id="trLibBtn" title="Şifreli firma pinout kütüphanesi">Kütüphane</button></div>
+      <div id="trLibNote"></div>
+      <div class="scroll" id="trBox"></div>
     </div>
   </aside>
 </main>

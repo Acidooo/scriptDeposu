@@ -5,7 +5,9 @@
 //   block   – a block insert whose attributes hold the id and the description
 //   text    – the label text itself carries the description ("CN12 - MOTOR SENSÖRÜ", or a second MTEXT line)
 //   nearby  – the closest free text next to the label (below / right first)
-// Output: { 'M/CN12': {id, short, prefix, kind, net, description, x, y, source, confidence, label, used, pins, wires, ambiguous?} }
+// Part numbers (housing, terminal, seal, TPA/CPA, cover) written next to a label, in its block attributes or in
+// extra legend columns are collected in `parts`: [{ role, pn, text, source }].
+// Output: { 'M/CN12': {id, short, prefix, kind, net, description, parts, x, y, source, confidence, label, used, pins, wires, ambiguous?} }
 
 const ID_RE = /^([A-Z]{1,4})\s*-?\s*(\d{1,4}[A-Z]?)$/;           // CN12, CN-53, S12, T200, X1A
 const ID_IN_TEXT = /(?:^|[^A-Z0-9/])((?:[A-Z]{1,3}(?:-[A-Z]{1,3})?\/)?([A-Z]{1,4})\s?-?\s?(\d{1,4}[A-Z]?))(?![A-Z0-9])/;
@@ -17,6 +19,104 @@ const ID_HEADER = ['KONNEKTOR', 'KONNEKTORLER', 'CONNECTOR', 'CONNECTORS', 'CN',
 const DESC_HEADER = ['ACIKLAMA', 'ACIKLAMASI', 'DESCRIPTION', 'TANIM', 'TANIMI', 'ADI', 'NAME', 'FONKSIYON', 'FUNCTION', 'GOREV', 'GOREVI', 'KULLANIM', 'YER', 'YERI', 'LOCATION', 'BAGLANTI'];
 const ID_TAGS = /^(CN|CONN?|KONN?|REF|ID|NO|KOD|CODE|ETIKET|LABEL|TAG|ISIM|NAME)/;
 const DESC_TAGS = /(ACIKLAMA|DESC|TANIM|FUNC|FONK|GOREV|ADI|NAME|NOT|NOTE|YER|LOC|BAGLANTI)/;
+
+// ---- part numbers ----
+// role words, most specific first ("CONNECTOR SEAL" is a seal). Text is normalised (Turkish letters -> ASCII, upper case).
+const ROLE_RULES = [
+  ['seal', /(^|[^A-Z])(SEAL|SEALS|CONTA|CONTASI|KECE|TAPA|TAPASI|TIKAC|BLIND ?PLUG|DUMMY ?PLUG|CAVITY ?PLUG|WIRE ?SEAL)([^A-Z]|$)/],
+  ['lock', /(^|[^A-Z])(TPA|CPA|LOCK|KILIT|KILIDI|WEDGE|SECONDARY ?LOCK|EMNIYET)([^A-Z]|$)/],
+  ['cover', /(^|[^A-Z])(KAPAK|KAPAGI|COVER|BOOT|KILIF|BACK ?SHELL|BACKSHELL|BAGALAK)([^A-Z]|$)/],
+  ['terminal', /(^|[^A-Z])(TERMINAL|TERMINALI|TERM|PIN|PINI|KONTAK|CONTACT|PABUC|PABUCU|SOKET ?PIN|DISI ?PIN|ERKEK ?PIN|FEMALE ?PIN|MALE ?PIN)([^A-Z]|$)/],
+  ['connector', /(^|[^A-Z])(KONNEKTOR|KONNEKTORU|KONEKTOR|CONNECTOR|HOUSING|GOVDE|GOVDESI|SOKET|SOCKET|PLUG|FIS|FISI|KONN|CONN)([^A-Z]|$)/],
+];
+const PN_WORDS = /(^|[^A-Z])(P ?\/ ?N|P\.N\.?|PN|PART ?(NO|NR|NUMBER|#)?|PARCA ?(NO|NR|NUMARASI|KODU)?|MALZEME ?(NO|KODU)?|ITEM ?NO|SAP ?(NO|KODU)?|STOK ?(NO|KODU)?)([^A-Z]|$)/;
+export const PART_ROLE_LABEL = { connector: 'Konnektör gövdesi', terminal: 'Terminal (pin)', seal: 'Conta / tapa', lock: 'Kilit (TPA/CPA)', cover: 'Kapak', part: 'Parça no' };
+const PN_TAG = /(^|_)(PN|P_N|PART|PARCA|MALZEME|MATERIAL|ITEM|SAP|HOUSING|GOVDE|TERM|TERMINAL|PIN|SEAL|CONTA|TPA|CPA|KAPAK|COVER|LOCK|KILIT)/;
+
+/** A token that looks like a part number: 5-32 chars, at least 3 digits, and a hyphen, a letter or 6+ characters. */
+export function isPartNo(tok) {
+  const t = String(tok || '').replace(/[.,;:]+$/, '');
+  if (t.length < 5 || t.length > 32) return false;
+  if (!/^[A-Z0-9][A-Z0-9.\-]*[A-Z0-9]$/.test(t)) return false;
+  const digits = (t.match(/\d/g) || []).length;
+  if (digits < 3) return false;
+  if (ID_RE.test(t)) return false;                       // CN170, S1200
+  if (/^\d+([.,]\d+)?(V|A|W|MM|M|MM2|AWG)$/.test(t)) return false; // 12.5V, 1250MM
+  if (/^\d{1,3}([.,]\d+)$/.test(t)) return false;         // 0.75, 12.50
+  if (!/-/.test(t) && !/[A-Z]/.test(t) && t.length < 6) return false;
+  return true;
+}
+
+/** Role of a text from its words: 'connector' | 'terminal' | 'seal' | 'lock' | 'cover' | ''. */
+export function partRole(text) {
+  const s = norm(text || '');
+  for (const [role, re] of ROLE_RULES) if (re.test(s)) return role;
+  return '';
+}
+
+/** Part numbers in one text: [{ role, pn, text }]. A role word right before a number names it. */
+export function partsInText(text) {
+  const out = [];
+  for (const line of String(text || '').split('\n')) {
+    const s = norm(line);
+    if (!s) continue;
+    const roleAt = [];
+    for (const [role, re] of ROLE_RULES) {
+      const g = new RegExp(re.source, 'g');
+      let m; while ((m = g.exec(s))) { roleAt.push({ role, i: m.index + m[1].length }); g.lastIndex = m.index + 1; }
+    }
+    roleAt.sort((a, b) => a.i - b.i);
+    const tokRe = /[A-Z0-9][A-Z0-9.\-]*/g;
+    let m;
+    while ((m = tokRe.exec(s))) {
+      const tok = m[0].replace(/[.\-]+$/, '');
+      if (!isPartNo(tok)) continue;
+      // in a "P/N" or "PART" word, P and N are not a part number; neither is something inside an address
+      const before = s[m.index - 1] || '';
+      if (before === '/') continue;
+      const after = s[m.index + m[0].length] || '';
+      if (after === '/') continue;
+      const prev = roleAt.filter(r => r.i < m.index).pop();
+      const role = prev ? prev.role : (roleAt.length === 1 ? roleAt[0].role : '');
+      out.push({ role: role || 'part', pn: tok, text: line.trim() });
+    }
+  }
+  return out;
+}
+
+// text with its part numbers, P/N words and role words taken out (what is left can be a description)
+function stripParts(text) {
+  let s = norm(text || '').replace(/\n/g, ' ');
+  for (const p of partsInText(text)) s = s.split(p.pn).join(' ');
+  s = s.replace(new RegExp(PN_WORDS.source, 'g'), ' ');
+  return s.replace(/[\s:=;,()[\]\-–.#]+/g, ' ').trim();
+}
+// a text that is only part numbers (with their labels), so never a description
+function isPartText(text) {
+  const parts = partsInText(text);
+  if (!parts.length) return false;
+  let s = stripParts(text);
+  for (const [, re] of ROLE_RULES) s = s.replace(new RegExp(re.source, 'g'), ' ');
+  return s.replace(/[^A-Z]/g, '').length < 2;
+}
+// description without the part numbers (and their "P/N", "GÖVDE:" words) that were written in the same text
+const KEYWORDS = [...ROLE_RULES.map(([, re]) => re), PN_WORDS].map(re => /\(\^\|\[\^A-Z\]\)\((.*)\)\(\[\^A-Z\]\|\$\)$/.exec(re.source)[1]).join('|');
+function cleanDesc(text) {
+  const t = String(text || '');
+  const parts = partsInText(t);
+  if (!parts.length) return t.trim();
+  const n = t.toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
+  if (n.length !== t.length) return t.split('\n').filter(l => !isPartText(l)).join('\n').trim();
+  const cut = new Array(t.length).fill(false);
+  for (const p of parts) {
+    const re = new RegExp(`(?:(?<![A-Z])(?:${KEYWORDS})\\s*[:=]?\\s*)?${p.pn.replace(/[.\-]/g, '\\$&')}(?![A-Z0-9])`, 'g');
+    let m;
+    while ((m = re.exec(n))) { for (let i = m.index; i < m.index + m[0].length; i++) cut[i] = true; re.lastIndex = m.index + Math.max(1, m[0].length); }
+  }
+  let out = '';
+  for (let i = 0; i < t.length; i++) out += cut[i] ? ' ' : t[i];
+  return out.split('\n').map(l => l.replace(/\s+/g, ' ').replace(/^[\s\/;,:=\-–]+|[\s\/;,:=\-–]+$/g, '').trim()).filter(Boolean).join('\n');
+}
 
 export function norm(s) {
   return String(s).toLocaleUpperCase('tr-TR')
@@ -84,10 +184,27 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
   const free = texts.filter(t => t.text && t.text.trim() && !inBox(t));
 
   const found = new Map(); // key (conn id or label) -> best hit
-  const offer = (hit) => {
-    // hit: {label, prefix, short, description, x, y, source, confidence}
+  const partsBy = new Map(); // key -> [{role, pn, text, source}]
+  const keysOf = (hit) => {
     const targets = hit.prefix ? [used.get(hit.prefix + '/' + hit.short)].filter(Boolean) : (byShort.get(hit.short) || []);
-    const keys = targets.length ? targets.map(t => t.id) : [hit.prefix ? hit.prefix + '/' + hit.short : hit.short];
+    return { targets, keys: targets.length ? targets.map(t => t.id) : [hit.prefix ? hit.prefix + '/' + hit.short : hit.short] };
+  };
+  const addParts = (hit, parts, source) => {
+    if (!parts || !parts.length) return;
+    for (const k of keysOf(hit).keys) {
+      if (!partsBy.has(k)) partsBy.set(k, []);
+      const list = partsBy.get(k);
+      for (const p of parts) {
+        const old = list.find(q => q.pn === p.pn);
+        if (!old) list.push({ role: p.role || 'part', pn: p.pn, text: p.text || p.pn, source });
+        else if (old.role === 'part' && p.role && p.role !== 'part') old.role = p.role;
+      }
+    }
+  };
+  const offer = (hit) => {
+    // hit: {label, prefix, short, description, x, y, source, confidence, parts?}
+    if (hit.parts) addParts(hit, hit.parts, hit.source);
+    const { targets, keys } = keysOf(hit);
     const conf = targets.length > 1 ? hit.confidence * 0.85 : hit.confidence;
     for (const k of keys) {
       const prev = found.get(k);
@@ -110,9 +227,17 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
     const m = ID_RE.exec(norm(idAtt.text).replace(/\s+/g, ''));
     const short = m[1] + m[2];
     if (!known(short)) continue;
-    const descAtts = ins.attribs.filter(a => a !== idAtt && DESC_TAGS.test(norm(a.tag || '')) && a.text.trim());
-    const others = descAtts.length ? descAtts : ins.attribs.filter(a => a !== idAtt && isDescription(a.text));
-    offer({ label: idAtt.text.trim(), prefix: '', short, description: others.map(a => a.text.trim()).join(' / '), x: r3(idAtt.cx), y: r3(idAtt.cy), source: 'block', confidence: others.length ? 0.9 : 0.6 });
+    const pnAtts = ins.attribs.filter(a => a !== idAtt && a.text.trim() && (PN_TAG.test(norm(a.tag || '').replace(/[^A-Z0-9]+/g, '_')) || isPartText(a.text)));
+    const parts = [];
+    for (const a of pnAtts) {
+      const tagRole = partRole(String(a.tag || '').replace(/_/g, ' '));
+      const found = partsInText(a.text);
+      if (found.length) found.forEach(p => parts.push({ ...p, role: p.role !== 'part' ? p.role : tagRole || 'part' }));
+      else if (PN_TAG.test(norm(a.tag || '').replace(/[^A-Z0-9]+/g, '_')) && /\d/.test(a.text)) parts.push({ role: tagRole || 'part', pn: norm(a.text).trim(), text: a.text.trim() });
+    }
+    const descAtts = ins.attribs.filter(a => a !== idAtt && !pnAtts.includes(a) && DESC_TAGS.test(norm(a.tag || '')) && a.text.trim());
+    const others = descAtts.length ? descAtts : ins.attribs.filter(a => a !== idAtt && !pnAtts.includes(a) && isDescription(a.text));
+    offer({ label: idAtt.text.trim(), prefix: '', short, description: others.map(a => cleanDesc(a.text)).filter(Boolean).join(' / '), parts, x: r3(idAtt.cx), y: r3(idAtt.cy), source: 'block', confidence: others.length ? 0.9 : 0.6 });
   }
 
   // 3c / 3d. free label texts
@@ -129,8 +254,9 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
       // not in the wire list: only report plain connector labels ("CN9"), never part numbers or other words
       if (!(m[2] === 'CN' && s.replace(/[\s\-:.]/g, '') === short)) continue;
     }
-    const rest = cleanRest(s, m[1]);
-    labels.push({ t, short, prefix, label: t.text.trim(), rest });
+    const ownParts = partsInText(t.text.split('\n').slice(1).join('\n') || '').concat(partsInText(t.text.split('\n')[0]).filter(p => p.pn !== m[1]));
+    const rest = cleanRest(norm(cleanDesc(t.text)), m[1]);
+    labels.push({ t, short, prefix, label: t.text.trim(), rest, parts: ownParts });
   }
   const labelTexts = new Set(labels.map(l => l.t));
   const claimed = new Map(); // text -> {label, d}
@@ -146,7 +272,7 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
   }
   for (const l of labels) {
     if (l.rest && isDescription(l.rest)) {
-      offer({ label: l.label.split('\n')[0], prefix: l.prefix, short: l.short, description: l.rest, x: r3(l.t.cx), y: r3(l.t.cy), source: 'text', confidence: 0.85 });
+      offer({ label: l.label.split('\n')[0], prefix: l.prefix, short: l.short, description: l.rest, parts: l.parts, x: r3(l.t.cx), y: r3(l.t.cy), source: 'text', confidence: 0.85 });
       continue;
     }
     const cands = (nearbyFor.get(l) || []).filter(c => claimed.get(c.t).l === l);
@@ -154,10 +280,34 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
       const best = cands[0];
       const lines = stackBelow(best.t, free, labelTexts, claimed, l);
       const conf = Math.max(0.4, 0.8 - 0.05 * (best.d / l.t.h));
-      offer({ label: l.label, prefix: l.prefix, short: l.short, description: lines.map(x => x.text.replace(/\n/g, ' ').trim()).join(' '), x: r3(l.t.cx), y: r3(l.t.cy), source: 'nearby', confidence: conf });
+      offer({ label: l.label, prefix: l.prefix, short: l.short, description: lines.map(x => cleanDesc(x.text).replace(/\n/g, ' ').trim()).filter(Boolean).join(' '), parts: l.parts, x: r3(l.t.cx), y: r3(l.t.cy), source: 'nearby', confidence: conf });
     } else {
-      offer({ label: l.label, prefix: l.prefix, short: l.short, description: '', x: r3(l.t.cx), y: r3(l.t.cy), source: 'label', confidence: 0.3 });
+      offer({ label: l.label, prefix: l.prefix, short: l.short, description: '', parts: l.parts, x: r3(l.t.cx), y: r3(l.t.cy), source: 'label', confidence: 0.3 });
     }
+  }
+
+  // 3e. part numbers written near a label (P/N, housing, terminal, seal…): each goes to the nearest label
+  const partTexts = free.filter(t => !t.tag && !labelTexts.has(t) && partsInText(t.text).length);
+  for (const pt of partTexts) {
+    let best = null;
+    for (const l of labels) {
+      const h = l.t.h || 2;
+      if (pt.h > h * 2.5) continue;
+      const dx = Math.max(0, Math.abs(pt.cx - l.t.cx) - (pt.w + l.t.w) / 2);
+      const dy = Math.max(0, Math.abs(pt.cy - l.t.cy) - (pt.h + h) / 2);
+      let d = Math.hypot(dx, dy);
+      if (d > h * 12) continue;
+      if (pt.cy < l.t.cy) d *= 0.85; // under the label is the usual place
+      if (!best || d < best.d) best = { l, d };
+    }
+    if (!best) continue;
+    let parts = partsInText(pt.text);
+    // "TERMİNAL:" written as its own text just left of the number
+    if (parts.every(p => p.role === 'part')) {
+      const key = free.find(t => t !== pt && Math.abs(t.cy - pt.cy) < pt.h * 0.6 && t.cx < pt.cx && pt.cx - pt.w / 2 - (t.cx + t.w / 2) < pt.h * 4 && partRole(t.text) && !partsInText(t.text).length);
+      if (key) parts = parts.map(p => ({ ...p, role: partRole(key.text), text: key.text.trim() + ' ' + p.text }));
+    }
+    addParts({ prefix: best.l.prefix, short: best.l.short }, parts, 'nearby');
   }
 
   // 4. result map
@@ -172,7 +322,7 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
     out[id] = {
       id, short: a.short, prefix: a.prefix, kind,
       net: netOf(description) || (kind === 'ground' ? 'GND' : ''),
-      description, label: f ? f.label : '', x: f ? f.x : null, y: f ? f.y : null,
+      description, parts: (partsBy.get(id) || []).slice(), label: f ? f.label : '', x: f ? f.x : null, y: f ? f.y : null,
       source: f ? f.source : 'none', confidence: f ? f.confidence : 0,
       used: !!u, pins: u ? [...u.pins].sort(natural) : [], wires: u ? u.wires : 0,
       ...(f && f.ambiguous ? { ambiguous: true } : {}),
@@ -188,13 +338,24 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
 function legendHits(free) {
   const hits = [];
   const isHdr = (t, list) => norm(t.text).replace(/[^A-Z0-9 ]+/g, ' ').trim().split(/\s+/).some(w => list.includes(w));
-  const idHdrs = free.filter(t => t.text.length < 30 && isHdr(t, ID_HEADER) && !isHdr(t, DESC_HEADER));
+  const idHdrs = free.filter(t => t.text.length < 30 && isHdr(t, ID_HEADER) && !isHdr(t, DESC_HEADER) && !PN_WORDS.test(norm(t.text)) && !partRole(t.text.replace(/KONNEKT[ÖO]R|CONNECTOR/gi, '')));
   for (const ih of idHdrs) {
     const h = ih.h;
     const dh = free.filter(t => t !== ih && Math.abs(t.cy - ih.cy) < h * 1.2 && t.cx > ih.cx && t.cx - ih.cx < 80 * h && isHdr(t, DESC_HEADER))
       .sort((a, b) => a.cx - b.cx)[0];
     if (!dh) continue;
     const left = ih.cx - ih.w / 2 - h * 2, mid = (ih.cx + ih.w / 2 + dh.cx - dh.w / 2) / 2;
+    // extra columns on the header line: PARÇA NO / P/N / TERMİNAL / CONTA ...
+    const heads = [{ t: dh, role: 'desc' }];
+    for (const t of free) {
+      if (t === ih || t === dh || Math.abs(t.cy - ih.cy) >= h * 1.2 || t.cx <= mid || t.cx - ih.cx > 120 * h || t.text.length > 40) continue;
+      const n = norm(t.text);
+      const role = partRole(n) || (PN_WORDS.test(n) ? 'connector' : '');
+      if (role) heads.push({ t, role });
+    }
+    heads.sort((a, b) => a.t.cx - b.t.cx);
+    const bounds = heads.map((hd, k) => k + 1 < heads.length ? (hd.t.cx + hd.t.w / 2 + heads[k + 1].t.cx - heads[k + 1].t.w / 2) / 2 : Infinity);
+    const colOf = (t) => heads[bounds.findIndex(b => t.cx < b)];
     // rows below the header: id texts in the id column
     const col = free.filter(t => t.cy < ih.cy - h * 0.5 && t.cx > left && t.cx < mid && ID_RE.test(norm(t.text).replace(/\s+/g, '').replace(/^.*\//, '')))
       .sort((a, b) => b.cy - a.cy);
@@ -204,13 +365,24 @@ function legendHits(free) {
       const p = pitch.length ? pitch.reduce((a, b) => a + b) / pitch.length : gap;
       if (pitch.length && gap > p * 3.5) break;
       pitch.push(gap); lastY = r.cy;
-      const desc = free.filter(t => t !== r && Math.abs(t.cy - r.cy) < r.h * 0.7 && t.cx > mid && t.cx < dh.cx + 60 * h)
-        .sort((a, b) => a.cx - b.cx).map(t => t.text.replace(/\n/g, ' ').trim()).join(' ');
+      const cells = free.filter(t => t !== r && Math.abs(t.cy - r.cy) < r.h * 0.7 && t.cx > mid && t.cx < Math.max(dh.cx + 60 * h, heads[heads.length - 1].t.cx + 30 * h))
+        .sort((a, b) => a.cx - b.cx);
+      const descCells = heads.length > 1 ? cells.filter(t => colOf(t)?.role === 'desc') : cells.filter(t => t.cx < dh.cx + 60 * h);
+      const desc = descCells.map(t => cleanDesc(t.text).replace(/\n/g, ' ').trim()).filter(Boolean).join(' ');
+      const parts = [];
+      for (const t of cells) {
+        const hd = heads.length > 1 ? colOf(t) : null;
+        const found = partsInText(t.text);
+        if (hd && hd.role !== 'desc') {
+          if (found.length) found.forEach(p => parts.push({ ...p, role: p.role !== 'part' ? p.role : hd.role }));
+          else if (/\d/.test(t.text) && t.text.trim().length >= 4) parts.push({ role: hd.role, pn: norm(t.text).trim(), text: t.text.trim() });
+        } else found.forEach(p => parts.push(p));
+      }
       const s = norm(r.text).replace(/\s+/g, '');
       const full = s.replace(/-(\d)/, '$1');
       const short = full.replace(/^.*\//, '');
       const prefix = full.includes('/') ? full.slice(0, full.lastIndexOf('/')) : '';
-      hits.push({ label: r.text.trim(), prefix, short, description: desc, x: r3(r.cx), y: r3(r.cy), source: 'legend', confidence: desc ? 0.95 : 0.5 });
+      hits.push({ label: r.text.trim(), prefix, short, description: desc, parts, x: r3(r.cx), y: r3(r.cy), source: 'legend', confidence: desc ? 0.95 : 0.5 });
     }
   }
   return hits;
@@ -231,6 +403,7 @@ function isDescription(s) {
   if (!/[A-Z]{2}/.test(t) && !/\d\s?V\b/.test(t)) return false;
   if (ID_RE.test(t.replace(/\s+/g, ''))) return false;
   if (/^[A-Z]{0,4}[-\s]?\d[\d\-.]{4,}[A-Z]?$/.test(t)) return false; // part numbers like 2-1823498-1, 12162261
+  if (isPartText(s)) return false; // "TERMİNAL: 963711-2", "P/N 1-1564337-1"
   return true;
 }
 

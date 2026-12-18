@@ -4,11 +4,11 @@
 // scene: { lines: Float64Array [x0,y0,x1,y1, ...], texts: [{text,x,y,h,w,rot}], medianTextH }
 // view:  { w, h, dpr, scale, cx, cy, tables:[{id,title,bbox,confidence,excluded}], selTable,
 //          marks:[{x,y,severity}], focusMark:[x,y]|null, guides:{bbox, cols:[{i,x,x0,x1,key,label}], hot}|null,
-//          region:[x0,y0,x1,y1]|null }
+//          region:[x0,y0,x1,y1]|null, route:{segs:[[x0,y0,x1,y1]], pts:[{x,y,label,kind}]}|null (pin trace, ui-trace.js) }
 
 export const LOW_CONF = 0.6;
 // row mark colours: check severities, and revision compare (ui-diff.js)
-const MARK_COLOR = { error: '#cf222e', info: '#4f86d9', warn: '#b7791f', 'diff-added': '#1a7f37', 'diff-removed': '#cf222e', 'diff-changed': '#8250df', 'diff-same': '#9aa3ae' };
+const MARK_COLOR = { error: '#cf222e', info: '#4f86d9', warn: '#b7791f', 'diff-added': '#1a7f37', 'diff-removed': '#cf222e', 'diff-changed': '#8250df', 'diff-same': '#9aa3ae', trace: '#0a8f8f' };
 
 export function normBox(b) { return [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])]; }
 export function textW(t) { return t.w > 0 ? t.w : String(t.text ?? '').length * (t.h || 1) * 0.6; }
@@ -102,6 +102,7 @@ export function paint(ctx, scene, v) {
     ctx.fillStyle = 'rgba(31,111,235,.08)'; ctx.fillRect(a, b, c - a, e - b);
     ctx.strokeStyle = '#1f6feb'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.strokeRect(a, b, c - a, e - b); ctx.setLineDash([]);
   }
+  if (v.route) paintRoute(ctx, v.route, X, Y);
   // row marks
   ctx.lineWidth = 2;
   for (const m of v.marks || []) {
@@ -114,4 +115,24 @@ export function paint(ctx, scene, v) {
     ctx.strokeStyle = '#1f6feb'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(X(v.focusMark[0]), Y(v.focusMark[1]), 10, 0, Math.PI * 2); ctx.stroke();
   }
+}
+
+// Pin trace: dashed lines from the traced pin to every connector, splice and ground point it reaches, with labels.
+function paintRoute(ctx, r, X, Y) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(10,143,143,.85)'; ctx.lineWidth = 2.5; ctx.setLineDash([8, 5]);
+  for (const s of r.segs || []) { ctx.beginPath(); ctx.moveTo(X(s[0]), Y(s[1])); ctx.lineTo(X(s[2]), Y(s[3])); ctx.stroke(); }
+  ctx.setLineDash([]);
+  ctx.font = '600 12px system-ui, sans-serif';
+  for (const p of r.pts || []) {
+    const sx = X(p.x), sy = Y(p.y), start = p.kind === 'start';
+    ctx.fillStyle = start ? '#0a8f8f' : p.kind === 'splice' ? '#8250df' : p.kind === 'ground' ? '#57606a' : '#1a7f37';
+    ctx.beginPath(); ctx.arc(sx, sy, start ? 8 : 6, 0, Math.PI * 2); ctx.fill();
+    if (p.label) {
+      const w = ctx.measureText(p.label).width;
+      ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(sx + 9, sy - 9, w + 6, 16);
+      ctx.fillStyle = '#0b3d3d'; ctx.fillText(p.label, sx + 12, sy + 3);
+    }
+  }
+  ctx.restore();
 }
