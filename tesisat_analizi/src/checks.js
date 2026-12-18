@@ -57,7 +57,18 @@ export const RULES = {
   'potential-splice': 'Ek (splice) üzerinden iki farklı gerilim birleşiyor',
   'potential-color': 'Kablo rengi beklenen gerilimle uyuşmuyor',
   'potential-unknown': 'Konnektör pinlerinin gerilimi bilinmiyor (bilgi)',
+  'shield-end': 'Ekran (shield) ucu adres yerine yazılmış (bilgi)',
+  'pair-code': 'Bükümlü / koaksiyel çiftin iki kablosu aynı kodu taşıyor (bilgi)',
+  'cable-code': 'Kod sütununda kablo tanımı var, kablo kodu değil (bilgi)',
 };
+
+// shield / drain rows (colour S) and words written in place of an address for a coax screen
+const SHIELD_WORD_RE = /KOAKS|COAX|SHIELD|SHLD|EKRAN|DRAIN/i;
+const isShield = (r) => /^S$/i.test(s(r.color));
+// a "code" that describes the cable (e.g. coax+2x0,50) rather than naming one wire
+const CABLE_SPEC_RE = /\d\s*[x×]\s*\d|COAX|KOAKS/i;
+// twisted pair codes written once per pair (TW-1 on both wires)
+const PAIR_CODE_RE = /^(TWS?|TP|TWIST|BURGU)[\s\-_.]*\d/i;
 
 const ADDR_RE = /^[A-Za-z0-9][A-Za-z0-9_.\-]*(\/[A-Za-z0-9_.\-]+)+$/;
 const SPLICE_RE = /^(S|SP|SPL|EK)\d+[A-Z]?$/i;
@@ -292,7 +303,8 @@ export function runChecks(rows, options = {}) {
     for (const a of [from, to]) {
       if (!a) continue;
       const p = parseAddress(a);
-      if (!p.valid) push('error', 'bad-address', `Adres biçimi hatalı: "${a}"`, [r]);
+      if (!p.valid && SHIELD_WORD_RE.test(a)) push('info', 'shield-end', `Ekran ucu "${a}" (adres değil): ${label(r)}`, [r]);
+      else if (!p.valid) push('error', 'bad-address', `Adres biçimi hatalı: "${a}"`, [r]);
       else if (p.kind === 'connector' && !p.pin) push('warn', 'missing-pin', `Konnektör adresinde pin numarası yok (tek pinli olabilir): ${a}`, [r]);
     }
     const sz = parseSize(r.size);
@@ -338,6 +350,11 @@ export function runChecks(rows, options = {}) {
   }
   for (const [c, rs] of byCode) {
     if (rs.length < 2) continue;
+    if (CABLE_SPEC_RE.test(c)) { push('info', 'cable-code', `"${c}" ${rs.length} kabloda: kablo tanımı gibi duruyor, kablo kodu sayılmadı`, rs); continue; }
+    if (rs.length === 2 && rs[0].tableId === rs[1].tableId && Math.abs(rs[0].rowIndex - rs[1].rowIndex) === 1
+      && (PAIR_CODE_RE.test(c) || (rs[0].twisted && rs[1].twisted) || rs.some(isShield))) {
+      push('info', 'pair-code', `"${c}" çiftin iki kablosunda: ${rs.map(label).join(', ')}`, rs); continue;
+    }
     const ids = new Set(rs.map((r) => netOf.get(s(r.from) || s(r.to))));
     if (ids.size === 1) push('warn', 'shared-code', `"${c}" kodu aynı hattaki ${rs.length} kabloda (sinyal adı olabilir)`, rs);
     else push('error', 'duplicate-code', `"${c}" kablo kodu ${rs.length} satırda: ${rs.map(label).join(', ')}`, rs);
@@ -352,7 +369,8 @@ export function runChecks(rows, options = {}) {
     if (!byPair.has(key)) byPair.set(key, []);
     byPair.get(key).push(r);
   }
-  for (const rs of byPair.values()) {
+  for (const all of byPair.values()) {
+    const rs = all.filter((r) => !isShield(r));   // a coax core and its screen share both ends
     if (rs.length > 1) push('warn', 'duplicate-wire', `${s(rs[0].from)} ile ${s(rs[0].to)} arasında ${rs.length} kablo var`, rs);
   }
 

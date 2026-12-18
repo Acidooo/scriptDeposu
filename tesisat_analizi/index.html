@@ -8,8 +8,8 @@
   [hidden] { display: none !important; }
   :root {
     --bg: #f5f6f8; --panel: #fff; --line: #d9dde3; --text: #1d232b; --muted: #6b7480;
-    --accent: #1f6feb; --ok: #1a7f37; --warn: #b7791f; --err: #cf222e;
-    --err-bg: #fde8e8; --warn-bg: #fff6d6; --sel-bg: #dbe9ff;
+    --accent: #0057ff; --ok: #00b830; --warn: #ff8a00; --err: #ff0022;
+    --err-bg: #ffd3d8; --warn-bg: #ffe7b0; --sel-bg: #c7dbff;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -77,19 +77,19 @@
   .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--sel-bg); border-radius: 12px; padding: 2px 4px 2px 10px; }
   .chip button { border: none; background: none; padding: 0 6px; }
   .sevdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
-  .sevdot.error { background: var(--err); } .sevdot.warn { background: var(--warn); } .sevdot.info { background: #4f86d9; }
-  table.grid tr.info td { background: #edf4ff; }
+  .sevdot.error { background: var(--err); } .sevdot.warn { background: var(--warn); } .sevdot.info { background: #00a2ff; }
+  table.grid tr.info td { background: #d6eeff; }
   .pot { display: inline-block; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 17px; border: 1px solid transparent; }
-  .pot-gnd { background: #2b2f36; color: #fff; } .pot-hi { background: #d1242f; color: #fff; } .pot-lo { background: #e57a00; color: #fff; }
-  .pot-sw { background: #8250df; color: #fff; } .pot-other { background: #1f6feb; color: #fff; }
+  .pot-gnd { background: #000000; color: #fff; } .pot-hi { background: #ff0022; color: #fff; } .pot-lo { background: #ffc400; color: #000; }
+  .pot-sw { background: #b000ff; color: #fff; } .pot-other { background: #0057ff; color: #fff; }
   .pot.weak { background: #fff; border-style: dashed; }
-  .pot-gnd.weak { color: #2b2f36; border-color: #2b2f36; } .pot-hi.weak { color: #d1242f; border-color: #d1242f; }
-  .pot-lo.weak { color: #e57a00; border-color: #e57a00; } .pot-sw.weak { color: #8250df; border-color: #8250df; } .pot-other.weak { color: #1f6feb; border-color: #1f6feb; }
+  .pot-gnd.weak { color: #000000; border-color: #000000; } .pot-hi.weak { color: #ff0022; border-color: #ff0022; }
+  .pot-lo.weak { color: #c78f00; border-color: #ffc400; } .pot-sw.weak { color: #b000ff; border-color: #b000ff; } .pot-other.weak { color: #0057ff; border-color: #0057ff; }
   .pot-bad { background: var(--err-bg); color: var(--err); border-color: var(--err); }
   .why { color: var(--muted); font-size: 10px; }
   .desc-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); margin-left: 4px; vertical-align: 2px; }
-  .pinchip.p-pot-gnd { box-shadow: inset 0 -3px #2b2f36; } .pinchip.p-pot-hi { box-shadow: inset 0 -3px #d1242f; } .pinchip.p-pot-lo { box-shadow: inset 0 -3px #e57a00; }
-  .pinchip.p-pot-sw { box-shadow: inset 0 -3px #8250df; } .pinchip.p-pot-other { box-shadow: inset 0 -3px #1f6feb; } .pinchip.p-pot-bad { box-shadow: inset 0 -3px var(--err); }
+  .pinchip.p-pot-gnd { box-shadow: inset 0 -3px #000000; } .pinchip.p-pot-hi { box-shadow: inset 0 -3px #ff0022; } .pinchip.p-pot-lo { box-shadow: inset 0 -3px #ffc400; }
+  .pinchip.p-pot-sw { box-shadow: inset 0 -3px #b000ff; } .pinchip.p-pot-other { box-shadow: inset 0 -3px #0057ff; } .pinchip.p-pot-bad { box-shadow: inset 0 -3px var(--err); }
   button.mini { padding: 0 6px; font-size: 11px; border-radius: 4px; }
   button.link { border: none; background: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
   button.link:hover { text-decoration: underline; }
@@ -126,8 +126,8 @@
   .pinchip.multi { background: var(--warn-bg); outline: 1px solid var(--warn); }
   .pinchip.gap { background:#fff; outline:1px dashed var(--line); color: var(--muted); cursor: default; }
   .dtag { display: inline-block; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 17px; margin-right: 4px; }
-  .dtag.added { background: #dff3e4; color: #1a7f37; } .dtag.removed { background: var(--err-bg); color: var(--err); }
-  .dtag.changed { background: #efe6fd; color: #8250df; } .dtag.same { background: #eef0f3; color: var(--muted); }
+  .dtag.added { background: #c6f5d2; color: #00b830; } .dtag.removed { background: var(--err-bg); color: var(--err); }
+  .dtag.changed { background: #ecd1ff; color: #b000ff; } .dtag.same { background: #eef0f3; color: var(--muted); }
   #diffTable tr { cursor: pointer; } #diffTable tr.d-removed td { color: #7d1a20; } 
   #diffTable td.dchg { background: #f6f0ff; } #diffTable td.dchg del { color: var(--err); margin-right: 3px; }
   .dconn { margin: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
@@ -140,10 +140,10 @@
   .trPanel { margin: 8px; padding: 8px 10px; border: 1px solid #9fd6d6; background: #effafa; border-radius: 6px; font-size: 12px; }
   .trEnd { margin-top: 6px; }
   .trEnd > button { font-weight: 600; }
-  .trChain { color: #57606a; margin: 2px 0 0 10px; line-height: 1.7; }
+  .trChain { color: #1a1a1a; margin: 2px 0 0 10px; line-height: 1.7; }
   .trNode { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; white-space: nowrap; }
-  .trNode.k-splice { border-color: #8250df; color: #8250df; }
-  .trNode.k-ground { border-color: #57606a; }
+  .trNode.k-splice { border-color: #b000ff; color: #b000ff; }
+  .trNode.k-ground { border-color: #1a1a1a; }
   .trWire { font-size: 11px; white-space: nowrap; }
   .pinname { background: #ddf4e4; border-radius: 4px; padding: 0 5px; }
   table.trPins tr.unused td { color: #8c959f; }
@@ -177,7 +177,7 @@
       <button id="zoomOutBtn" title="Uzaklaştır">−</button>
     </div>
     <div class="jobs" id="jobs" hidden></div>
-    <div class="legend" id="legend" hidden>Tablolar:<span style="background:#1a7f37"></span>bulundu<span style="background:#b7791f"></span>kontrol et<span style="background:#1f6feb"></span>seçili</div>
+    <div class="legend" id="legend" hidden>Tablolar:<span style="background:#00b830"></span>bulundu<span style="background:#ff8a00"></span>kontrol et<span style="background:#0057ff"></span>seçili</div>
     <div id="empty">
       <div class="drop">
         <h2>Tesisat dosyasını buraya sürükleyin</h2>

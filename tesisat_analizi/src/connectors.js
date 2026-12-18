@@ -402,6 +402,12 @@ function isDescription(s) {
   if (t.length < 2) return false;
   if (!/[A-Z]{2}/.test(t) && !/\d\s?V\b/.test(t)) return false;
   if (ID_RE.test(t.replace(/\s+/g, ''))) return false;
+  // wire colour labels next to a connector ("Bl", "RW") and other wire-list addresses ("A/CN9-1")
+  const raw = String(s).trim();
+  // drawing captions and notes (view captions, cable entry side, twisted notes, label notes), not what the connector is
+  if (/GORUNUS|GIRIS KISMI|\bVIEW\b|^\W*TWISTED\b|TWISTED KABLO|\bETIKET/.test(t.replace(/[ÖÜŞİĞÇ]/g, c => ({ Ö: 'O', Ü: 'U', Ş: 'S', İ: 'I', Ğ: 'G', Ç: 'C' })[c]))) return false;
+  if (raw.length <= 4 && /^(Bl|Br|Gr|Pk|Vi|Gy|Or|Lg|Lb|W|R|Y|G|O|P|V|S|L|B|N)+$/.test(raw) && (/[a-z]/.test(raw) || raw.length <= 2)) return false;
+  if (/^[A-Z0-9]+(-[A-Z0-9]+)?\/[A-Z]{1,4}\d/.test(t.replace(/\s+/g, ''))) return false;
   if (/^[A-Z]{0,4}[-\s]?\d[\d\-.]{4,}[A-Z]?$/.test(t)) return false; // part numbers like 2-1823498-1, 12162261
   if (isPartText(s)) return false; // "TERMİNAL: 963711-2", "P/N 1-1564337-1"
   return true;

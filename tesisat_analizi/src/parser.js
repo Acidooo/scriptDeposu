@@ -145,6 +145,7 @@ let libPromise = null;
 // solids, images, splines…) is skipped before LibreDWG converts it to JS, which saves time and memory.
 const NEEDED_TYPES = new Set([1 /* TEXT */, 2 /* ATTRIB */, 6 /* SEQEND */, 7 /* INSERT */, 8 /* MINSERT */,
   10 /* VERTEX_2D */, 11 /* VERTEX_3D */, 15 /* POLYLINE_2D */, 16 /* POLYLINE_3D */, 19 /* LINE */,
+  17 /* ARC */, 18 /* CIRCLE */, 35 /* ELLIPSE */,
   44 /* MTEXT */, 77 /* LWPOLYLINE */, 722 /* TABLE */]);
 function keepOnlyNeededEntities(lib) {
   const orig = lib.dwg_object_to_entity && lib.dwg_object_to_entity.bind(lib);
@@ -221,6 +222,56 @@ export function fromLibreDb(db, warnings = []) {
 
 function pt(p) { return p ? [p.x || 0, p.y || 0] : [0, 0]; }
 
+// ---------------------------------------------------------------- curves as short line segments (preview only)
+// Circles, arcs, ellipses and polyline bulges become polylines so pin circles of connector face views show.
+function curveSteps(sweep) { return Math.max(4, Math.min(24, Math.ceil(Math.abs(sweep) / (2 * Math.PI) * 16))); }
+/** points on an arc, angles in radians, counter-clockwise from a0 to a1 */
+export function arcPoints(cx, cy, r, a0, a1) {
+  let sweep = a1 - a0;
+  while (sweep <= 0) sweep += 2 * Math.PI;
+  if (sweep > 2 * Math.PI) sweep = 2 * Math.PI;
+  const n = curveSteps(sweep), out = [];
+  for (let k = 0; k <= n; k++) { const a = a0 + sweep * k / n; out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+  return out;
+}
+/** points on an ellipse: centre, major axis end (relative), minor/major ratio, parameter range */
+export function ellipsePoints(cx, cy, mx, my, ratio, t0 = 0, t1 = 2 * Math.PI) {
+  let sweep = t1 - t0;
+  while (sweep <= 0) sweep += 2 * Math.PI;
+  if (sweep > 2 * Math.PI) sweep = 2 * Math.PI;
+  const n = curveSteps(sweep), out = [];
+  for (let k = 0; k <= n; k++) {
+    const t = t0 + sweep * k / n, c = Math.cos(t), s = Math.sin(t) * (ratio || 1);
+    out.push([cx + mx * c - my * s, cy + my * c + mx * s]);
+  }
+  return out;
+}
+/** polyline vertices [{x,y,bulge}] to points, arcs where bulge != 0 */
+export function bulgePoints(verts, closed) {
+  const out = [];
+  const n = verts.length;
+  for (let k = 0; k < n; k++) {
+    const p = verts[k], q = verts[(k + 1) % n];
+    out.push([p.x, p.y]);
+    if (k === n - 1 && !closed) break;
+    const b = p.bulge || 0;
+    if (!b || (p.x === q.x && p.y === q.y)) continue;
+    const th = 4 * Math.atan(b), dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
+    const r = d / (2 * Math.sin(Math.abs(th) / 2));
+    const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, hgt = Math.sqrt(Math.max(0, r * r - d * d / 4));
+    const sgn = (b > 0) === (Math.abs(th) < Math.PI) ? 1 : -1;
+    const cx = mx - sgn * hgt * dy / d, cy = my + sgn * hgt * dx / d;
+    const a0 = Math.atan2(p.y - cy, p.x - cx);
+    const steps = curveSteps(th);
+    for (let j = 1; j < steps; j++) { const a = a0 + th * j / steps; out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+  }
+  if (closed && n > 1) out.push([verts[0].x, verts[0].y]);
+  return out;
+}
+// entities with a downward extrusion (mirrored) are stored with x flipped
+const ocsX = (e) => (e.extrusionDirection && e.extrusionDirection.z < 0 ? -1 : 1);
+const flipX = (pts, f) => (f < 0 ? pts.map(([x, y]) => [-x, y]) : pts);
+
 function libreEntity(e) {
   if (!e || e.isVisible === false) return null;
   const layer = e.layer || '';
@@ -244,7 +295,25 @@ function libreEntity(e) {
       return { kind: 'line', pts: [pt(e.startPoint), pt(e.endPoint)], closed: false, layer };
     }
     case 'LWPOLYLINE': {
-      return { kind: 'line', pts: (e.vertices || []).map(v => [v.x, v.y]), closed: !!(e.flag & 1), layer };
+      const vs = e.vertices || [], closed = !!(e.flag & 1);
+      if (vs.some(v => v.bulge)) return { kind: 'line', pts: flipX(bulgePoints(vs, closed), ocsX(e)), closed: false, layer };
+      return { kind: 'line', pts: vs.map(v => [v.x, v.y]), closed, layer };
+    }
+    case 'CIRCLE': {
+      if (!(e.radius > 0)) return null;
+      const f = ocsX(e), c = e.center || {};
+      return { kind: 'line', pts: flipX(arcPoints(c.x || 0, c.y || 0, e.radius, 0, 2 * Math.PI), f), closed: false, layer };
+    }
+    case 'ARC': {
+      if (!(e.radius > 0)) return null;
+      const f = ocsX(e), c = e.center || {};
+      return { kind: 'line', pts: flipX(arcPoints(c.x || 0, c.y || 0, e.radius, e.startAngle || 0, e.endAngle || 0), f), closed: false, layer };
+    }
+    case 'ELLIPSE': {
+      const c = e.center || {}, m = e.majorAxisEndPoint || {};
+      if (!(m.x || m.y)) return null;
+      const t0 = e.startAngle || 0, t1 = e.endAngle || 2 * Math.PI;
+      return { kind: 'line', pts: ellipsePoints(c.x || 0, c.y || 0, m.x || 0, m.y || 0, e.axisRatio || 1, t0, Math.abs(t1 - t0) < 1e-9 ? t0 + 2 * Math.PI : t1), closed: false, layer };
     }
     case 'POLYLINE2D':
     case 'POLYLINE3D': {
@@ -382,11 +451,28 @@ function readEntityList(pairs, i, endNames) {
       case 'MTEXT': e = dxfMtext(g, layer); break;
       case 'LINE': e = { kind: 'line', pts: [[num(g.get(10)), num(g.get(20))], [num(g.get(11)), num(g.get(21))]], closed: false, layer }; break;
       case 'LWPOLYLINE': {
-        const pts = []; let cur = null;
+        const vs = []; let cur = null;
         for (const [c, v] of g.all) {
-          if (c === 10) { cur = [num(v), 0]; pts.push(cur); } else if (c === 20 && cur) cur[1] = num(v);
+          if (c === 10) { cur = { x: num(v), y: 0, bulge: 0 }; vs.push(cur); } else if (c === 20 && cur) cur.y = num(v); else if (c === 42 && cur) cur.bulge = num(v);
         }
-        e = { kind: 'line', pts, closed: (parseInt(g.get(70) || '0', 10) & 1) === 1, layer };
+        const closed = (parseInt(g.get(70) || '0', 10) & 1) === 1;
+        const f = num(g.get(230)) < 0 ? -1 : 1;
+        if (vs.some(v => v.bulge)) e = { kind: 'line', pts: flipX(bulgePoints(vs, closed), f), closed: false, layer };
+        else e = { kind: 'line', pts: vs.map(v => [v.x, v.y]), closed, layer };
+        break;
+      }
+      case 'CIRCLE':
+      case 'ARC': {
+        const r = num(g.get(40));
+        if (!(r > 0)) break;
+        const f = num(g.get(230)) < 0 ? -1 : 1, d = Math.PI / 180;
+        const pts = type === 'CIRCLE' ? arcPoints(num(g.get(10)), num(g.get(20)), r, 0, 2 * Math.PI) : arcPoints(num(g.get(10)), num(g.get(20)), r, num(g.get(50)) * d, num(g.get(51)) * d);
+        e = { kind: 'line', pts: flipX(pts, f), closed: false, layer };
+        break;
+      }
+      case 'ELLIPSE': {
+        const t0 = g.has(41) ? num(g.get(41)) : 0, t1 = g.has(42) ? num(g.get(42)) : 2 * Math.PI;
+        e = { kind: 'line', pts: ellipsePoints(num(g.get(10)), num(g.get(20)), num(g.get(11)), num(g.get(21)), num(g.get(40)) || 1, t0, t1), closed: false, layer };
         break;
       }
       case 'POLYLINE': {
@@ -637,7 +723,8 @@ function headerRole(text) {
   const joined = ws.join(' ');
   if (has(FROM_WORDS) || /^1\.? ?(ADRES|ADDRESS|PIN)/.test(joined)) return 'from';
   if ((has(TO_WORDS) && ws.length <= 4) || /^2\.? ?(ADRES|ADDRESS|PIN)/.test(joined)) return 'to';
-  if (has(ADDR_WORDS)) return 'addr';
+  // a sentence that only mentions "konnektör" (a drawing note) is not a header
+  if (has(ADDR_WORDS)) return ws.length <= 4 ? 'addr' : null;
   if (has(['WIRE', 'CABLE', 'KABLO']) && has(['NO', 'NO.', 'NR', 'NR.', 'ID'])) return 'code';
   // a header that is only "NO", "NR", "ID" or "#" is the wire number column
   if (ws.length === 1 && ['NO', 'NR', 'ID', '#'].includes(ws[0].replace(/[.:]+$/, ''))) return 'code';
@@ -846,7 +933,7 @@ function buildTable(texts, hd, otherHeaders) {
   const assign = t => {
     // nearest tight anchor among this column and its neighbours, else header bounds
     let k = bounds.findIndex(b => inCol(t, b));
-    if (k < 0) k = t.cx >= right ? bounds.length - 1 : -1;
+    if (k < 0) k = t.cx >= right ? bounds.length - 1 : t.cx < bounds[0].left && anchorDist(t, anchors[0]) < h * 0.5 ? 0 : -1;
     if (k < 0) return null;
     let best = k, bestD = anchorDist(t, anchors[k]);
     for (const j of [k - 1, k + 1]) {
@@ -865,6 +952,18 @@ function buildTable(texts, hd, otherHeaders) {
     if (aligned / bl.items.length < 0.7 || aligned < 2) break;
     kept.push(...bl.items);
   }
+  // first column cells written left-aligned can start left of the header's reach: take those
+  // that line up with the column's left edge
+  const a0 = anchors[0];
+  if (a0 && a0.Ltight && kept.length) {
+    const yLow = Math.min(...kept.map(t => t.cy)) - pitch / 2;
+    const span = bounds[0].right - bounds[0].left;
+    for (const t of texts) {
+      if (t.cx < bounds[0].left && t.cx >= bounds[0].left - span && t.cy < yTop && t.cy > Math.max(bottomLimit, yLow)
+        && Math.abs(t.cx - t.w / 2 - a0.L) < h * 0.5 && !TWIST_RE.test(normalizeWord(t.text).replace(/[^A-Z]/g, ''))) kept.push(t);
+    }
+    kept.sort((p, q) => q.cy - p.cy);
+  }
   // cluster into rows
   const rowsC = [];
   for (const t of kept) {
@@ -873,7 +972,10 @@ function buildTable(texts, hd, otherHeaders) {
   }
   const rows = [];
   let unassigned = 0;
+  // rows written in another text size (a revision block or title under the table) are not wire rows
+  const hBody = median(kept.map(t => t.h));
   for (const rc of rowsC) {
+    if (hBody && rc.items.every(t => t.h > hBody * 1.35 || t.h < hBody * 0.65)) { unassigned += rc.items.length; continue; }
     const row = { tableId: hd.id || '', rowIndex: 0, from: '', to: '', color: '', size: '', type: '', code: '', twisted: false, note: '', x: 0, y: median(rc.ys) };
     let any = false;
     for (const t of rc.items.sort((a, b) => a.cx - b.cx)) {

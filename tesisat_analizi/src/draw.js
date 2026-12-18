@@ -8,7 +8,7 @@
 
 export const LOW_CONF = 0.6;
 // row mark colours: check severities, and revision compare (ui-diff.js)
-const MARK_COLOR = { error: '#cf222e', info: '#4f86d9', warn: '#b7791f', 'diff-added': '#1a7f37', 'diff-removed': '#cf222e', 'diff-changed': '#8250df', 'diff-same': '#9aa3ae', trace: '#0a8f8f' };
+const MARK_COLOR = { error: '#ff0022', info: '#00a2ff', warn: '#ff8a00', 'diff-added': '#00b830', 'diff-removed': '#ff0022', 'diff-changed': '#b000ff', 'diff-same': '#9aa3ae', trace: '#00c8c8' };
 
 export function normBox(b) { return [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])]; }
 export function textW(t) { return t.w > 0 ? t.w : String(t.text ?? '').length * (t.h || 1) * 0.6; }
@@ -69,7 +69,7 @@ export function paint(ctx, scene, v) {
     const a = X(x0), b = Y(y1), c = X(x1), e = Y(y0);
     const sel = v.selTable === String(t.id);
     const low = t.confidence < LOW_CONF;
-    ctx.strokeStyle = sel ? '#1f6feb' : t.excluded ? '#9aa3ae' : low ? '#b7791f' : '#1a7f37';
+    ctx.strokeStyle = sel ? '#0057ff' : t.excluded ? '#9aa3ae' : low ? '#ff8a00' : '#00b830';
     ctx.lineWidth = sel ? 3 : 2;
     ctx.setLineDash(low || t.excluded ? [6, 4] : []);
     ctx.strokeRect(a, b, c - a, e - b);
@@ -100,7 +100,7 @@ export function paint(ctx, scene, v) {
     const [x0, y0, x1, y1] = normBox(v.region);
     const a = X(x0), b = Y(y1), c = X(x1), e = Y(y0);
     ctx.fillStyle = 'rgba(31,111,235,.08)'; ctx.fillRect(a, b, c - a, e - b);
-    ctx.strokeStyle = '#1f6feb'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.strokeRect(a, b, c - a, e - b); ctx.setLineDash([]);
+    ctx.strokeStyle = '#0057ff'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.strokeRect(a, b, c - a, e - b); ctx.setLineDash([]);
   }
   if (v.route) paintRoute(ctx, v.route, X, Y);
   // row marks
@@ -108,11 +108,11 @@ export function paint(ctx, scene, v) {
   for (const m of v.marks || []) {
     const sx = X(m.x), sy = Y(m.y);
     if (sx < -20 || sy < -20 || sx > v.w + 20 || sy > v.h + 20) continue;
-    ctx.strokeStyle = MARK_COLOR[m.severity] || '#b7791f';
+    ctx.strokeStyle = MARK_COLOR[m.severity] || '#ff8a00';
     ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.stroke();
   }
   if (v.focusMark) {
-    ctx.strokeStyle = '#1f6feb'; ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#0057ff'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(X(v.focusMark[0]), Y(v.focusMark[1]), 10, 0, Math.PI * 2); ctx.stroke();
   }
 }
@@ -126,7 +126,7 @@ function paintRoute(ctx, r, X, Y) {
   ctx.font = '600 12px system-ui, sans-serif';
   for (const p of r.pts || []) {
     const sx = X(p.x), sy = Y(p.y), start = p.kind === 'start';
-    ctx.fillStyle = start ? '#0a8f8f' : p.kind === 'splice' ? '#8250df' : p.kind === 'ground' ? '#57606a' : '#1a7f37';
+    ctx.fillStyle = start ? '#00c8c8' : p.kind === 'splice' ? '#b000ff' : p.kind === 'ground' ? '#1a1a1a' : '#00b830';
     ctx.beginPath(); ctx.arc(sx, sy, start ? 8 : 6, 0, Math.PI * 2); ctx.fill();
     if (p.label) {
       const w = ctx.measureText(p.label).width;
