@@ -111,7 +111,7 @@ svg text{font-family:Literata,Georgia,serif}
     <div>
       <h1 data-t="title">Telehandler load limit</h1>
       <p class="mut small" data-t="intro">Web version of the load limit Excel workbook, sheet "Kinematic Analysis". Load at F, the load centre (about 600 mm from the fork heel), lifting case, stabilizers as set.</p>
-      <p class="ver mut" title="Version">v1.6 · 17.12.2026</p>
+      <p class="ver mut" title="Version">v1.7 · 18.12.2026</p>
     </div>
     <div class="topr">
       <div class="seg" role="group" aria-label="Formula set">
@@ -877,7 +877,7 @@ let last;
 let limKey = '', limCache = null;
 function limitCurves(flags) {
   const base = Object.assign({}, inp); delete base.B28; delete base.B29;
-  const key = JSON.stringify([base, flags]); if (key === limKey) return limCache;
+  const key = JSON.stringify([base, flags]); if (key === limKey || (lazy && limCache)) return limCache;
   const N = 30, smax = 3770, out = { down: [], up: [] };
   for (const st of [true, false]) for (let i = 0; i <= N; i++) {
     const L = inp.B21 + (inp.B22 - inp.B21) * i / N, p = Object.assign({}, inp, { B28: L, stabilizers: st });
@@ -905,7 +905,7 @@ const LC_TH = [400, 600, 900, 1200, 1600, 2000, 2500, 3000, 4000];
 let lcKey = '', lcGrid = {};
 function lcCompute(flags, st) {
   const base = Object.assign({}, inp); delete base.B28; delete base.B29; delete base.stabilizers; delete base.B58;
-  const key = JSON.stringify([base, flags]); if (key !== lcKey) { lcKey = key; lcGrid = {}; }
+  const key = JSON.stringify([base, flags]); if (key !== lcKey) { if (lazy && lcGrid[st]) return lcGrid[st]; lcKey = key; lcGrid = {}; }
   if (lcGrid[st]) return lcGrid[st];
   const NA = 48, NS = 30, x0 = -(inp.frontAxle + 600), g = [];
   for (let i = 0; i <= NA; i++) { const row = []; const L = inp.B21 + (inp.B22 - inp.B21) * i / NA;
@@ -1023,6 +1023,19 @@ function renderCal(o) {
   }
   $('calOut').innerHTML = h;
 }
+let forkKey = '', forkCache = null, rq = 0, lazy = false, settleT = 0;
+// slider moves fire many input events per frame: draw once per frame, and while the slider moves only redraw
+// the parts on screen; everything is drawn in full once it has been still for a moment
+function scheduleRender() {
+  if (!rq) rq = requestAnimationFrame(() => { rq = 0; lazy = true; try { render(); } finally { lazy = false; } });
+  clearTimeout(settleT); settleT = setTimeout(() => { if (!rq) render(); else settleT = setTimeout(render, 120); }, 250);
+}
+function show(id) {
+  if (!lazy) return true;
+  const el = $(id); if (!el) return false;
+  const r = (el.closest('section') || el).getBoundingClientRect();
+  return r.bottom > 0 && r.top < innerHeight && r.height > 0;
+}
 function render() {
   syncTop();
   const xl = M.compute(inp, {}), o = M.compute(inp, flags), cmp = !isXL();
@@ -1046,34 +1059,54 @@ function render() {
   mechSVG(o, cmp ? xl : null);
   if (!$('dock').hidden) mechSVG(o, cmp ? xl : null, 'mechMini', true);
   $('dKpi').innerHTML = [[T('Tipping load at F'), nf(o.B43) + ' kg', isFinite(o.B43) && o.B43 < inp.B58], [T('Boom cylinder pressure'), nf(o.B62) + ' bar'], [T('Fork angle, lifting'), nf(o.B40, 1) + '°', Math.abs(o.B40) > 3]].map(([n, v, w]) => `<div${w ? ' class="warn"' : ''}>${n}<b>${v}</b></div>`).join('');
+  if (show('fixList')) {
   // fixes list
   $('fixList').innerHTML = FIXDOC.map(d => {
     const one = M.compute(inp, { [d.k]: true });
     const eff = d.eff(xl, one);
     return `<li><input type="checkbox" id="fx_${d.k}" data-fx="${d.k}" ${flags[d.k] ? 'checked' : ''}><label for="fx_${d.k}"><b>${esc(lang === 'tr' ? d.ttr : d.t)}</b> <span class="tag">${d.cells}</span></label><div class="why">${lang === 'tr' ? d.tr : d.why}</div><div class="eff"><table class="efft"><thead><tr><th></th><th>Excel</th><th>${T('Corrected')}</th><th>${T('Difference')}</th></tr></thead><tbody>${eff}</tbody></table></div></li>`;
   }).join('');
+  }
+  if (show('forkChart')) {
   // fork chart
   const sweep = fl => { const a = [], b = []; for (let L = inp.B21; L <= inp.B22 + 1e-9; L += (inp.B22 - inp.B21) / 60) { const r = M.compute(Object.assign({}, inp, { B28: L }), fl); a.push([r.boomAngleDeg, r.B40]); b.push([r.boomAngleDeg, r.B39]); } return [a, b]; };
-  const [fl, fw] = sweep(flags);
+  const fkKey = JSON.stringify([Object.assign({}, inp, { B28: 0 }), flags, cmp]);
+  if (fkKey !== forkKey) { forkKey = fkKey; forkCache = [sweep(flags), cmp ? sweep({}) : null]; }
+  const [fl, fw] = forkCache[0];
   const fs = [{ pts: fl, col: css('red') }, { pts: fw, col: css('blue') }];
-  if (cmp) { const [xa, xb] = sweep({}); fs.unshift({ pts: xa, col: css('red'), dash: '5 5', w: 1.5 }, { pts: xb, col: css('blue'), dash: '5 5', w: 1.5 }); }
+  if (cmp) { const [xa, xb] = forkCache[1]; fs.unshift({ pts: xa, col: css('red'), dash: '5 5', w: 1.5 }, { pts: xb, col: css('blue'), dash: '5 5', w: 1.5 }); }
   lineChart($('forkChart'), fs, { xl: 'Boom angle above ground (°)', yl: 'Fork angle to ground (°)', yExtra: [0], vline: o.boomAngleDeg });
   $('forkLeg').innerHTML = `<span><i style="color:var(--red)"></i>${T('Lifting')}</span><span><i style="color:var(--blue)"></i>${T('Lowering')}</span>${cmp ? `<span><i style="color:var(--mut);border-top-style:dashed"></i>${T('As in Excel')}</span>` : ''}`;
+  }
+  if (show('ideal')) {
   renderIdeal(o);
+  }
+  if (show('parTable') || show('parChart')) {
   renderPar();
+  }
+  if (show('tipChart') || show('tipTable')) {
   // tipping chart + table
   const tp = o.table.map(r => [r.stroke, r.tip]), tx = xl.table.map(r => [r.stroke, r.tip]);
   const ts = [{ pts: tp, col: css('red') }]; if (cmp) ts.unshift({ pts: tx, col: css('mut'), dash: '5 5', w: 1.5 });
   lineChart($('tipChart'), ts, { xl: 'Telescopic cylinder stroke (mm)', yl: 'Tipping load at F (kg)', yMin: 0, yMax: 12000, hline: inp.B58, vline: inp.B29 });
   $('tipLeg').innerHTML = `<span><i style="color:var(--red)"></i>${T(cmp ? 'Corrected' : 'Excel')}</span>${cmp ? `<span><i style="color:var(--mut);border-top-style:dashed"></i>${T('As in Excel')}</span>` : ''}<span><i style="color:var(--red);border-top-style:dashed"></i>${T('Load B58')}</span>`;
   $('tipTable').innerHTML = `<thead><tr><th>${T('Stroke mm')}</th><th>${T('Fork x mm')}</th><th>${T('Tipping load kg')}</th>${cmp ? `<th>${T('Excel kg')}</th>` : ''}</tr></thead><tbody>${o.table.map((r, i) => `<tr><td>${nf(r.stroke)}</td><td>${nf(r.forkX)}</td><td>${nf(r.tip)}</td>${cmp ? `<td class="mut">${nf(xl.table[i].tip)}</td>` : ''}</tr>`).join('')}</tbody>`;
+  }
+  if (show('limChart')) {
   renderLimit(flags, o);
+  }
+  if (show('lcChartT')) {
   renderLC(flags, o);
+  }
+  if (show('forceTable')) {
   // forces
   const FR = [['B61', 'Boom cylinder force', 'N'], ['B62', 'Boom cylinder pressure', 'bar'], ['B67', 'Tilt cylinder force', 'N'], ['B68', 'Tilt cylinder pressure (piston)', 'bar'], ['B65', 'Comp. pressure, lowering', 'bar'], ['B66', 'Comp. pressure, lifting', 'bar'], ['B63', 'Comp. force, lowering', 'N'], ['B64', 'Comp. force, lifting', 'N'], ['B44', 'Pin A, x', 'N'], ['B45', 'Pin A, y', 'N'], ['B46', 'Pin B, x', 'N'], ['B47', 'Pin B, y', 'N'], ['B48', 'Pin C lifting, x', 'N'], ['B49', 'Pin C lifting, y', 'N'], ['B50', 'Pin C lowering, x', 'N'], ['B51', 'Pin C lowering, y', 'N'], ['B52', 'Front axle load (on wheels)', 'N'], ['B53', 'Rear axle load (on wheels)', 'N'], ['T29', 'Total mass', 'kg'], ['R29', 'Total COG behind tipping line', 'mm']];
   $('forceTable').innerHTML = `<thead><tr><th>${T('Item')}</th><th>${T('Cell')}</th><th>${T(cmp ? 'Corrected' : 'Value')}</th>${cmp ? `<th>${T('Excel')}</th>` : ''}</tr></thead><tbody>${FR.map(([c, n, u]) => { const dif = cmp && Math.abs(o[c] - xl[c]) > 1e-6 * Math.max(1, Math.abs(xl[c])); return `<tr><td>${T(n)}</td><td class="mut">${c}</td><td${dif ? ' class="d"' : ''}>${nf(o[c], u === 'bar' ? 1 : 0)} ${u}</td>${cmp ? `<td class="mut">${nf(xl[c], u === 'bar' ? 1 : 0)} ${u}</td>` : ''}</tr>`; }).join('')}</tbody>`;
+  }
   if (cmpOn) renderCmp();
+  if (show('stressTable')) {
   $('stressTable').innerHTML = `<thead><tr><th>${T('Section')}</th><th>${T('Moment kN·m')}</th><th>${T('Bending MPa')}</th><th>${T('Axial MPa')}</th><th>${T('Total MPa')}</th></tr></thead><tbody>${o.stress.map((st, i) => `<tr><td>${T('Boom')} ${i + 1} (B${54 + i})</td><td>${nf(st.M / 1e6, 1)}</td><td>${nf(st.bend, 1)}</td><td>${nf(st.axial, 2)}</td><td>${nf(st.total, 1)}</td></tr>`).join('')}</tbody>`;
+  }
   renderCal(o);
   save();
 }
@@ -1109,7 +1142,7 @@ function renderIdeal(o) {
 }
 
 // ---------- keeping forks parallel ----------
-let parKey = '', parBase = null, parRows = null;
+let parKey = '', parBase = null, parRows = null; let parMv = {};
 const eAng = L => Math.acos((inp.J8 ** 2 + inp.J11 ** 2 - L * L) / (2 * inp.J8 * inp.J11)) / DRG;
 const eLen = e => Math.sqrt(inp.J8 ** 2 + inp.J11 ** 2 - 2 * inp.J8 * inp.J11 * Math.cos(e * DRG));
 const DRG = Math.PI / 180;
@@ -1133,9 +1166,9 @@ function parCase(over) {
 }
 function renderPar() {
   const sMM = +$('parS').value; $('parSo').textContent = nf(sMM) + ' mm';
-  const key = JSON.stringify(inp) + lang;
+  const key = JSON.stringify(Object.assign({}, inp, { B28: 0, TILT: 0 })) + lang;
   if (key !== parKey) {
-    parKey = key; parBase = parCase({});
+    parKey = key; parBase = parCase({}); parMv = {};
     const deg = v => nf(v, 1) + '°', std = { B10: 80, B11: 40, B18: 140, B19: 70 };
     let best = [99, 0]; for (let m = 0; m <= 200; m += 5) { const v = parSweep(Object.assign(d1Over(m), std)).pp; if (v < best[0]) best = [v, m]; }
     parRows = [
@@ -1150,7 +1183,7 @@ function renderPar() {
   }
   $('parTable').innerHTML = `<tr><th>${T('Option')}</th><th>${T('Total drift')}</th><th>${T('Note')}</th></tr>` +
     parRows.map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td class="mut">${r[2]}</td></tr>`).join('');
-  const mv = sMM ? parCase(d1Over(sMM)) : parBase;
+  const mv = sMM ? (parMv[sMM] || (parMv[sMM] = parCase(d1Over(sMM)))) : parBase;
   lineChart($('parChart'), [{ pts: parBase.pts, col: css('mut'), dash: '5 5', w: 1.5 }, { pts: mv.pts, col: css('red') }],
     { xl: 'Boom angle above ground (°)', yl: 'Fork angle to ground (°)', yExtra: [0] });
   $('parLeg').innerHTML = `<span><i style="color:var(--mut);border-top-style:dashed"></i>${T('Now')}</span><span><i style="color:var(--red)"></i>${T('D1 moved')} ${nf(sMM)} mm</span>`;
@@ -1324,7 +1357,7 @@ document.addEventListener('input', e => {
   else if (t.dataset.cal) { const v = t.value === '' ? null : +t.value; if (v !== null && !isFinite(v)) return; const was = ['total', 'front', 'rear'].some(q => inp.cal[q] > 0); inp.cal[t.dataset.cal] = v > 0 ? v : null; if (!was && v > 0) inp.cal.on = true; }
   else if (t.dataset.b) { const [i, j] = t.dataset.b.split(',').map(Number); if (t.value !== '') inp.booms[i][j] = +t.value; }
   else return;
-  render();
+  scheduleRender();
 });
 document.addEventListener('change', e => {
   const t = e.target;
@@ -1363,7 +1396,7 @@ const LBL = [['A', 11425474, 2309992], ['B', 10456753, 3532210], ['C', 10782678,
 $('pic').insertAdjacentHTML('beforeend', LBL.map(([t, x, y]) => `<span style="left:${(x / 12192000 * 100).toFixed(2)}%;top:${((y - 1411340) / 4035320 * 100).toFixed(2)}%">${t}</span>`).join(''));
 const VERIFY = 'Check: in "As in Excel" mode this page reproduces the workbook\'s saved results (57 cells including B43, B61, B62, B67, B68, B39, B40, B54–B57, all point coordinates, and the 39-row stroke table) to within 1e-13 relative.';
 setLang(lang, true);
-const ro = new ResizeObserver(() => last && render()); ro.observe($('mech'));
+const ro = new ResizeObserver(() => last && scheduleRender()); ro.observe($('mech'));
 }
 </script>
 </body>
