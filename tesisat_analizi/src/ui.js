@@ -267,31 +267,53 @@ class Preview {
       }
     } catch (e) { console.warn('OffscreenCanvas kullanılamadı, sayfada çizilecek', e); this.worker = null; }
     if (!this.worker) this.ctx = canvas.getContext('2d');
-    let drag = null;
-    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    let drag = null, lastMiddleUp = 0;
+    // CAD-style navigation: wheel zooms toward the cursor, left drag on the drawing or middle-button drag pans,
+    // double-click (or middle double-click) shows the whole drawing.
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      let dy = e.deltaY;
+      if (e.deltaMode === 1) dy *= 33; else if (e.deltaMode === 2) dy *= this.h;
+      const k = e.ctrlKey ? 0.01 : 0.0015; // ctrlKey: touchpad pinch
+      this.zoomAt(e.offsetX, e.offsetY, Math.min(2, Math.max(0.5, Math.exp(-dy * k))), true);
+    }, { passive: false });
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // no auto-scroll on middle button
+    canvas.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.button !== 1) return;
       canvas.setPointerCapture(e.pointerId);
-      if (this.regionMode) { const p = this.toWorld(e.offsetX, e.offsetY); drag = { region: true, p0: p }; this.region = [...p, ...p]; return; }
-      drag = { x: e.clientX, y: e.clientY, cx: this.cx, cy: this.cy, moved: false };
+      if (this.regionMode && e.button === 0) { const p = this.toWorld(e.offsetX, e.offsetY); drag = { region: true, p0: p }; this.region = [...p, ...p]; return; }
+      drag = { x: e.clientX, y: e.clientY, cx: this.cx, cy: this.cy, moved: false, middle: e.button === 1 };
+      if (drag.middle) canvas.classList.add('dragging');
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!drag) return;
       if (drag.region) { this.region = [...drag.p0, ...this.toWorld(e.offsetX, e.offsetY)]; this.draw(); return; }
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; canvas.classList.add('dragging'); }
-      if (drag.moved) { this.cx = drag.cx - dx / this.scale; this.cy = drag.cy + dy / this.scale; this.draw(); }
+      if (drag.moved) { this.cx = drag.cx - dx / this.scale; this.cy = drag.cy + dy / this.scale; this.clampCenter(); this.draw(true); }
     });
-    canvas.addEventListener('pointerup', (e) => {
+    const endDrag = (e) => {
       const d = drag; drag = null; canvas.classList.remove('dragging');
-      if (d?.region) {
+      if (!d) return;
+      if (d.region) {
         const b = normBox(this.region || [0, 0, 0, 0]);
         this.region = null; this.draw();
         if ((b[2] - b[0]) * this.scale > 8 && (b[3] - b[1]) * this.scale > 8) this.onRegion?.(b);
         return;
       }
-      if (d && !d.moved) this.click(e.offsetX, e.offsetY);
-    });
-    canvas.addEventListener('dblclick', (e) => this.zoomAt(e.offsetX, e.offsetY, 2));
+      if (d.moved) { this.draw(); return; } // full-quality paint once the drag ends
+      if (d.middle) {
+        const now = performance.now();
+        if (now - lastMiddleUp < 400) { this.fit(this.bounds); lastMiddleUp = 0; } else lastMiddleUp = now;
+        return;
+      }
+      if (e.type === 'pointerup') this.click(e.offsetX, e.offsetY);
+    };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('dblclick', () => this.fit(this.bounds));
+    canvas.title = 'Tekerlek: yakınlaştır / uzaklaştır · Sürükle (sol veya orta tuş): kaydır · Çift tıkla: tüm çizim';
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
   }
   resize() {
@@ -317,23 +339,43 @@ class Preview {
     if (!b) return;
     const [x0, y0, x1, y1] = b;
     const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6);
-    this.scale = Math.min(this.w / w, this.h / h) * (1 - 2 * pad);
+    this.scale = this.clampScale(Math.min(this.w / w, this.h / h) * (1 - 2 * pad));
     this.cx = (x0 + x1) / 2; this.cy = (y0 + y1) / 2;
+    this.clampCenter();
     this.draw();
+  }
+  // Zoom limits: out to a little past the whole drawing, in until the usual text is about 400 px tall.
+  scaleLimits() {
+    const [x0, y0, x1, y1] = this.bounds || [0, 0, 1, 1];
+    const fitS = Math.min(this.w / Math.max(x1 - x0, 1e-6), this.h / Math.max(y1 - y0, 1e-6));
+    const min = fitS * 0.6;
+    const max = Math.max(fitS * 8, 400 / (this.medianTextH || 1));
+    return [min, Math.min(max, fitS * 1e5)];
+  }
+  clampScale(s) { const [lo, hi] = this.scaleLimits(); return Math.min(Math.max(s, lo), hi); }
+  // keep the middle of the view over the drawing, so it can't be panned out of sight
+  clampCenter() {
+    if (!this.bounds) return;
+    const [x0, y0, x1, y1] = this.bounds;
+    this.cx = Math.min(Math.max(this.cx, x0), x1);
+    this.cy = Math.min(Math.max(this.cy, y0), y1);
   }
   toScreen(x, y) { return [(x - this.cx) * this.scale + this.w / 2, this.h / 2 - (y - this.cy) * this.scale]; }
   toWorld(sx, sy) { return [(sx - this.w / 2) / this.scale + this.cx, this.cy - (sy - this.h / 2) / this.scale]; }
-  zoomAt(sx, sy, f) {
+  zoomAt(sx, sy, f, interactive = false) {
     const [wx, wy] = this.toWorld(sx, sy);
-    this.scale = Math.min(Math.max(this.scale * f, 1e-6), 1e6);
+    const ns = this.clampScale(this.scale * f);
+    if (Math.abs(ns - this.scale) < this.scale * 1e-9) { this.draw(); return; } // at a limit: don't drift
+    this.scale = ns;
     this.cx = wx - (sx - this.w / 2) / this.scale;
     this.cy = wy + (sy - this.h / 2) / this.scale;
-    this.draw();
+    this.clampCenter();
+    this.draw(interactive);
   }
   focus(x, y, minScreenTextPx = 14) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const want = minScreenTextPx / (this.medianTextH || 1);
-    if (this.scale < want) this.scale = want;
+    if (this.scale < want) this.scale = this.clampScale(want);
     this.cx = x; this.cy = y; this.focusMark = [x, y]; this.draw();
   }
   click(sx, sy) {
@@ -347,11 +389,14 @@ class Preview {
     return {
       w: this.w, h: this.h, dpr: window.devicePixelRatio || 1, scale: this.scale, cx: this.cx, cy: this.cy,
       tables: (this.data?.tables || []).map((t) => ({ id: String(t.id), title: t.title, bbox: t.bbox, confidence: t.confidence, excluded: !!cur?.excluded.has(String(t.id)) })),
-      selTable: this.selTable, marks: this.marks, focusMark: this.focusMark, region: this.region,
+      selTable: this.selTable, marks: this.marks, focusMark: this.focusMark, region: this.region, interactive: !!this.interactive,
       guides: this.guides && { ...this.guides, cols: this.guides.cols.map((g) => ({ ...g, label: g.key ? KEY_LABEL[g.key] : '' })) },
     };
   }
-  draw() {
+  // interactive = part of a wheel zoom or drag: the worker may show a scaled copy of the last frame
+  // and paint in full once the movement stops
+  draw(interactive = false) {
+    this.interactive = interactive;
     if (this.pending) return;
     this.pending = true;
     requestAnimationFrame(() => {
