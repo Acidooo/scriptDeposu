@@ -262,7 +262,7 @@ export function potentials(rows, potentialRules = [], { colorHints } = {}) {
 // ---------- checks ----------
 // Cable types that usually carry no wire code (shielded, screened, bus, coax). Others can be added in the UI.
 // The UI can pass its own list as options.exemptTypes (glob like '*SHIELD*' or /regex/).
-export const DEFAULT_EXEMPT_TYPES = ['*SHIELD*', '*SHLD*', '*EKRAN*', '*(ST)*', '*LIYCY*', '*LIYY*', '*CY', '*CY-*', '*CAN*', '*TWIST*', '*KOAKS*', '*COAX*'];
+export const DEFAULT_EXEMPT_TYPES = ['*SHIELD*', '*SHLD*', '*EKRAN*', '*(ST)*', '*LIYCY*', '*LIYY*', '*CY', '*CY-*', '*CAN*', 'WKC*', '*TWIST*', '*KOAKS*', '*COAX*'];
 
 function exemptMatcher(list) {
   const res = (Array.isArray(list) ? list : DEFAULT_EXEMPT_TYPES).map((p) => ruleMatcher(p)).filter(Boolean);
