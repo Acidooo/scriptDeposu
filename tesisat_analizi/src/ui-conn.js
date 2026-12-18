@@ -1,0 +1,147 @@
+// Page helpers for connector descriptions and wire voltages (12V, 5V, GND...).
+// Descriptions: the parser's result.connectors, overridden by the user's own edits (localStorage per file name).
+// Voltages: checks.potentials() with the user's rules and colour hints (kept in localStorage for all files).
+
+const s = (v) => (v == null ? '' : String(v).trim());
+
+// ---------- connector descriptions ----------
+const DESC_PREFIX = 'harness.desc.';
+const store = () => { try { return globalThis.localStorage || null; } catch (e) { return null; } };
+
+export function loadUserDescriptions(fileName) {
+  try { const v = JSON.parse(store()?.getItem(DESC_PREFIX + fileName) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  catch (e) { return {}; }
+}
+export function saveUserDescriptions(fileName, map) {
+  try { store()?.setItem(DESC_PREFIX + fileName, JSON.stringify(map)); return true; } catch (e) { return false; }
+}
+
+const SRC_LABEL = { legend: 'çizimdeki liste', block: 'çizim bloğu', text: 'çizim etiketi', nearby: 'çizim (yakın yazı)', label: 'çizim', none: '' };
+
+/** Description of one node (name as in the wire list, e.g. "M/CN12"). */
+export function describe(name, userMap, connectors) {
+  const c = connectors?.[name] || null;
+  if (userMap && Object.prototype.hasOwnProperty.call(userMap, name)) {
+    return { description: s(userMap[name]), source: 'elle', sourceLabel: 'elle girildi', x: c?.x ?? null, y: c?.y ?? null, conn: c };
+  }
+  if (!c) return { description: '', source: '', sourceLabel: '', x: null, y: null, conn: null };
+  return { description: s(c.description), source: c.source || '', sourceLabel: SRC_LABEL[c.source] ?? s(c.source),
+    x: c.x ?? null, y: c.y ?? null, conn: c, unsure: (c.confidence ?? 1) < 0.6 || !!c.ambiguous };
+}
+
+// ---------- voltage rules ----------
+const RULES_KEY = 'harness.potentialRules.v2';
+export const FIELD_LABEL = { address: 'Adres', code: 'Kablo kodu', color: 'Renk' };
+const FALLBACK_HINTS = [{ color: 'R', potential: '12V' }, { color: 'BL', potential: 'GND' }];
+
+/** Rules as the panel shows them: [{ kind:'rule'|'hint', field, pattern, potential, enabled }] */
+export function defaultRules(defaultHints) {
+  const hints = Array.isArray(defaultHints) && defaultHints.length ? defaultHints : FALLBACK_HINTS;
+  return hints.map((h) => ({ kind: 'hint', field: 'color', pattern: s(h.color), potential: s(h.potential), enabled: true }));
+}
+export function loadRules(defaultHints) {
+  try {
+    const v = JSON.parse(store()?.getItem(RULES_KEY) || 'null');
+    if (Array.isArray(v)) return v.filter((r) => r && FIELD_LABEL[r.field]).map((r) => ({ kind: r.kind === 'hint' ? 'hint' : 'rule', field: r.field,
+      pattern: s(r.pattern), potential: s(r.potential), enabled: r.enabled !== false }));
+  } catch (e) { /* use defaults */ }
+  return defaultRules(defaultHints);
+}
+export function saveRules(rules) {
+  try { store()?.setItem(RULES_KEY, JSON.stringify(rules)); return true; } catch (e) { return false; }
+}
+
+/** Options for checks.js: { potentialRules, colorHints } (colorHints false = no colour hints). */
+export function checkOptions(rules) {
+  const on = (rules || []).filter((r) => r.enabled !== false && s(r.pattern) && s(r.potential));
+  const hints = on.filter((r) => r.kind === 'hint').map((r) => ({ color: r.pattern, potential: r.potential }));
+  return {
+    potentialRules: on.filter((r) => r.kind !== 'hint').map(({ field, pattern, potential }) => ({ field, pattern, potential })),
+    colorHints: hints.length ? hints : false,
+  };
+}
+
+/** Glob (* any, ? one char) or /regex/, case-insensitive, like checks.js. Hints match the whole colour. */
+export function ruleMatcher(pattern) {
+  const p = s(pattern);
+  if (!p) return null;
+  const re = p.match(/^\/(.+)\/([a-z]*)$/);
+  if (re) { try { return new RegExp(re[1], re[2].includes('i') ? re[2] : re[2] + 'i'); } catch (e) { return null; } }
+  const escd = p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+  return new RegExp(`^${escd}$`, 'i');
+}
+
+/** Rows each rule matches (for the panel). null = pattern can't be read. */
+export function ruleCounts(rows, rules) {
+  return (rules || []).map((ru) => {
+    const re = ru.kind === 'hint' ? new RegExp(`^${s(ru.pattern).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*')}$`, 'i') : ruleMatcher(ru.pattern);
+    if (!re || !s(ru.pattern)) return null;
+    let n = 0;
+    for (const r of rows || []) {
+      if (ru.field === 'address' ? re.test(s(r.from)) || re.test(s(r.to)) : re.test(s(r[ru.field]))) n++;
+    }
+    return n;
+  });
+}
+
+// ---------- voltage per wire ----------
+const WHY_ORDER = { rule: 0, terminal: 1, code: 2, color: 3 };
+export const WHY_LABEL = { rule: 'kural', terminal: 'şase (T)', code: 'kablo kodu', color: 'renk ipucu' };
+export const WHY_SHORT = { rule: 'kural', terminal: 'T', code: 'kod', color: 'renk' };
+
+/**
+ * From checks.potentials() output to per-row and per-address info.
+ * Info = { label, potential, potentials, why, weak, conflict, title, netId }
+ */
+export function potentialIndex(pot, rows, rowKey) {
+  const byRow = new Map(), byAddress = new Map();
+  if (!pot?.nets) return { byRow, byAddress };
+  const info = new Map();
+  for (const n of pot.nets) {
+    const srcs = (n.sources || []).slice().sort((a, b) => (WHY_ORDER[a.why] ?? 9) - (WHY_ORDER[b.why] ?? 9));
+    if (!n.potential && !(n.potentials || []).length) continue;
+    const conflict = !!n.conflict;
+    const label = conflict ? n.potentials.join(' / ') : n.potential;
+    if (!label) continue;
+    const why = srcs[0]?.why || '';
+    info.set(n.id, { label, potential: n.potential, potentials: n.potentials || [], why, weak: !!n.weak, conflict, netId: n.id,
+      title: srcs.map((x) => `${x.potential}: ${x.detail} (${WHY_LABEL[x.why] || x.why})`).join('\n') +
+        (n.weak ? '\nSadece kablo rengine göre tahmin.' : '') + (conflict ? '\nAynı hatta iki farklı gerilim: kısa devre olabilir.' : '') });
+  }
+  const netOf = (r) => pot.byAddress?.[s(r.from)] ?? pot.byAddress?.[s(r.to)];
+  for (const r of rows || []) { const i = info.get(netOf(r)); if (i) byRow.set(rowKey(r), i); }
+  for (const [a, id] of Object.entries(pot.byAddress || {})) { const i = info.get(id); if (i) byAddress.set(a, i); }
+  return { byRow, byAddress };
+}
+
+/** CSS class for a voltage label. */
+export function potClass(info) {
+  if (!info) return '';
+  if (info.conflict) return 'pot pot-bad';
+  const t = s(info.potential).toUpperCase();
+  const base = t === 'GND' ? 'pot-gnd' : t === 'BAT+' || /^(12|13(\.\d+)?|14|24|28|48)V$/.test(t) ? 'pot-hi'
+    : /^(1\.8|3\.3|5|10)V$/.test(t) ? 'pot-lo' : t === 'KONTAK' || t === 'MARS' ? 'pot-sw' : 'pot-other';
+  return `pot ${base}${info.weak ? ' weak' : ''}`;
+}
+
+/** Short text for a cell: "12V", "GND ·T", "12V ·renk". */
+export function potText(info) {
+  if (!info) return '';
+  return info.conflict ? `${info.label} !` : info.label;
+}
+
+// ---------- cable types that need no wire code ----------
+const EXEMPT_KEY = 'harness.exemptTypes';
+export function loadExempt(defaults) {
+  try { const v = JSON.parse(store()?.getItem(EXEMPT_KEY) || 'null'); if (Array.isArray(v)) return v.map(s).filter(Boolean); } catch (e) { /* defaults */ }
+  return Array.isArray(defaults) ? defaults.slice() : [];
+}
+export function saveExempt(list) {
+  try { store()?.setItem(EXEMPT_KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
+}
+export function resetExempt() { try { store()?.removeItem(EXEMPT_KEY); } catch (e) { /* ignore */ } }
+
+// wires to a splice or T point need no wire code (checks.js option exemptJoints, default on)
+const JOINTS_KEY = 'harness.exemptJoints';
+export function loadExemptJoints() { try { return store()?.getItem(JOINTS_KEY) !== '0'; } catch (e) { return true; } }
+export function saveExemptJoints(on) { try { store()?.setItem(JOINTS_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ } }

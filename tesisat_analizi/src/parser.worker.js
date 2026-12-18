@@ -8,7 +8,7 @@ const docs = new Map(); // docId -> full result (with hidden _internal)
 
 function plain(result) {
   // structured clone drops the hidden _internal field; send only the public fields
-  return { tables: result.tables, texts: result.texts, lines: result.lines, warnings: result.warnings, space: result.space };
+  return { tables: result.tables, texts: result.texts, lines: result.lines, warnings: result.warnings, space: result.space, connectors: result.connectors };
 }
 
 self.onmessage = async (ev) => {
@@ -30,12 +30,12 @@ self.onmessage = async (ev) => {
       const result = docs.get(msg.docId);
       if (!result) throw new Error('Dosya bellekte yok, yeniden yükleyin.');
       const table = rebuildTable(result, msg.tableId, msg.columns);
-      reply({ type: 'table', docId: msg.docId, table });
+      reply({ type: 'table', docId: msg.docId, table, connectors: result.connectors });
     } else if (type === 'region') {
       const result = docs.get(msg.docId);
       if (!result) throw new Error('Dosya bellekte yok, yeniden yükleyin.');
       const table = tableFromRegion(result, msg.bbox, msg.columns, msg.title);
-      reply({ type: 'table', docId: msg.docId, table });
+      reply({ type: 'table', docId: msg.docId, table, connectors: result.connectors });
     } else if (type === 'release') {
       docs.delete(msg.docId);
       reply({ type: 'released', docId: msg.docId });

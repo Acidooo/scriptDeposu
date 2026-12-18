@@ -77,7 +77,26 @@
   .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--sel-bg); border-radius: 12px; padding: 2px 4px 2px 10px; }
   .chip button { border: none; background: none; padding: 0 6px; }
   .sevdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
-  .sevdot.error { background: var(--err); } .sevdot.warn { background: var(--warn); }
+  .sevdot.error { background: var(--err); } .sevdot.warn { background: var(--warn); } .sevdot.info { background: #4f86d9; }
+  table.grid tr.info td { background: #edf4ff; }
+  .pot { display: inline-block; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 17px; border: 1px solid transparent; }
+  .pot-gnd { background: #2b2f36; color: #fff; } .pot-hi { background: #d1242f; color: #fff; } .pot-lo { background: #e57a00; color: #fff; }
+  .pot-sw { background: #8250df; color: #fff; } .pot-other { background: #1f6feb; color: #fff; }
+  .pot.weak { background: #fff; border-style: dashed; }
+  .pot-gnd.weak { color: #2b2f36; border-color: #2b2f36; } .pot-hi.weak { color: #d1242f; border-color: #d1242f; }
+  .pot-lo.weak { color: #e57a00; border-color: #e57a00; } .pot-sw.weak { color: #8250df; border-color: #8250df; } .pot-other.weak { color: #1f6feb; border-color: #1f6feb; }
+  .pot-bad { background: var(--err-bg); color: var(--err); border-color: var(--err); }
+  .why { color: var(--muted); font-size: 10px; }
+  .desc-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); margin-left: 4px; vertical-align: 2px; }
+  .pinchip.p-pot-gnd { box-shadow: inset 0 -3px #2b2f36; } .pinchip.p-pot-hi { box-shadow: inset 0 -3px #d1242f; } .pinchip.p-pot-lo { box-shadow: inset 0 -3px #e57a00; }
+  .pinchip.p-pot-sw { box-shadow: inset 0 -3px #8250df; } .pinchip.p-pot-other { box-shadow: inset 0 -3px #1f6feb; } .pinchip.p-pot-bad { box-shadow: inset 0 -3px var(--err); }
+  button.mini { padding: 0 6px; font-size: 11px; border-radius: 4px; }
+  button.link { border: none; background: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
+  button.link:hover { text-decoration: underline; }
+  .desc.unsure { font-style: italic; color: var(--muted); } .desc.mine { color: #0a5c2b; }
+  input.descEdit { width: 100%; min-width: 160px; }
+  #rulesTable td, #rulesTable th { white-space: nowrap; }
+  #exemptText { width: 100%; height: 110px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 
   .cards { padding: 8px; display: grid; gap: 8px; }
   .card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
@@ -151,9 +170,10 @@
 
     <div class="pane active" id="pane-pins">
       <div class="toolbar">
-        <input id="search" type="text" placeholder="Ara (adres, renk, kod…)" style="flex:1;min-width:160px">
+        <input id="search" type="text" placeholder="Ara (adres, renk, kod, gerilim, konnektör açıklaması…)" style="flex:1;min-width:160px">
         <select id="tableFilter"><option value="">Tüm tablolar</option></select>
         <label><input type="checkbox" id="onlyIssues"> Sadece sorunlu</label>
+        <button id="rulesBtn" title="12V / 5V / GND kurallarını ve renk ipuçlarını düzenle">Gerilim kuralları</button>
         <span id="issueChip"></span>
       </div>
       <div class="scroll" id="pinScroll"><table class="grid" id="pinTable"></table></div>
@@ -172,6 +192,7 @@
       <div class="toolbar">
         <label><input type="checkbox" id="showErr" checked> Hatalar</label>
         <label><input type="checkbox" id="showWarn" checked> Uyarılar</label>
+        <label title="Kodsuz kablo, gerilimi bilinmeyen pin gibi bilgi notları"><input type="checkbox" id="showInfo"> Bilgi <span class="muted" id="infoCount"></span></label>
         <select id="ruleFilter"><option value="">Tüm kurallar</option></select>
         <span class="muted" id="checksSource"></span>
       </div>
@@ -179,7 +200,11 @@
     </div>
 
     <div class="pane" id="pane-summary">
-      <div class="toolbar"><input id="sumSearch" type="text" placeholder="Konnektör ara" style="flex:1"><label><input type="checkbox" id="sumOnlyGaps"> Sadece boş pini olanlar</label></div>
+      <div class="toolbar"><input id="sumSearch" type="text" placeholder="CN no veya açıklama ara (Enter: çizimde göster)" style="flex:1;min-width:180px">
+        <label><input type="checkbox" id="sumOnlyGaps"> Boş pini olanlar</label>
+        <label><input type="checkbox" id="sumOnlyNoDesc"> Açıklaması olmayanlar</label>
+        <button id="sumRulesBtn">Gerilim kuralları</button></div>
+      <div class="toolbar muted" id="sumInfo" style="padding:4px 8px"></div>
       <div class="scroll" id="summaryBox"></div>
     </div>
   </aside>
@@ -200,6 +225,30 @@
     <button id="mapApply" class="primary">Uygula</button>
   </div>
 </dialog>
+
+<dialog id="rulesDlg">
+  <div class="dlgHead">
+    <h3>Gerilim kuralları</h3>
+    <div class="muted">Bir kablo bir kurala uyunca bağlı olduğu bütün hat o gerilimi alır. Şase terminalleri (…/T200) GND, kablo kodundaki 12V / 5V / GND yazıları kendiliğinden okunur.
+      Renk ipucu zayıftır: sadece başka bilgisi olmayan hatlara uygulanır, kısa devre hatası vermez, uymayan renkleri uyarı olarak gösterir.
+      Desen: * herhangi metin, ? tek harf (ör. adres <b>*/T*</b>, kod <b>12V*</b>, renk <b>R</b>).</div>
+  </div>
+  <div class="dlgBody"><table class="grid" id="rulesTable"></table>
+    <h4 style="margin:14px 0 4px">Kablo kodu gerekmeyen kablo tipleri</h4>
+    <div class="muted" style="margin-bottom:4px">Bu tiplerde kablo kodu boşsa uyarı verilmez. Her satıra bir desen.</div>
+    <label style="display:block;margin-bottom:6px"><input type="checkbox" id="exemptJoints" checked> Ek (splice) ya da şase (T) noktasına giden kablolarda kod arama</label>
+    <textarea id="exemptText"></textarea>
+    <button id="exemptReset" class="mini">Varsayılan listeye dön</button>
+  </div>
+  <div class="dlgFoot">
+    <button id="rulesAdd">Kural ekle</button>
+    <button id="rulesReset" title="Kuralları silip varsayılan renk ipuçlarına döner">Varsayılana dön</button>
+    <span class="spacer"></span>
+    <span class="muted">Değişiklikler hemen uygulanır ve bu tarayıcıda saklanır.</span>
+    <button id="rulesClose" class="primary">Kapat</button>
+  </div>
+</dialog>
+<datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
 <script type="module" src="./src/ui.js"></script>
 </body>

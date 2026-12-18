@@ -153,6 +153,7 @@ export async function rebuildTable(result, tableId, columns) {
   const m = await call(r.slot, { type: 'rebuild', docId: r.docId, tableId, columns: columns.map(c => ({ key: c.key, header: c.header, x: c.x })) });
   const idx = result.tables.findIndex(t => t.id === tableId);
   if (idx >= 0) result.tables[idx] = m.table;
+  if (m.connectors) result.connectors = m.connectors;
   return m.table;
 }
 
@@ -162,6 +163,7 @@ export async function tableFromRegion(result, bbox, columns, title) {
   if (!r) return (await mainThreadParser()).tableFromRegion(result, bbox, columns, title);
   const m = await call(r.slot, { type: 'region', docId: r.docId, bbox, columns: columns.map(c => ({ key: c.key, header: c.header, x: c.x })), title });
   result.tables.push(m.table);
+  if (m.connectors) result.connectors = m.connectors;
   return m.table;
 }
 

@@ -219,8 +219,15 @@ export function buildXlsx(sheets) {
 }
 
 // ---------- Harness workbook ----------
-const ROW_HEAD = ['1. Adres', '2. Adres', 'Renk', 'Kesit', 'Kablo tipi', 'Kablo kodu', 'Twisted', 'Not'];
-const rowCells = (r) => [r.from, r.to, r.color, r.size, r.type, r.code, r.twisted ? 'Evet' : '', r.note];
+const ROW_HEAD = ['1. Adres', '2. Adres', 'Renk', 'Kesit', 'Kablo tipi', 'Kablo kodu', 'Gerilim', 'Gerilim kaynağı', 'Twisted', 'Not', '1. Adres açıklaması', '2. Adres açıklaması'];
+const potCell = (i) => (!i ? '' : i.conflict ? `${i.label} (çakışma)` : i.label);
+const whyCell = (i) => (!i ? '' : i.conflict ? 'kısa devre olabilir' : i.why || '');
+function rowCellsFn(doc) {
+  const pot = new Map(doc.potByRow || []);
+  const desc = doc.descByNode || {}, node = doc.nodeOfAddress || {};
+  const dOf = (a) => (a ? desc[node[a] || a] || '' : '');
+  return (r) => { const i = pot.get(doc.rowKey(r)); return [r.from, r.to, r.color, r.size, r.type, r.code, potCell(i), whyCell(i), r.twisted ? 'Evet' : '', r.note, dOf(r.from), dOf(r.to)]; };
+}
 
 /**
  * Builds the workbook for one harness.
@@ -228,9 +235,10 @@ const rowCells = (r) => [r.from, r.to, r.color, r.size, r.type, r.code, r.twiste
  */
 export function harnessSheets(doc) {
   const sev = (r) => doc.issueIndex.get(doc.rowKey(r));
-  const styleOf = (r) => { const i = sev(r); return !i ? 0 : i.severity === 'error' ? STYLE.error : STYLE.warn; };
+  const styleOf = (r) => { const i = sev(r); return !i ? 0 : i.severity === 'error' ? STYLE.error : i.severity === 'info' ? 0 : STYLE.warn; };
   const msg = (r) => (sev(r)?.messages || []).join(' | ');
   const tableTitle = new Map(doc.tables.map((t) => [String(t.id), t.title || String(t.id)]));
+  const rowCells = rowCellsFn(doc);
 
   const sheets = [];
   const all = [['Tablo', 'Satır', ...ROW_HEAD, 'Sorun']];
@@ -253,13 +261,13 @@ export function harnessSheets(doc) {
   const ch = [['Önem', 'Kural', 'Mesaj', 'Satırlar']];
   const chStyles = [0];
   for (const i of doc.issues) {
-    ch.push([i.severity === 'error' ? 'Hata' : 'Uyarı', i.rule || '', i.message || '',
+    ch.push([{ error: 'Hata', info: 'Bilgi' }[i.severity] || 'Uyarı', i.rule || '', i.message || '',
       (i.rowRefs || []).map((ref) => `${tableTitle.get(String(ref.tableId)) || ref.tableId}#${ref.rowIndex}`).join(', ')]);
-    chStyles.push(i.severity === 'error' ? STYLE.error : STYLE.warn);
+    chStyles.push(i.severity === 'error' ? STYLE.error : i.severity === 'info' ? 0 : STYLE.warn);
   }
   sheets.push({ name: 'Kontroller', rows: ch, rowStyles: chStyles });
 
-  const sum = summaryRows(doc.summary);
+  const sum = summaryRows(doc.summary, doc);
   if (sum) sheets.push({ name: 'Konnektörler', rows: sum });
   return sheets;
 }
@@ -268,12 +276,20 @@ function num(v) { const n = Number(v); return v !== '' && v != null && Number.is
 
 // Turns whatever summary() returns into a header + rows table.
 const KIND_TR = { connector: 'Konnektör', splice: 'Ek (splice)', terminal: 'Terminal', node: 'Nokta' };
-export function summaryRows(summary) {
+export function summaryRows(summary, extra = null) {
   if (!summary) return null;
   // shape from checks.summary(): { name, kind, pins:[{pin,rowRefs}], pinCount, wireCount, maxPin, missingPins }
   if (Array.isArray(summary) && summary.length && summary[0] && 'name' in summary[0] && Array.isArray(summary[0].pins)) {
-    return [['Ad', 'Tür', 'Kablo sayısı', 'Pin sayısı', 'Kullanılan pinler', 'En büyük pin', 'Boş pinler', 'Birden fazla kablolu pinler'],
-      ...summary.map((n) => [n.name, KIND_TR[n.kind] || n.kind || '', n.wireCount ?? '', n.pinCount ?? (n.pins || []).length,
+    const desc = extra?.descByNode || {};
+    const potRow = new Map(extra?.potByRow || []), potAddr = new Map(extra?.potByAddress || []);
+    const key = (ref) => `${ref.tableId}\u0001${ref.rowIndex}`;
+    const pinPot = (p) => { const ref = (p.rowRefs || [])[0]; return ref ? potRow.get(key(ref)) : null; };
+    const potOf = (n) => {
+      if (!(n.pins || []).length) { const i = potAddr.get(n.name); return i ? potCell(i) + (i.weak && !i.conflict ? ' (renk)' : '') : ''; }
+      return (n.pins || []).map((p) => { const i = pinPot(p); return i ? `${p.pin}: ${potCell(i)}${i.weak && !i.conflict ? ' (renk)' : ''}` : ''; }).filter(Boolean).join(', ');
+    };
+    return [['Ad', 'Açıklama', 'Tür', 'Gerilim', 'Kablo sayısı', 'Pin sayısı', 'Kullanılan pinler', 'En büyük pin', 'Boş pinler', 'Birden fazla kablolu pinler'],
+      ...summary.map((n) => [n.name, desc[n.name] || '', KIND_TR[n.kind] || n.kind || '', potOf(n), n.wireCount ?? '', n.pinCount ?? (n.pins || []).length,
         (n.pins || []).map((p) => p.pin).join(', '), n.maxPin ?? '', (n.missingPins || []).join(', '),
         (n.pins || []).filter((p) => (p.rowRefs || []).length > 1).map((p) => p.pin).join(', ')])];
   }
