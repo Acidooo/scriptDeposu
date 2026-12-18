@@ -128,11 +128,26 @@ function detectKind(bytes, name) {
 // ---------------------------------------------------------------- DWG via LibreDWG
 
 let libPromise = null;
+
+// Entity types the parser uses (LibreDWG fixed type numbers). Everything else (hatches, dimensions,
+// solids, images, splines…) is skipped before LibreDWG converts it to JS, which saves time and memory.
+const NEEDED_TYPES = new Set([1 /* TEXT */, 2 /* ATTRIB */, 6 /* SEQEND */, 7 /* INSERT */, 8 /* MINSERT */,
+  10 /* VERTEX_2D */, 11 /* VERTEX_3D */, 15 /* POLYLINE_2D */, 16 /* POLYLINE_3D */, 19 /* LINE */,
+  44 /* MTEXT */, 77 /* LWPOLYLINE */, 722 /* TABLE */]);
+function keepOnlyNeededEntities(lib) {
+  const orig = lib.dwg_object_to_entity && lib.dwg_object_to_entity.bind(lib);
+  if (!orig || typeof lib.dwg_object_get_fixedtype !== 'function') return;
+  lib.dwg_object_to_entity = (ptr) => (NEEDED_TYPES.has(lib.dwg_object_get_fixedtype(ptr)) ? orig(ptr) : 0);
+}
+
+/** Loads and compiles the DWG reader ahead of time (call early, e.g. in a worker on page load). */
+export async function preloadDwgReader() { await getLibreDwg(); }
 async function getLibreDwg() {
   if (!libPromise) {
     libPromise = (async () => {
       const mod = await import(LIBREDWG_URL);
       const lib = await mod.LibreDwg.create();
+      keepOnlyNeededEntities(lib);
       return { mod, lib };
     })();
     libPromise.catch(() => { libPromise = null; });
