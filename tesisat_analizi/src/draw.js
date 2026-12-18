@@ -29,10 +29,12 @@ export function paint(ctx, scene, v) {
 
   // lines
   const L = scene.lines;
+  const tiny = 0.33 / s;
   ctx.strokeStyle = '#8a94a3'; ctx.lineWidth = 0.6; ctx.beginPath();
   for (let i = 0; i < L.length; i += 4) {
     const x0 = L[i], y0 = L[i + 1], x1 = L[i + 2], y1 = L[i + 3];
     if ((x0 > x1 ? x0 : x1) < vx0 || (x0 < x1 ? x0 : x1) > vx1 || (y0 > y1 ? y0 : y1) < vy0 || (y0 < y1 ? y0 : y1) > vy1) continue;
+    if (Math.abs(x1 - x0) < tiny && Math.abs(y1 - y0) < tiny) continue; // shorter than a third of a pixel
     ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x1), Y(y1));
   }
   ctx.stroke();
