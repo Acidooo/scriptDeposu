@@ -41,6 +41,7 @@
   .jobs .job.err { color: var(--err); } .jobs .job.err::before { display: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
   #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #empty[hidden] { display: none; }
   .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 40px 48px; text-align: center; background: #fafbfc; max-width: 460px; }
   .drop h2 { margin: 0 0 6px; font-size: 17px; }
   .drop p { margin: 4px 0 14px; color: var(--muted); }
