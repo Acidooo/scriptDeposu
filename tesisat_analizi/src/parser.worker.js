@@ -2,7 +2,7 @@
 // Start it with: new Worker(new URL('./parser.worker.js', import.meta.url), { type: 'module' })
 // Message shape is documented in CONTRACT.md ("Worker protocol"). Each worker can hold several
 // parsed files (docs) so that rebuildTable / tableFromRegion can run later without re-parsing.
-import { parseFile, rebuildTable, tableFromRegion } from './parser.js';
+import { parseFile, rebuildTable, tableFromRegion, preloadDwgReader } from './parser.js';
 
 const docs = new Map(); // docId -> full result (with hidden _internal)
 
@@ -16,7 +16,10 @@ self.onmessage = async (ev) => {
   const { id, type } = msg;
   const reply = (body) => self.postMessage({ id, ...body });
   try {
-    if (type === 'parse') {
+    if (type === 'warm') {
+      await preloadDwgReader();
+      reply({ type: 'warmed' });
+    } else if (type === 'parse') {
       const t0 = performance.now();
       const result = await parseFile(msg.buffer, msg.fileName || '', {
         onProgress: (message) => reply({ type: 'progress', message }),

@@ -16,8 +16,28 @@ const WORKER_URL = new URL('./parser.worker.js', import.meta.url);
 const MAX_WORKERS = 6;
 
 export function poolSize() {
-  const n = (globalThis.navigator && navigator.hardwareConcurrency) || 2;
-  return Math.max(1, Math.min(MAX_WORKERS, n - 1));
+  const nav = globalThis.navigator || {};
+  const cores = nav.hardwareConcurrency || 2;
+  let n = Math.max(1, Math.min(MAX_WORKERS, cores - 1));
+  // each worker holding the DWG reader can use a few hundred MB, so low-memory PCs get fewer workers
+  const mem = nav.deviceMemory; // Chrome only, in GB (0.25…8); undefined elsewhere
+  if (mem && mem <= 2) n = 1; else if (mem && mem <= 4) n = Math.min(n, 2);
+  return n;
+}
+
+/**
+ * Starts one worker and loads the DWG reader in it, so the first DWG opens faster.
+ * Called automatically when this module is imported in a page; safe to call again.
+ */
+let warmed = null;
+export function warmUp() {
+  if (warmed || !canUseWorkers()) return warmed || Promise.resolve(false);
+  const slot = workers.find(s => !s.busy) || spawn();
+  slot.busy = true;
+  warmed = call(slot, { type: 'warm' })
+    .then(() => { slot.started = true; return true; }, () => false)
+    .finally(() => { slot.busy = false; pump(); });
+  return warmed;
 }
 
 let seq = 0;
@@ -151,4 +171,10 @@ export async function releaseFile(result) {
   if (!r || !workers.includes(r.slot)) return;
   await call(r.slot, { type: 'release', docId: r.docId });
   r.slot.docs.delete(r.docId);
+}
+
+// warm one worker when the page is idle
+if (globalThis.document) {
+  const go = () => { try { warmUp(); } catch (e) { /* workers unavailable: parse falls back */ } };
+  if (globalThis.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 500);
 }
