@@ -33,8 +33,8 @@
 // (new Worker('src/checks.js', { type: 'module' })) and in Node.
 //
 // Row = { tableId, rowIndex, from, to, color, size, type, code, twisted, note, x, y }
-// Address shapes: M/CN5/1, C-M/CN1/10, M/CN/RA/1/8, M/CN7/C (pin = last part),
-// M/S3 (splice), M/T20 (terminal), M/CN9 (connector with no pin given).
+// Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
+// A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
@@ -143,7 +143,7 @@ export function nets(rows) {
 
 
 // ---------- net potentials (12V, 5V, GND...) ----------
-// Sources, strongest first: the user's rules, chassis terminals (M/T200 = GND), voltage labels in wire codes.
+// Sources, strongest first: the user's rules, chassis terminals (A/T9 = GND), voltage labels in wire codes.
 // Plain numbers are never read as voltages, because wire codes are usually numbers: DIN terminal names
 // count only with a prefix (KL30, Kl.15, CL31).
 const GND_WORDS = new Set(['GND', 'GROUND', 'SASE', 'SAS', 'CHASSIS', 'EARTH', 'MASSE', 'MASS', 'PE', '0V', 'B-', '-B', 'BAT-', 'AGND', 'DGND', 'PGND']);
@@ -193,7 +193,7 @@ function compileRules(rules) {
     .filter((r) => r.re);
 }
 
-// The user's drawings: red is mostly 12V, black (written BL, not blue) mostly GND. A hint, not a fact.
+// Default colour hints: red mostly 12V, black (written BL here, not blue) mostly GND. A hint, not a fact.
 export const DEFAULT_COLOR_HINTS = [
   { color: 'R', potential: '12V' }, { color: 'KIRMIZI', potential: '12V' }, { color: 'RED', potential: '12V' },
   { color: 'BL', potential: 'GND' }, { color: 'SIYAH', potential: 'GND' }, { color: 'BLACK', potential: 'GND' },
@@ -260,8 +260,7 @@ export function potentials(rows, potentialRules = [], { colorHints } = {}) {
 }
 
 // ---------- checks ----------
-// Cables that usually carry no wire code (shielded, multi-core, special). Common shielded and
-// multi-core cable type names.
+// Cable types that usually carry no wire code (shielded, screened, bus, coax). Others can be added in the UI.
 // The UI can pass its own list as options.exemptTypes (glob like '*SHIELD*' or /regex/).
 export const DEFAULT_EXEMPT_TYPES = ['*SHIELD*', '*SHLD*', '*EKRAN*', '*(ST)*', '*LIYCY*', '*LIYY*', '*CY', '*CY-*', '*CAN*', '*TWIST*', '*KOAKS*', '*COAX*'];
 
@@ -273,7 +272,7 @@ function exemptMatcher(list) {
 export function runChecks(rows, options = {}) {
   rows = usable(rows);
   const exempt = exemptMatcher(options.exemptTypes);
-  const exemptJoints = options.exemptJoints !== false;   // wires to a splice or T point need no code (user's drawings)
+  const exemptJoints = options.exemptJoints !== false;   // wires to a splice or T point need no code
   const issues = [];
   const push = (severity, rule, message, rs) => issues.push({ severity, rule, message, rowRefs: rs.map(ref) });
 
