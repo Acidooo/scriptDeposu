@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tesisat Analizi – Pin listesi</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #fff; --line: #d9dde3; --text: #1d232b; --muted: #6b7480;
+    --accent: #1f6feb; --ok: #1a7f37; --warn: #b7791f; --err: #cf222e;
+    --err-bg: #fde8e8; --warn-bg: #fff6d6; --sel-bg: #dbe9ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg);
+         display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  button, select, input[type=text], input[type=number] { font: inherit; }
+  button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  select, input[type=text], input[type=number] { border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: #fff; }
+  .spacer { flex: 1; }
+  .muted { color: var(--muted); }
+  #status { color: var(--muted); max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status.err { color: var(--err); }
+
+  main { display: grid; grid-template-columns: minmax(300px, 1fr) 6px minmax(420px, var(--right, 52%)); min-height: 0; }
+  #splitter { cursor: col-resize; background: var(--line); }
+  #previewWrap { position: relative; min-height: 0; overflow: hidden; background: #fff; }
+  #preview { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #preview.dragging { cursor: grabbing; }
+  .previewTools { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; }
+  .previewTools button { padding: 3px 8px; background: rgba(255,255,255,.92); }
+  .legend { position: absolute; bottom: 8px; left: 8px; background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+  .legend span { display: inline-block; width: 12px; height: 3px; vertical-align: middle; margin: 0 4px 0 8px; }
+  .jobs { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,.95); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; max-width: 360px; z-index: 5; }
+  .jobs .job::before { content: ''; display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; margin-right: 6px; vertical-align: -1px; animation: spin .8s linear infinite; }
+  .jobs .job.err { color: var(--err); } .jobs .job.err::before { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 40px 48px; text-align: center; background: #fafbfc; max-width: 460px; }
+  .drop h2 { margin: 0 0 6px; font-size: 17px; }
+  .drop p { margin: 4px 0 14px; color: var(--muted); }
+  #dropOverlay { position: fixed; inset: 0; background: rgba(31,111,235,.12); border: 3px dashed var(--accent); display: none; align-items: center; justify-content: center; font-size: 20px; color: var(--accent); z-index: 50; pointer-events: none; }
+  body.dragover #dropOverlay { display: flex; }
+
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 8px; }
+  .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 9px 12px; }
+  .tabs button.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .badge { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 9px; background: #eef0f3; color: var(--text); font-size: 11px; text-align: center; margin-left: 4px; }
+  .badge.err { background: var(--err); color: #fff; }
+  .badge.warn { background: var(--warn); color: #fff; }
+  .badge.ok { background: var(--ok); color: #fff; }
+  .pane { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .pane.active { display: flex; }
+  .toolbar { display: flex; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .scroll { flex: 1; overflow: auto; min-height: 0; }
+
+  table.grid { border-collapse: collapse; width: 100%; font-size: 12px; }
+  table.grid th { position: sticky; top: 0; background: #f0f2f5; text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; z-index: 1; }
+  table.grid th .arrow { color: var(--accent); }
+  table.grid td { padding: 3px 6px; border-bottom: 1px solid #eef0f3; white-space: nowrap; }
+  #pinTable { table-layout: fixed; }
+  #pinTable td { height: 22px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
+  #pinTable tr.spacer td { padding: 0; border: 0; height: auto; }
+  #pinTable tr.spacer:hover td { background: none; }
+  table.grid tr.err td { background: var(--err-bg); }
+  table.grid tr.warn td { background: var(--warn-bg); }
+  table.grid tbody tr:hover td { background: #eef4ff; }
+  table.grid tr.sel td { background: var(--sel-bg) !important; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--sel-bg); border-radius: 12px; padding: 2px 4px 2px 10px; }
+  .chip button { border: none; background: none; padding: 0 6px; }
+  .sevdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  .sevdot.error { background: var(--err); } .sevdot.warn { background: var(--warn); }
+
+  .cards { padding: 8px; display: grid; gap: 8px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .card.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .card.low { border-left: 4px solid var(--warn); }
+  .card .row1 { display: flex; align-items: center; gap: 8px; }
+  .card .title { font-weight: 600; flex: 1; }
+  .card .meta { color: var(--muted); font-size: 12px; margin: 4px 0 6px; }
+  .card .actions { display: flex; gap: 6px; }
+
+  .issue { padding: 7px 10px; border-bottom: 1px solid #eef0f3; cursor: pointer; }
+  .issue:hover { background: #f5f8ff; }
+  .issue.sel { background: var(--sel-bg); }
+  .issue .rule { color: var(--muted); font-size: 11px; }
+  .note { margin: 8px; padding: 8px 10px; border-radius: 6px; background: var(--warn-bg); font-size: 12px; }
+  .note.info { background: #eef4ff; }
+
+  dialog { border: 1px solid var(--line); border-radius: 10px; padding: 0; width: min(900px, 94vw); max-height: 90vh; }
+  dialog::backdrop { background: rgba(0,0,0,.25); }
+  .dlgHead { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .dlgHead h3 { margin: 0 0 4px; font-size: 15px; }
+  .dlgBody { padding: 8px 16px; overflow: auto; max-height: 60vh; }
+  .dlgFoot { padding: 10px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  .maprow td { vertical-align: top; }
+  .maprow.hot td { background: #eef4ff; }
+  .pinchip { display:inline-block; padding:0 5px; margin:1px; border-radius:4px; background:#eef0f3; cursor:pointer; font-size:11px; }
+  .pinchip.multi { background: var(--warn-bg); outline: 1px solid var(--warn); }
+  .pinchip.gap { background:#fff; outline:1px dashed var(--line); color: var(--muted); cursor: default; }
+  .samples { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 11px; white-space: normal !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tesisat Analizi</h1>
+  <button id="openBtn" class="primary">Dosya aç…</button>
+  <input id="fileInput" type="file" accept=".dwg,.dxf" multiple hidden>
+  <label class="muted" for="docSelect">Tesisat:</label>
+  <select id="docSelect" disabled><option>Dosya yok</option></select>
+  <button id="closeDocBtn" disabled title="Seçili tesisatı listeden kaldır">Kapat</button>
+  <span id="status"></span>
+  <span class="spacer"></span>
+  <button id="exportBtn" disabled>Excel indir</button>
+</header>
+<main>
+  <section id="previewWrap">
+    <canvas id="preview"></canvas>
+    <div class="previewTools">
+      <button id="fitBtn" title="Tüm çizimi göster">Sığdır</button>
+      <button id="zoomInBtn" title="Yakınlaştır">+</button>
+      <button id="zoomOutBtn" title="Uzaklaştır">−</button>
+    </div>
+    <div class="jobs" id="jobs" hidden></div>
+    <div class="legend" id="legend" hidden>Tablolar:<span style="background:#1a7f37"></span>bulundu<span style="background:#b7791f"></span>kontrol et<span style="background:#1f6feb"></span>seçili</div>
+    <div id="empty">
+      <div class="drop">
+        <h2>DWG veya DXF dosyasını buraya sürükleyin</h2>
+        <p>Dosya bilgisayarınızdan çıkmaz; tüm okuma tarayıcıda yapılır.<br>Birden fazla tesisat açabilirsiniz.</p>
+        <button id="openBtn2" class="primary">Dosya seç…</button>
+        <button id="mockBtn">Örnek veriyle dene</button>
+      </div>
+    </div>
+  </section>
+  <div id="splitter" title="Sürükleyerek genişliği değiştirin"></div>
+  <aside>
+    <nav class="tabs">
+      <button data-tab="pins" class="active">Pin listesi <span class="badge" id="pinCount">0</span></button>
+      <button data-tab="tables">Tablolar <span class="badge" id="tableCount">0</span></button>
+      <button data-tab="checks">Kontroller <span class="badge" id="checkCount">0</span></button>
+      <button data-tab="summary">Konnektörler</button>
+    </nav>
+
+    <div class="pane active" id="pane-pins">
+      <div class="toolbar">
+        <input id="search" type="text" placeholder="Ara (adres, renk, kod…)" style="flex:1;min-width:160px">
+        <select id="tableFilter"><option value="">Tüm tablolar</option></select>
+        <label><input type="checkbox" id="onlyIssues"> Sadece sorunlu</label>
+        <span id="issueChip"></span>
+      </div>
+      <div class="scroll" id="pinScroll"><table class="grid" id="pinTable"></table></div>
+      <div class="toolbar muted" id="pinFoot" style="border-top:1px solid var(--line);border-bottom:none"></div>
+    </div>
+
+    <div class="pane" id="pane-tables">
+      <div class="toolbar">
+        <button id="addRegionBtn" title="Okuyucunun bulamadığı bir tabloyu çizimde dikdörtgen çizerek ekleyin">Alan seçerek tablo ekle</button>
+        <span class="muted">Turuncu kesikli tablolarda sütunları kontrol edin.</span>
+      </div>
+      <div class="scroll"><div id="warnings"></div><div class="cards" id="tableCards"></div></div>
+    </div>
+
+    <div class="pane" id="pane-checks">
+      <div class="toolbar">
+        <label><input type="checkbox" id="showErr" checked> Hatalar</label>
+        <label><input type="checkbox" id="showWarn" checked> Uyarılar</label>
+        <select id="ruleFilter"><option value="">Tüm kurallar</option></select>
+        <span class="muted" id="checksSource"></span>
+      </div>
+      <div class="scroll" id="issueList"></div>
+    </div>
+
+    <div class="pane" id="pane-summary">
+      <div class="toolbar"><input id="sumSearch" type="text" placeholder="Konnektör ara" style="flex:1"><label><input type="checkbox" id="sumOnlyGaps"> Sadece boş pini olanlar</label></div>
+      <div class="scroll" id="summaryBox"></div>
+    </div>
+  </aside>
+</main>
+<div id="dropOverlay">Bırakın, dosya okunacak</div>
+
+<dialog id="mapDlg">
+  <div class="dlgHead">
+    <h3 id="mapTitle">Sütunları eşle</h3>
+    <div class="muted">Tablodaki her metin sütunu için ne olduğunu seçin. Satırın üzerine gelince sütun çizimde gösterilir.</div>
+  </div>
+  <div class="dlgBody"><table class="grid" id="mapTable"></table></div>
+  <div class="dlgFoot">
+    <label id="headerRowsWrap">Başlık satırı sayısı <input id="headerRows" type="number" min="0" max="5" value="1" style="width:56px"></label>
+    <span class="spacer"></span>
+    <span class="muted" id="mapMsg"></span>
+    <button id="mapCancel">Vazgeç</button>
+    <button id="mapApply" class="primary">Uygula</button>
+  </div>
+</dialog>
+
+<script type="module" src="./src/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,319 @@
+// Connection checks for wire lists read from harness drawings.
+// Plain ES module, no dependencies; runs in the browser and in Node.
+//
+// Exports
+//   runChecks(rows)   -> Issue[]  { severity:'error'|'warn', rule, message, rowRefs:[{tableId,rowIndex}] }
+//   summary(rows)     -> NodeUse[] one entry per connector / splice / terminal, natural order:
+//                        { name, kind:'connector'|'splice'|'terminal'|'node', pins:[{pin, rowRefs}],
+//                          pinCount, wireCount, maxPin, missingPins:[number] }
+//                        (splices/terminals have pins:[] and use wireCount)
+//   nets(rows)        -> [{ id, addresses:[string], rowRefs }]  electrically joined groups (wires + splices)
+//   parseAddress(a)   -> { raw, node, pin, kind, valid }
+//   RULES             -> rule id -> short Turkish label (for filters in the UI)
+//   checkFiles(files) -> [{ fileId, issues, summary, stats:{rows, errors, warns, ms} }]
+//                        files = [{ fileId, rows }]; every rowRef also carries fileId
+//   handleMessage(msg)-> worker protocol, see the end of this file
+//
+// No DOM, no imports: the same file runs on the main thread, in a Web Worker
+// (new Worker('src/checks.js', { type: 'module' })) and in Node.
+//
+// Row = { tableId, rowIndex, from, to, color, size, type, code, twisted, note, x, y }
+// Address shapes: M/CN5/1, C-M/CN1/10, M/CN/RA/1/8, M/CN7/C (pin = last part),
+// M/S3 (splice), M/T20 (terminal), M/CN9 (connector with no pin given).
+
+export const RULES = {
+  'pin-reused': 'Aynı pin birden fazla kabloda',
+  'duplicate-code': 'Aynı kablo kodu birden fazla satırda',
+  'shared-code': 'Aynı kod tek hatta birden fazla kabloda (sinyal adı olabilir)',
+  'missing-address': 'Adres eksik',
+  'missing-field': 'Renk / kesit / tip eksik',
+  'missing-code': 'Kablo kodu yok',
+  'same-endpoints': 'Kablo aynı noktada başlayıp bitiyor',
+  'bad-address': 'Adres biçimi hatalı',
+  'missing-pin': 'Konnektör adresinde pin yok',
+  'bad-size': 'Kesit okunamadı / standart dışı',
+  'unknown-color': 'Bilinmeyen renk kodu',
+  'duplicate-wire': 'Aynı iki nokta arasında birden fazla kablo',
+  'splice-single': 'Ekte (splice) tek kablo var',
+  'twisted-unpaired': 'Bükümlü (twisted) kablo çifti eksik',
+  'twisted-mismatch': 'Bükümlü çiftin kesitleri farklı',
+  'pins-bridged': 'Aynı konnektörde iki pin birbirine bağlı (kısa devre?)',
+};
+
+const ADDR_RE = /^[A-Za-z0-9][A-Za-z0-9_.\-]*(\/[A-Za-z0-9_.\-]+)+$/;
+const SPLICE_RE = /^(S|SP|SPL|EK)\d+[A-Z]?$/i;
+const TERMINAL_RE = /^(T|G|GND|KT)\d+[A-Z]?$/i;
+const STD_SIZES = [0.13, 0.14, 0.22, 0.25, 0.34, 0.35, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 16, 25, 35, 50, 70, 95, 120];
+const COLOR_TOKENS = new Set(['W', 'B', 'R', 'Y', 'G', 'Bl', 'Br', 'Gr', 'O', 'P', 'V', 'S', 'L', 'Pk', 'Vi', 'Gy', 'Or',
+  'Lg', 'Lb', 'Bk', 'Wh', 'Rd', 'Ye', 'Gn', 'Bu', 'Bn', 'Og', 'Tq', 'Sr', 'N']);
+const COLOR_WORDS = new Set(['BEYAZ', 'SIYAH', 'KIRMIZI', 'MAVI', 'SARI', 'YESIL', 'KAHVE', 'KAHVERENGI', 'GRI', 'TURUNCU',
+  'MOR', 'PEMBE', 'LACIVERT', 'WHITE', 'BLACK', 'RED', 'BLUE', 'YELLOW', 'GREEN', 'BROWN', 'GREY', 'GRAY', 'ORANGE',
+  'VIOLET', 'PURPLE', 'PINK', 'NATURAL', 'SHIELD']);
+const NA = new Set(['-', '–', 'N/A', 'NA', '/']);
+
+const s = (v) => (v == null ? '' : String(v).trim());
+const ref = (r) => ({ tableId: r.tableId, rowIndex: r.rowIndex });
+const label = (r) => `${s(r.from) || '?'} → ${s(r.to) || '?'}${s(r.code) ? ` (${s(r.code)})` : ''}`;
+
+export function parseAddress(a) {
+  const raw = s(a);
+  if (!raw) return { raw, node: '', pin: '', kind: 'empty', valid: false };
+  const valid = ADDR_RE.test(raw);
+  const parts = raw.split('/');
+  if (!valid || parts.length < 2) return { raw, node: raw, pin: '', kind: 'node', valid };
+  const last = parts[parts.length - 1];
+  if (parts.length === 2) {
+    if (SPLICE_RE.test(last)) return { raw, node: raw, pin: '', kind: 'splice', valid };
+    if (TERMINAL_RE.test(last)) return { raw, node: raw, pin: '', kind: 'terminal', valid };
+    if (/CN|^X\d/i.test(last)) return { raw, node: raw, pin: '', kind: 'connector', valid };
+    return { raw, node: raw, pin: '', kind: 'node', valid };
+  }
+  return { raw, node: parts.slice(0, -1).join('/'), pin: last, kind: 'connector', valid };
+}
+
+export function parseSize(v) {
+  const t = s(v);
+  if (!t || NA.has(t.toUpperCase())) return null;
+  const m = t.replace(/\s+/g, '').match(/^(\d+(?:[.,]\d+)?)(?:mm²|mm2|mm\^2|mm|qmm)?$/i);
+  return m ? parseFloat(m[1].replace(',', '.')) : NaN;
+}
+
+function colorKnown(c) {
+  const t = s(c);
+  if (!t || NA.has(t.toUpperCase())) return true;
+  if (COLOR_WORDS.has(t.toUpperCase().replace(/[İı]/g, 'I'))) return true;
+  return t.split(/[\/\-+ ]/).filter(Boolean).every((part) => {
+    if (COLOR_WORDS.has(part.toUpperCase())) return true;
+    const toks = part.match(/[A-Z][a-z]?/g);
+    return !!toks && toks.join('') === part && toks.every((k) => COLOR_TOKENS.has(k));
+  });
+}
+
+const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+function usable(rows) {
+  return (rows || []).filter((r) => r && ['from', 'to', 'color', 'size', 'type', 'code'].some((k) => s(r[k])));
+}
+
+// ---------- nets (union-find over addresses; a wire joins its two ends, a splice is a node) ----------
+export function nets(rows) {
+  rows = usable(rows);
+  const parent = new Map();
+  const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+  const add = (x) => { if (!parent.has(x)) parent.set(x, x); };
+  for (const r of rows) {
+    const a = s(r.from), b = s(r.to);
+    if (a) add(a); if (b) add(b);
+    if (a && b) parent.set(find(a), find(b));
+  }
+  const groups = new Map();
+  for (const addr of parent.keys()) {
+    const root = find(addr);
+    if (!groups.has(root)) groups.set(root, { addresses: [], rowRefs: [] });
+    groups.get(root).addresses.push(addr);
+  }
+  for (const r of rows) {
+    const a = s(r.from) || s(r.to);
+    if (a) groups.get(find(a)).rowRefs.push(ref(r));
+  }
+  return [...groups.values()]
+    .map((g) => ({ ...g, addresses: g.addresses.sort(natural) }))
+    .sort((x, y) => natural(x.addresses[0], y.addresses[0]))
+    .map((g, i) => ({ id: i + 1, ...g }));
+}
+
+// ---------- checks ----------
+export function runChecks(rows) {
+  rows = usable(rows);
+  const issues = [];
+  const push = (severity, rule, message, rs) => issues.push({ severity, rule, message, rowRefs: rs.map(ref) });
+
+  // per-row checks
+  for (const r of rows) {
+    const from = s(r.from), to = s(r.to);
+    if (!from || !to) {
+      push('error', 'missing-address', `${!from && !to ? 'İki adres de' : !from ? '1. adres' : '2. adres'} eksik: ${label(r)}`, [r]);
+    }
+    if (from && to && from === to) push('error', 'same-endpoints', `Kablo aynı noktada başlayıp bitiyor: ${from}`, [r]);
+    for (const [k, name] of [['color', 'renk'], ['size', 'kesit'], ['type', 'kablo tipi']]) {
+      if (!s(r[k])) push('warn', 'missing-field', `${name[0].toUpperCase() + name.slice(1)} eksik: ${label(r)}`, [r]);
+    }
+    if (!s(r.code) && (from || to)) push('warn', 'missing-code', `Kablo kodu yok: ${label(r)}`, [r]);
+    for (const a of [from, to]) {
+      if (!a) continue;
+      const p = parseAddress(a);
+      if (!p.valid) push('error', 'bad-address', `Adres biçimi hatalı: "${a}"`, [r]);
+      else if (p.kind === 'connector' && !p.pin) push('warn', 'missing-pin', `Konnektör adresinde pin numarası yok (tek pinli olabilir): ${a}`, [r]);
+    }
+    const sz = parseSize(r.size);
+    if (Number.isNaN(sz)) push('warn', 'bad-size', `Kesit okunamadı: "${s(r.size)}" (${label(r)})`, [r]);
+    else if (sz != null && !STD_SIZES.some((v) => Math.abs(v - sz) < 1e-6)) push('warn', 'bad-size', `Standart dışı kesit: ${s(r.size)} (${label(r)})`, [r]);
+    if (!colorKnown(r.color)) push('warn', 'unknown-color', `Bilinmeyen renk kodu: "${s(r.color)}" (${label(r)})`, [r]);
+  }
+
+  // same pin on more than one wire (splices / terminals are meant to take several wires)
+  const byAddr = new Map();
+  for (const r of rows) {
+    for (const a of new Set([s(r.from), s(r.to)])) {
+      if (!a) continue;
+      if (!byAddr.has(a)) byAddr.set(a, []);
+      byAddr.get(a).push(r);
+    }
+  }
+  for (const [a, rs] of byAddr) {
+    const p = parseAddress(a);
+    if (rs.length > 1 && p.kind === 'connector' && p.pin) {
+      push('error', 'pin-reused', `${a} pini ${rs.length} kabloda kullanılıyor: ${rs.map(label).join(', ')}`, rs);
+    }
+    if (rs.length === 1 && p.kind === 'splice') push('warn', 'splice-single', `${a} ekinde yalnızca bir kablo var: ${label(rs[0])}`, rs);
+  }
+
+  // duplicate wire codes: across different nets = error, inside one net = probably a signal name
+  const allNets = nets(rows);
+  const netOf = new Map();
+  for (const n of allNets) for (const a of n.addresses) netOf.set(a, n.id);
+  const rowsOfNet = new Map();
+  for (const r of rows) {
+    const id = netOf.get(s(r.from) || s(r.to));
+    if (id == null) continue;
+    if (!rowsOfNet.has(id)) rowsOfNet.set(id, []);
+    rowsOfNet.get(id).push(r);
+  }
+  const byCode = new Map();
+  for (const r of rows) {
+    const c = s(r.code);
+    if (!c) continue;
+    if (!byCode.has(c)) byCode.set(c, []);
+    byCode.get(c).push(r);
+  }
+  for (const [c, rs] of byCode) {
+    if (rs.length < 2) continue;
+    const ids = new Set(rs.map((r) => netOf.get(s(r.from) || s(r.to))));
+    if (ids.size === 1) push('warn', 'shared-code', `"${c}" kodu aynı hattaki ${rs.length} kabloda (sinyal adı olabilir)`, rs);
+    else push('error', 'duplicate-code', `"${c}" kablo kodu ${rs.length} satırda: ${rs.map(label).join(', ')}`, rs);
+  }
+
+  // same two end points twice
+  const byPair = new Map();
+  for (const r of rows) {
+    const a = s(r.from), b = s(r.to);
+    if (!a || !b || a === b) continue;
+    const key = [a, b].sort().join('\u0000');
+    if (!byPair.has(key)) byPair.set(key, []);
+    byPair.get(key).push(r);
+  }
+  for (const rs of byPair.values()) {
+    if (rs.length > 1) push('warn', 'duplicate-wire', `${s(rs[0].from)} ile ${s(rs[0].to)} arasında ${rs.length} kablo var`, rs);
+  }
+
+  // twisted rows come in pairs of neighbouring rows of one table
+  const byTable = new Map();
+  for (const r of rows) {
+    if (!byTable.has(r.tableId)) byTable.set(r.tableId, []);
+    byTable.get(r.tableId).push(r);
+  }
+  for (const rs of byTable.values()) {
+    rs.sort((a, b) => a.rowIndex - b.rowIndex);
+    let run = [];
+    const flush = () => {
+      if (run.length % 2 === 1) push('warn', 'twisted-unpaired', `Bükümlü kablo çifti eksik: ${run.map(label).join(', ')}`, run);
+      for (let i = 0; i + 1 < run.length; i += 2) {
+        const a = parseSize(run[i].size), b = parseSize(run[i + 1].size);
+        if (a != null && b != null && !Number.isNaN(a) && !Number.isNaN(b) && a !== b) {
+          push('warn', 'twisted-mismatch', `Bükümlü çiftin kesitleri farklı: ${s(run[i].size)} / ${s(run[i + 1].size)}`, [run[i], run[i + 1]]);
+        }
+      }
+      run = [];
+    };
+    for (const r of rs) {
+      if (r.twisted && (!run.length || r.rowIndex === run[run.length - 1].rowIndex + 1)) run.push(r);
+      else { flush(); if (r.twisted) run.push(r); }
+    }
+    flush();
+  }
+
+  // two pins of one connector in the same net (a bridge, or a short)
+  for (const n of allNets) {
+    const byConn = new Map();
+    for (const a of n.addresses) {
+      const p = parseAddress(a);
+      if (p.kind !== 'connector' || !p.pin) continue;
+      if (!byConn.has(p.node)) byConn.set(p.node, []);
+      byConn.get(p.node).push(p.pin);
+    }
+    for (const [conn, pins] of byConn) {
+      if (pins.length < 2) continue;
+      const rs = rowsOfNet.get(n.id) || [];
+      push('warn', 'pins-bridged', `${conn} konnektöründe ${pins.sort(natural).join(', ')} pinleri aynı hatta (köprü mü, kısa devre mi?)`, rs);
+    }
+  }
+
+  const order = { error: 0, warn: 1 };
+  return issues.sort((a, b) => order[a.severity] - order[b.severity]);
+}
+
+// ---------- connector / pin usage ----------
+export function summary(rows) {
+  rows = usable(rows);
+  const nodes = new Map();
+  const get = (name, kind) => {
+    if (!nodes.has(name)) nodes.set(name, { name, kind, pins: new Map(), wireCount: 0 });
+    return nodes.get(name);
+  };
+  for (const r of rows) {
+    for (const a of new Set([s(r.from), s(r.to)])) {
+      if (!a) continue;
+      const p = parseAddress(a);
+      const n = get(p.node || a, p.kind === 'empty' ? 'node' : p.kind);
+      n.wireCount++;
+      if (p.pin) {
+        if (!n.pins.has(p.pin)) n.pins.set(p.pin, []);
+        n.pins.get(p.pin).push(ref(r));
+      }
+    }
+  }
+  return [...nodes.values()]
+    .map((n) => {
+      const pins = [...n.pins.entries()].map(([pin, rowRefs]) => ({ pin, rowRefs })).sort((a, b) => natural(a.pin, b.pin));
+      const nums = pins.map((p) => p.pin).filter((p) => /^\d+$/.test(p)).map(Number);
+      const maxPin = nums.length ? Math.max(...nums) : null;
+      const missingPins = [];
+      if (maxPin != null && maxPin <= 200) for (let i = 1; i <= maxPin; i++) if (!nums.includes(i)) missingPins.push(i);
+      return { name: n.name, kind: n.kind, pins, pinCount: pins.length, wireCount: n.wireCount, maxPin, missingPins };
+    })
+    .sort((a, b) => natural(a.name, b.name));
+}
+
+// ---------- several files at once ----------
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+export function checkFiles(files) {
+  return (files || []).map(({ fileId, rows }) => {
+    const t0 = now();
+    const tagged = (rows || []).map((r) => ({ ...r, fileId }));
+    const issues = runChecks(tagged).map((i) => ({ ...i, rowRefs: i.rowRefs.map((x) => ({ ...x, fileId })) }));
+    const sum = summary(tagged);
+    return { fileId, issues, summary: sum, stats: { rows: tagged.length,
+      errors: issues.filter((i) => i.severity === 'error').length,
+      warns: issues.filter((i) => i.severity === 'warn').length, ms: Math.round((now() - t0) * 10) / 10 } };
+  });
+}
+
+// ---------- worker protocol ----------
+// request : { id, op: 'runChecks' | 'summary' | 'nets' | 'checkFiles', rows?, files? }
+// response: { id, ok: true, result } or { id, ok: false, error }
+export function handleMessage(msg) {
+  const { id, op } = msg || {};
+  try {
+    const fn = { runChecks, summary, nets, checkFiles }[op];
+    if (!fn) throw new Error(`unknown op: ${op}`);
+    return { id, ok: true, result: fn(op === 'checkFiles' ? msg.files : msg.rows) };
+  } catch (e) {
+    return { id, ok: false, error: String((e && e.message) || e) };
+  }
+}
+
+// When loaded as a module Web Worker, answer messages; on the main thread and in Node this does nothing.
+if (typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && self instanceof WorkerGlobalScope) {
+  self.onmessage = (ev) => self.postMessage(handleMessage(ev.data));
+}

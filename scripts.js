@@ -101,6 +101,11 @@ const toolDescriptions = {
         title: "Telehandler Yük Limiti ve Çatal Kompanzasyonu",
         description: "Bom/teleskop kinematiği, devrilme yükü, silindir kuvvet ve basınçları, çatal açısı; Excel ile düzeltilmiş hesap karşılaştırması (TR/EN)",
         category: "engineering"
+    },
+    "tesisat_analizi": {
+        title: "Tesisat Analizi (Pin Listesi)",
+        description: "DWG/DXF elektrik tesisatı çizimini sürükleyin: kablo tablolarını bulur, pin listesini çıkarır; çift pin, eksik adres ve kod hatalarını gösterir, Excel'e aktarır",
+        category: "engineering"
     }
 };
 

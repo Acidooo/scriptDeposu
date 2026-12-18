@@ -82,6 +82,15 @@ Teleskopik yükleyicinin bom ve teleskop kinematiğini hesaplayan Excel analizin
   - Bulunan hesap hataları, bağımsız ikinci kontrol, Excel/düzeltilmiş karşılaştırma sekmesi
   - Türkçe/İngilizce
 
+### 11. Tesisat Analizi – Pin Listesi (`tesisat_analizi`)
+Elektrik tesisatı (kablo demeti) çizimlerini tarayıcıda okuyan araç. DWG veya DXF dosyası sürüklenir, çizimdeki kablo tabloları başlıklarından bulunur ve pin listesi çıkarılır. Dosya bilgisayardan çıkmaz, her şey tarayıcıda çalışır.
+- **Özellikler:**
+  - DWG (R2000 ve sonrası) ve DXF okuma; farklı tablo düzenleri ve sütun sıraları
+  - Emin olunamayan tablolarda sütunları elle eşleme
+  - Çift pin, eksik adres, aynı koda bağlı farklı kablolar gibi hata kontrolleri
+  - Birden fazla tesisat dosyası, Excel'e aktarma
+  - DWG okuma LibreDWG (GPL-3.0) ile yapılır; lisans metni `tesisat_analizi/vendor/libredwg` içindedir
+
 ## Kurulum ve Kullanım
 
 Bu proje statik web sayfalarından oluşmaktadır. Kullanmak için:

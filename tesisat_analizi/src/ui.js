@@ -1,0 +1,911 @@
+// Page logic: file loading, drawing preview, pin table, column mapping, checks, Excel export.
+import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js';
+import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js';
+
+const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
+const KEY_LABEL = { from: '1. Adres', to: '2. Adres', color: 'Renk', size: 'Kesit', type: 'Kablo tipi', code: 'Kablo kodu' };
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rowKey = (r) => `${r.tableId}\u0001${r.rowIndex}`;
+const refKey = (ref) => `${ref.tableId}\u0001${ref.rowIndex}`;
+const lower = (s) => String(s ?? '').toLocaleLowerCase('tr');
+const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' });
+
+// ---------- optional modules (owned by other parts of the project) ----------
+let parser = null, checks = null;
+const modulesReady = (async () => {
+  try { parser = await import('./parser-client.js'); } // runs the reader in Web Workers (one per file)
+  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
+  try { checks = await import('./checks.js'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
+})();
+
+// ---------- state ----------
+const docs = [];
+let cur = null;
+const view = { sortKey: null, sortDir: 1, search: '', tableId: '', onlyIssues: false, selRow: null, issueFocus: null, showErr: true, showWarn: true, rule: '' };
+
+function setStatus(msg, isErr = false) { const s = $('#status'); s.textContent = msg || ''; s.title = msg || ''; s.classList.toggle('err', !!isErr); }
+
+// ---------- result normalisation ----------
+// Normalises in place: the parser keeps a hidden `_internal` field on the result that rebuildTable needs.
+function normalize(res) {
+  const r = res && typeof res === 'object' ? res : {};
+  r.texts = (r.texts || []).filter((t) => t && Number.isFinite(t.x) && Number.isFinite(t.y) && t.text != null);
+  r.lines = (r.lines || []).filter((l) => Array.isArray(l) && l.length >= 4 && l.every(Number.isFinite));
+  r.warnings = r.warnings || [];
+  r.tables = (r.tables || []).map((t, i) => {
+    const id = t.id ?? `T${i + 1}`;
+    return {
+      ...t, id, title: t.title || `Tablo ${i + 1}`,
+      confidence: typeof t.confidence === 'number' ? t.confidence : 1,
+      columns: t.columns || [],
+      rows: (t.rows || []).map((row, j) => normRow(row, id, j)),
+    };
+  });
+  return r;
+}
+function normRow(row, tableId, j) {
+  const o = { ...row, tableId: row.tableId ?? tableId, rowIndex: row.rowIndex ?? j + 1 };
+  for (const k of KEYS) o[k] = o[k] == null ? '' : String(o[k]).trim();
+  o.note = o.note == null ? '' : String(o.note);
+  o.twisted = !!o.twisted;
+  return o;
+}
+
+// ---------- documents ----------
+function addDoc(fileName, result) {
+  const doc = { id: Date.now() + Math.random(), fileName, result: normalize(result), excluded: new Set(), rows: [], issues: [], issueIndex: new Map(), summary: null, checksSource: '' };
+  docs.push(doc);
+  selectDoc(doc);
+}
+
+async function selectDoc(doc) {
+  cur = doc;
+  view.selRow = null; view.issueFocus = null; view.tableId = '';
+  $('#empty').hidden = !!doc;
+  $('#legend').hidden = !doc;
+  renderDocSelect();
+  if (!doc) { preview.setData(null); renderAll(); return; }
+  await recompute();
+  preview.setData(doc.result);
+  renderAll();
+}
+
+async function recompute() {
+  const d = cur;
+  if (!d) return;
+  d.tables = d.result.tables.filter((t) => !d.excluded.has(String(t.id)));
+  d.rows = d.tables.flatMap((t) => t.rows);
+  d.rowKey = rowKey;
+  let issues = [], summary = null;
+  await modulesReady;
+  if (checks?.runChecks) {
+    try { issues = (await checks.runChecks(d.rows)) || []; d.checksSource = ''; }
+    catch (e) { console.error(e); issues = localChecks(d.rows); d.checksSource = 'Kontrol modülü hata verdi, basit kontroller gösteriliyor.'; }
+  } else { issues = localChecks(d.rows); d.checksSource = 'Basit kontroller (asıl kontrol modülü henüz yok).'; }
+  try { summary = checks?.summary ? await checks.summary(d.rows) : localSummary(d.rows); } catch (e) { console.error(e); summary = localSummary(d.rows); }
+  d.issues = issues;
+  d.summary = summary;
+  d.issueIndex = new Map();
+  for (const is of issues) {
+    for (const ref of is.rowRefs || []) {
+      const k = refKey(ref);
+      const e = d.issueIndex.get(k) || { severity: 'warn', messages: [] };
+      if (is.severity === 'error') e.severity = 'error';
+      e.messages.push(is.message);
+      d.issueIndex.set(k, e);
+    }
+  }
+}
+
+// Fallback checks used only until checks.js exists.
+function localChecks(rows) {
+  const out = [];
+  const add = (severity, rule, message, rs) => out.push({ severity, rule, message, rowRefs: rs.map((r) => ({ tableId: r.tableId, rowIndex: r.rowIndex })) });
+  const isSplice = (a) => !/\/\d+$/.test(a);
+  const byPin = new Map(), byCode = new Map();
+  for (const r of rows) {
+    if (!r.from) add('error', 'bos-adres', `${r.code || 'Kodsuz kablo'}: 1. adres boş`, [r]);
+    if (!r.to) add('error', 'bos-adres', `${r.code || 'Kodsuz kablo'}: 2. adres boş`, [r]);
+    if (r.from && r.from === r.to) add('error', 'ayni-uc', `${r.code || r.from}: iki uç aynı (${r.from})`, [r]);
+    if (!r.code) add('warn', 'kod-yok', `${r.from || '?'} → ${r.to || '?'}: kablo kodu yok`, [r]);
+    for (const a of [r.from, r.to]) if (a && !isSplice(a)) (byPin.get(a) || byPin.set(a, []).get(a)).push(r);
+    if (r.code) (byCode.get(r.code) || byCode.set(r.code, []).get(r.code)).push(r);
+  }
+  for (const [pin, rs] of byPin) if (rs.length > 1) add('warn', 'pin-tekrar', `${pin} pini ${rs.length} kabloda kullanılmış`, rs);
+  for (const [code, rs] of byCode) if (rs.length > 1) add('warn', 'kod-tekrar', `${code} kablo kodu ${rs.length} kez geçiyor`, rs);
+  return out;
+}
+
+function localSummary(rows) {
+  const m = new Map();
+  for (const r of rows) for (const a of new Set([r.from, r.to])) {
+    if (!a) continue;
+    const mm = a.match(/^(.*)\/([^/]+)$/);
+    const isPin = mm && !/^(S|SP|SPL|EK)\d+/i.test(mm[2]) && /^[0-9A-Z]{1,3}$/i.test(mm[2]) && /\//.test(mm[1] + '/');
+    const name = isPin ? mm[1] : a;
+    const e = m.get(name) || { name, kind: isPin ? 'connector' : /\/(S|SP|SPL|EK)\d+/i.test(a) ? 'splice' : 'node', pins: new Map(), wireCount: 0 };
+    if (isPin) { if (!e.pins.has(mm[2])) e.pins.set(mm[2], []); e.pins.get(mm[2]).push({ tableId: r.tableId, rowIndex: r.rowIndex }); }
+    e.wireCount++;
+    m.set(name, e);
+  }
+  return [...m.values()].sort((a, b) => collator.compare(a.name, b.name)).map((e) => {
+    const pins = [...e.pins.entries()].map(([pin, rowRefs]) => ({ pin, rowRefs })).sort((a, b) => collator.compare(a.pin, b.pin));
+    const nums = pins.map((p) => p.pin).filter((p) => /^\d+$/.test(p)).map(Number);
+    const maxPin = nums.length ? Math.max(...nums) : null;
+    const missingPins = [];
+    if (maxPin != null && maxPin <= 200) for (let i = 1; i <= maxPin; i++) if (!nums.includes(i)) missingPins.push(i);
+    return { name: e.name, kind: e.kind, pins, pinCount: pins.length, wireCount: e.wireCount, maxPin, missingPins };
+  });
+}
+
+// ---------- file loading ----------
+// Files are read in parallel, each in its own worker; each shows up as soon as it is ready.
+const jobs = new Map();
+function renderJobs() {
+  const box = $('#jobs');
+  box.hidden = !jobs.size;
+  box.innerHTML = [...jobs.entries()].map(([name, j]) => `<div class="job ${j.err ? 'err' : ''}"><b>${esc(name)}</b> <span>${esc(j.msg)}</span></div>`).join('');
+}
+async function openFiles(files) {
+  files = [...files].filter((f) => /\.(dwg|dxf)$/i.test(f.name));
+  if (!files.length) { setStatus('Sadece .dwg veya .dxf dosyaları açılabilir.', true); return; }
+  await modulesReady;
+  if (!parser?.parseFile) { setStatus('Dosya okuyucu yüklenemedi. Şimdilik "Örnek veriyle dene" kullanılabilir.', true); return; }
+  setStatus(files.length > 1 ? `${files.length} dosya okunuyor…` : '');
+  await Promise.all(files.map(async (f) => {
+    const job = { msg: 'sırada…' };
+    jobs.set(f.name, job); renderJobs();
+    try {
+      const buf = await f.arrayBuffer();
+      const t0 = performance.now();
+      const res = await parser.parseFile(buf, f.name, { onProgress: (m) => { job.msg = m; renderJobs(); } });
+      addDoc(f.name, res);
+      const n = res.tables.length;
+      const rows = res.tables.reduce((s, t) => s + t.rows.length, 0);
+      setStatus(`${f.name}: ${n} tablo, ${rows} satır (${((res.parseMs ?? performance.now() - t0) / 1000).toFixed(1)} sn).`);
+      jobs.delete(f.name);
+    } catch (e) {
+      console.error(e);
+      job.msg = 'okunamadı: ' + (e.message || e); job.err = true;
+      setStatus(`${f.name} okunamadı: ${e.message || e}`, true);
+      setTimeout(() => { jobs.delete(f.name); renderJobs(); }, 8000);
+    }
+    renderJobs();
+  }));
+}
+
+$('#openBtn').onclick = $('#openBtn2').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = (e) => { openFiles(e.target.files); e.target.value = ''; };
+$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js'); addDoc('ornek-veri.dxf', mockResult()); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
+
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragDepth++; document.body.classList.add('dragover'); } });
+window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove('dragover'); });
+window.addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
+window.addEventListener('drop', (e) => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragover');
+  if (e.dataTransfer?.files?.length) openFiles(e.dataTransfer.files);
+});
+
+function renderDocSelect() {
+  const sel = $('#docSelect');
+  sel.innerHTML = docs.length ? docs.map((d, i) => `<option value="${i}" ${d === cur ? 'selected' : ''}>${esc(d.fileName)}</option>`).join('') : '<option>Dosya yok</option>';
+  sel.disabled = !docs.length;
+  $('#closeDocBtn').disabled = !cur;
+  $('#exportBtn').disabled = !cur;
+}
+$('#docSelect').onchange = (e) => selectDoc(docs[Number(e.target.value)]);
+$('#closeDocBtn').onclick = () => {
+  const i = docs.indexOf(cur);
+  if (i < 0) return;
+  docs.splice(i, 1);
+  Promise.resolve().then(() => parser?.releaseFile?.(cur.result)).catch((e) => console.warn(e));
+  selectDoc(docs[Math.min(i, docs.length - 1)] || null);
+  if (!docs.length) setStatus('');
+};
+
+// ---------- preview ----------
+class Preview {
+  constructor(canvas) {
+    this.c = canvas;
+    this.data = null; this.scene = null; this.scale = 1; this.cx = 0; this.cy = 0; this.w = 1; this.h = 1;
+    this.selTable = null; this.marks = []; this.focusMark = null; this.guides = null; this.pending = false;
+    this.onTableClick = null; this.onRegion = null; this.regionMode = false; this.region = null;
+    // Paint in a worker on an OffscreenCanvas (Chrome); fall back to painting on the page.
+    this.worker = null;
+    try {
+      if (canvas.transferControlToOffscreen && typeof Worker !== 'undefined') {
+        const w = new Worker(new URL('./preview-worker.js', import.meta.url), { type: 'module' });
+        const off = canvas.transferControlToOffscreen();
+        w.postMessage({ type: 'init', canvas: off }, [off]);
+        w.onerror = (e) => console.error('Önizleme çalışanı hata verdi', e);
+        this.worker = w;
+      }
+    } catch (e) { console.warn('OffscreenCanvas kullanılamadı, sayfada çizilecek', e); this.worker = null; }
+    if (!this.worker) this.ctx = canvas.getContext('2d');
+    let drag = null;
+    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      if (this.regionMode) { const p = this.toWorld(e.offsetX, e.offsetY); drag = { region: true, p0: p }; this.region = [...p, ...p]; return; }
+      drag = { x: e.clientX, y: e.clientY, cx: this.cx, cy: this.cy, moved: false };
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      if (drag.region) { this.region = [...drag.p0, ...this.toWorld(e.offsetX, e.offsetY)]; this.draw(); return; }
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; canvas.classList.add('dragging'); }
+      if (drag.moved) { this.cx = drag.cx - dx / this.scale; this.cy = drag.cy + dy / this.scale; this.draw(); }
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      const d = drag; drag = null; canvas.classList.remove('dragging');
+      if (d?.region) {
+        const b = normBox(this.region || [0, 0, 0, 0]);
+        this.region = null; this.draw();
+        if ((b[2] - b[0]) * this.scale > 8 && (b[3] - b[1]) * this.scale > 8) this.onRegion?.(b);
+        return;
+      }
+      if (d && !d.moved) this.click(e.offsetX, e.offsetY);
+    });
+    canvas.addEventListener('dblclick', (e) => this.zoomAt(e.offsetX, e.offsetY, 2));
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+  }
+  resize() {
+    const r = this.c.parentElement.getBoundingClientRect();
+    const first = this.w <= 1;
+    this.w = Math.max(1, r.width); this.h = Math.max(1, r.height);
+    if (!this.worker) { const dpr = window.devicePixelRatio || 1; this.c.width = Math.round(this.w * dpr); this.c.height = Math.round(this.h * dpr); }
+    if (first && this.data) this.fit(this.bounds); else this.draw();
+  }
+  setData(data) {
+    this.data = data; this.selTable = null; this.marks = []; this.focusMark = null; this.guides = null;
+    this.scene = data ? makeScene(data) : null;
+    this.medianTextH = this.scene?.medianTextH || 1;
+    if (this.worker) {
+      const sc = this.scene;
+      this.worker.postMessage({ type: 'scene', scene: sc }, sc ? [sc.lines.buffer] : []);
+      this.scene = sc ? { medianTextH: sc.medianTextH } : null; // the line buffer now lives in the worker
+    }
+    this.bounds = data ? computeBounds(data) : [0, 0, 1, 1];
+    this.fit(this.bounds);
+  }
+  fit(b, pad = 0.04) {
+    if (!b) return;
+    const [x0, y0, x1, y1] = b;
+    const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6);
+    this.scale = Math.min(this.w / w, this.h / h) * (1 - 2 * pad);
+    this.cx = (x0 + x1) / 2; this.cy = (y0 + y1) / 2;
+    this.draw();
+  }
+  toScreen(x, y) { return [(x - this.cx) * this.scale + this.w / 2, this.h / 2 - (y - this.cy) * this.scale]; }
+  toWorld(sx, sy) { return [(sx - this.w / 2) / this.scale + this.cx, this.cy - (sy - this.h / 2) / this.scale]; }
+  zoomAt(sx, sy, f) {
+    const [wx, wy] = this.toWorld(sx, sy);
+    this.scale = Math.min(Math.max(this.scale * f, 1e-6), 1e6);
+    this.cx = wx - (sx - this.w / 2) / this.scale;
+    this.cy = wy + (sy - this.h / 2) / this.scale;
+    this.draw();
+  }
+  focus(x, y, minScreenTextPx = 14) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const want = minScreenTextPx / (this.medianTextH || 1);
+    if (this.scale < want) this.scale = want;
+    this.cx = x; this.cy = y; this.focusMark = [x, y]; this.draw();
+  }
+  click(sx, sy) {
+    if (!this.data) return;
+    const [x, y] = this.toWorld(sx, sy);
+    const hits = this.data.tables.filter((t) => t.bbox && inBox(t.bbox, x, y));
+    hits.sort((a, b) => boxArea(a.bbox) - boxArea(b.bbox));
+    this.onTableClick?.(hits[0] || null);
+  }
+  viewState() {
+    return {
+      w: this.w, h: this.h, dpr: window.devicePixelRatio || 1, scale: this.scale, cx: this.cx, cy: this.cy,
+      tables: (this.data?.tables || []).map((t) => ({ id: String(t.id), title: t.title, bbox: t.bbox, confidence: t.confidence, excluded: !!cur?.excluded.has(String(t.id)) })),
+      selTable: this.selTable, marks: this.marks, focusMark: this.focusMark, region: this.region,
+      guides: this.guides && { ...this.guides, cols: this.guides.cols.map((g) => ({ ...g, label: g.key ? KEY_LABEL[g.key] : '' })) },
+    };
+  }
+  draw() {
+    if (this.pending) return;
+    this.pending = true;
+    requestAnimationFrame(() => {
+      this.pending = false;
+      const v = this.viewState();
+      if (this.worker) this.worker.postMessage({ type: 'view', view: v });
+      else if (this.ctx) paint(this.ctx, this.scene, v);
+    });
+  }
+}
+
+function inBox(b, x, y) { const [x0, y0, x1, y1] = normBox(b); return x >= x0 && x <= x1 && y >= y0 && y <= y1; }
+function boxArea(b) { const [x0, y0, x1, y1] = normBox(b); return (x1 - x0) * (y1 - y0); }
+function median(a) { if (!a.length) return 0; const s = [...a].sort((p, q) => p - q); return s[s.length >> 1]; }
+
+function computeBounds(d) {
+  // robust bounds: ignore the outermost 0.5% of points so stray entities don't shrink the view
+  const xs = [], ys = [];
+  for (const l of d.lines) { xs.push(l[0], l[2]); ys.push(l[1], l[3]); }
+  for (const t of d.texts) { xs.push(t.x); ys.push(t.y); }
+  for (const t of d.tables) if (t.bbox) { const b = normBox(t.bbox); xs.push(b[0], b[2]); ys.push(b[1], b[3]); }
+  if (!xs.length) return [0, 0, 100, 100];
+  const q = (a, p) => { const s = a.slice().sort((m, n) => m - n); return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))]; };
+  const cut = xs.length > 400 ? 0.005 : 0;
+  return [q(xs, cut), q(ys, cut), q(xs, 1 - cut), q(ys, 1 - cut)];
+}
+
+const preview = new Preview($('#preview'));
+preview.onTableClick = (t) => {
+  if (!t) return;
+  selectTable(String(t.id));
+  showTab('tables');
+  document.querySelector(`.card[data-id="${CSS.escape(String(t.id))}"]`)?.scrollIntoView({ block: 'nearest' });
+};
+$('#fitBtn').onclick = () => preview.fit(preview.bounds);
+$('#zoomInBtn').onclick = () => preview.zoomAt(preview.w / 2, preview.h / 2, 1.5);
+$('#zoomOutBtn').onclick = () => preview.zoomAt(preview.w / 2, preview.h / 2, 1 / 1.5);
+
+function selectTable(id, zoom = false) {
+  preview.selTable = id;
+  const t = cur?.result.tables.find((x) => String(x.id) === id);
+  if (zoom && t?.bbox) preview.fit(normBox(t.bbox), 0.06); else preview.draw();
+  renderTables();
+}
+
+// splitter
+(() => {
+  const sp = $('#splitter');
+  let on = false;
+  sp.addEventListener('pointerdown', (e) => { on = true; sp.setPointerCapture(e.pointerId); });
+  sp.addEventListener('pointermove', (e) => {
+    if (!on) return;
+    const pct = Math.min(80, Math.max(25, 100 - (e.clientX / window.innerWidth) * 100));
+    document.querySelector('main').style.setProperty('--right', pct + '%');
+  });
+  sp.addEventListener('pointerup', () => { on = false; });
+})();
+
+// ---------- tabs ----------
+function showTab(name) {
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${name}`));
+}
+document.querySelectorAll('.tabs button').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+
+// ---------- rendering ----------
+function renderAll() { renderCounts(); renderTableFilter(); renderPins(); renderTables(); renderIssues(); renderSummary(); updateMarks(); }
+
+function renderCounts() {
+  const d = cur;
+  $('#pinCount').textContent = d ? d.rows.length : 0;
+  const nt = d ? d.result.tables.length : 0;
+  const low = d ? d.result.tables.filter((t) => t.confidence < LOW_CONF).length : 0;
+  const tc = $('#tableCount'); tc.textContent = nt; tc.className = 'badge' + (low ? ' warn' : nt ? ' ok' : '');
+  tc.title = low ? `${low} tablo kontrol edilmeli` : '';
+  const ne = d ? d.issues.filter((i) => i.severity === 'error').length : 0;
+  const nw = d ? d.issues.length - ne : 0;
+  const cc = $('#checkCount'); cc.textContent = d ? d.issues.length : 0;
+  cc.className = 'badge' + (ne ? ' err' : nw ? ' warn' : d ? ' ok' : '');
+  cc.title = d ? `${ne} hata, ${nw} uyarı` : '';
+}
+
+function renderTableFilter() {
+  const sel = $('#tableFilter');
+  const ts = cur ? cur.tables : [];
+  sel.innerHTML = '<option value="">Tüm tablolar</option>' + ts.map((t) => `<option value="${esc(t.id)}" ${String(t.id) === view.tableId ? 'selected' : ''}>${esc(t.title)}</option>`).join('');
+}
+
+const PIN_COLS = [
+  { key: 'table', label: 'Tablo' }, { key: 'rowIndex', label: '#' },
+  ...KEYS.map((k) => ({ key: k, label: KEY_LABEL[k] })),
+  { key: 'twisted', label: 'Twisted' }, { key: 'note', label: 'Not' }, { key: 'issue', label: 'Sorun' },
+];
+
+function visibleRows() {
+  const d = cur;
+  if (!d) return [];
+  const title = new Map(d.tables.map((t) => [String(t.id), t.title]));
+  let rows = d.rows;
+  if (view.issueFocus) { const set = new Set(view.issueFocus.rowRefs.map(refKey)); rows = rows.filter((r) => set.has(rowKey(r))); }
+  if (view.tableId) rows = rows.filter((r) => String(r.tableId) === view.tableId);
+  if (view.onlyIssues) rows = rows.filter((r) => d.issueIndex.has(rowKey(r)));
+  if (view.search) {
+    const q = lower(view.search);
+    rows = rows.filter((r) => [r.from, r.to, r.color, r.size, r.type, r.code, r.note, title.get(String(r.tableId))].some((v) => lower(v).includes(q)));
+  }
+  if (view.sortKey) {
+    const k = view.sortKey, dir = view.sortDir;
+    const val = (r) => k === 'table' ? title.get(String(r.tableId)) : k === 'issue' ? (d.issueIndex.get(rowKey(r))?.severity === 'error' ? 0 : d.issueIndex.has(rowKey(r)) ? 1 : 2)
+      : k === 'twisted' ? (r.twisted ? 0 : 1) : r[k];
+    rows = rows.slice().sort((a, b) => {
+      const va = val(a), vb = val(b);
+      if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+      if (va === '' && vb !== '') return 1;
+      if (vb === '' && va !== '') return -1;
+      return collator.compare(String(va ?? ''), String(vb ?? '')) * dir;
+    });
+  }
+  return rows;
+}
+
+// Virtual list: only the rows in view (plus a margin) are in the page, so thousands of rows scroll smoothly.
+const ROW_H = 22;
+let pinList = [];
+let pinTitles = new Map();
+let lastPinSig = '';
+function renderPins() {
+  const d = cur;
+  const tbl = $('#pinTable');
+  tbl.innerHTML = '<colgroup>' + PIN_COLS.map((c) => `<col style="width:${PIN_W[c.key]}px">`).join('') + '</colgroup>' +
+    '<thead><tr>' + PIN_COLS.map((c) => `<th data-k="${c.key}">${esc(c.label)}${view.sortKey === c.key ? `<span class="arrow"> ${view.sortDir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('') + '</tr></thead><tbody></tbody>';
+  tbl.style.width = PIN_COLS.reduce((s, c) => s + PIN_W[c.key], 0) + 'px';
+  if (!d) { pinList = []; $('#pinFoot').textContent = ''; $('#issueChip').innerHTML = ''; return; }
+  pinTitles = new Map(d.tables.map((t) => [String(t.id), t.title]));
+  pinList = visibleRows();
+  const sig = JSON.stringify([d.id, view.search, view.tableId, view.onlyIssues, view.issueFocus?.message, view.sortKey, view.sortDir]);
+  if (sig !== lastPinSig) { lastPinSig = sig; $('#pinScroll').scrollTop = 0; }
+  renderPinWindow(true);
+  $('#pinFoot').textContent = `${pinList.length} / ${d.rows.length} satır`;
+  $('#issueChip').innerHTML = view.issueFocus ? `<span class="chip">${view.issueFocus.pseudo ? 'Seçili' : 'Seçili sorun'}: ${esc(trim(view.issueFocus.message, 40))}<button title="Kaldır">×</button></span>` : '';
+}
+const PIN_W = { table: 120, rowIndex: 46, from: 130, to: 130, color: 64, size: 74, type: 84, code: 92, twisted: 64, note: 110, issue: 320 };
+let lastWindow = '';
+function renderPinWindow(force = false) {
+  const sc = $('#pinScroll');
+  const tbody = $('#pinTable tbody');
+  if (!tbody) return;
+  const d = cur;
+  const n = pinList.length;
+  const vh = sc.clientHeight || 800;
+  const start = Math.max(0, Math.floor(sc.scrollTop / ROW_H) - 20);
+  const end = Math.min(n, Math.ceil((sc.scrollTop + vh) / ROW_H) + 20);
+  const key = `${start}:${end}:${n}`;
+  if (!force && key === lastWindow) return;
+  lastWindow = key;
+  let html = start ? `<tr class="spacer" style="height:${start * ROW_H}px"><td colspan="${PIN_COLS.length}"></td></tr>` : '';
+  for (let i = start; i < end; i++) {
+    const r = pinList[i];
+    const k = rowKey(r);
+    const is = d.issueIndex.get(k);
+    const cls = [is ? is.severity === 'error' ? 'err' : 'warn' : '', view.selRow === k ? 'sel' : ''].join(' ');
+    html += `<tr class="${cls}" data-i="${i}"><td>${esc(pinTitles.get(String(r.tableId)))}</td><td>${esc(r.rowIndex)}</td>` +
+      KEYS.map((key) => `<td title="${esc(r[key])}">${esc(r[key])}</td>`).join('') +
+      `<td>${r.twisted ? 'Evet' : ''}</td><td title="${esc(r.note)}">${esc(r.note)}</td><td title="${esc(is?.messages.join('\n'))}">${is ? `<span class="sevdot ${is.severity}"></span>${esc(is.messages[0])}${is.messages.length > 1 ? ` (+${is.messages.length - 1})` : ''}` : ''}</td></tr>`;
+  }
+  if (end < n) html += `<tr class="spacer" style="height:${(n - end) * ROW_H}px"><td colspan="${PIN_COLS.length}"></td></tr>`;
+  tbody.innerHTML = html;
+}
+let pinScrollPending = false;
+$('#pinScroll').addEventListener('scroll', () => {
+  if (pinScrollPending) return;
+  pinScrollPending = true;
+  requestAnimationFrame(() => { pinScrollPending = false; renderPinWindow(); });
+}, { passive: true });
+function scrollToPin(k) {
+  const i = pinList.findIndex((r) => rowKey(r) === k);
+  if (i < 0) return;
+  const sc = $('#pinScroll');
+  const top = i * ROW_H, vh = sc.clientHeight || 400;
+  if (top < sc.scrollTop + ROW_H || top > sc.scrollTop + vh - 2 * ROW_H) sc.scrollTop = Math.max(0, top - vh / 3);
+  renderPinWindow(true);
+}
+function trim(s, n) { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+$('#pinTable').addEventListener('click', (e) => {
+  const th = e.target.closest('th');
+  if (th) { const k = th.dataset.k; if (view.sortKey === k) view.sortDir = -view.sortDir; else { view.sortKey = k; view.sortDir = 1; } renderPins(); return; }
+  const tr = e.target.closest('tbody tr[data-i]');
+  if (!tr) return;
+  const r = pinList[Number(tr.dataset.i)];
+  if (!r) return;
+  view.selRow = rowKey(r);
+  document.querySelectorAll('#pinTable tr.sel').forEach((x) => x.classList.remove('sel'));
+  tr.classList.add('sel');
+  preview.focus(Number(r.x), Number(r.y));
+});
+$('#issueChip').addEventListener('click', (e) => { if (e.target.closest('button')) { view.issueFocus = null; renderPins(); renderIssues(); updateMarks(); } });
+let searchTimer = 0;
+$('#search').addEventListener('input', (e) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { view.search = e.target.value; $('#pinScroll').scrollTop = 0; renderPins(); }, 120); });
+$('#tableFilter').onchange = (e) => { view.tableId = e.target.value; renderPins(); };
+$('#onlyIssues').onchange = (e) => { view.onlyIssues = e.target.checked; renderPins(); };
+
+function renderTables() {
+  const d = cur;
+  const box = $('#tableCards');
+  const warn = $('#warnings');
+  if (!d) { box.innerHTML = ''; warn.innerHTML = ''; return; }
+  warn.innerHTML = (d.result.mock ? '<div class="note info">Bu örnek veridir. Gerçek dosya okuyucu hazır olunca sürüklediğiniz çizim okunacak.</div>' : '') +
+    (d.result.warnings || []).filter((w) => !d.result.mock || !/örnek/i.test(w)).map((w) => `<div class="note">${esc(w)}</div>`).join('') +
+    (!d.result.tables.length ? '<div class="note">Bu çizimde kablo tablosu bulunamadı.</div>' : '');
+  box.innerHTML = d.result.tables.map((t) => {
+    const id = String(t.id);
+    const low = t.confidence < LOW_CONF;
+    const excluded = d.excluded.has(id);
+    const cols = t.columns.filter((c) => c.key).map((c) => KEY_LABEL[c.key] || c.key);
+    const missing = KEYS.filter((k) => !t.columns.some((c) => c.key === k)).map((k) => KEY_LABEL[k]);
+    return `<div class="card ${low ? 'low' : ''} ${preview.selTable === id ? 'sel' : ''}" data-id="${esc(id)}">
+      <div class="row1"><span class="title">${esc(t.title)}</span>
+        <span class="badge ${low ? 'warn' : 'ok'}">%${Math.round(t.confidence * 100)}</span>
+        <label class="muted"><input type="checkbox" data-act="include" ${excluded ? '' : 'checked'}> Listeye dahil</label></div>
+      <div class="meta">${t.rows.length} satır · Sütunlar: ${esc(cols.join(', ') || '—')}${missing.length ? ` · <b>Eksik:</b> ${esc(missing.join(', '))}` : ''}${t.manual ? ' · elle eşlendi' : ''}</div>
+      ${low ? '<div class="meta" style="color:var(--warn)">Sütunlar emin değil. Lütfen “Sütunları eşle” ile kontrol edin.</div>' : ''}
+      <div class="actions"><button data-act="show">Çizimde göster</button><button data-act="rows">Satırları listele</button><button data-act="map" ${low ? 'class="primary"' : ''}>Sütunları eşle</button></div>
+    </div>`;
+  }).join('');
+}
+
+$('#tableCards').addEventListener('click', async (e) => {
+  const card = e.target.closest('.card');
+  if (!card) return;
+  const id = card.dataset.id;
+  const act = e.target.dataset.act;
+  if (act === 'include') return; // handled by change
+  if (act === 'show') selectTable(id, true);
+  else if (act === 'rows') { view.tableId = id; view.issueFocus = null; renderTableFilter(); renderPins(); showTab('pins'); selectTable(id); }
+  else if (act === 'map') openMapping(id);
+  else selectTable(id);
+});
+$('#tableCards').addEventListener('change', async (e) => {
+  if (e.target.dataset.act !== 'include') return;
+  const id = e.target.closest('.card').dataset.id;
+  if (e.target.checked) cur.excluded.delete(id); else cur.excluded.add(id);
+  if (view.tableId === id && !e.target.checked) view.tableId = '';
+  await recompute();
+  renderAll();
+  preview.draw();
+});
+
+const ruleLabel = (r) => checks?.RULES?.[r] || r || '';
+function renderIssues() {
+  const d = cur;
+  const box = $('#issueList');
+  $('#checksSource').textContent = d?.checksSource || '';
+  const rf = $('#ruleFilter');
+  const rules = d ? [...new Set(d.issues.map((i) => i.rule).filter(Boolean))] : [];
+  if (view.rule && !rules.includes(view.rule)) view.rule = '';
+  rf.innerHTML = '<option value="">Tüm kurallar</option>' + rules.map((r) => `<option value="${esc(r)}" ${r === view.rule ? 'selected' : ''}>${esc(ruleLabel(r))} (${d.issues.filter((i) => i.rule === r).length})</option>`).join('');
+  if (!d) { box.innerHTML = ''; return; }
+  if (!d.issues.length) { box.innerHTML = '<div class="note info">Sorun bulunmadı.</div>'; return; }
+  const list = d.issues.filter((i) => (i.severity === 'error' ? view.showErr : view.showWarn) && (!view.rule || i.rule === view.rule));
+  const order = list.slice().sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
+  const MAX = 1000;
+  box.innerHTML = order.slice(0, MAX).map((i) => {
+    const n = d.issues.indexOf(i);
+    return `<div class="issue ${view.issueFocus === i ? 'sel' : ''}" data-n="${n}"><span class="sevdot ${i.severity}"></span>${esc(i.message)}
+      <div class="rule">${i.severity === 'error' ? 'Hata' : 'Uyarı'}${i.rule ? ' · ' + esc(ruleLabel(i.rule)) : ''} · ${(i.rowRefs || []).length} satır</div></div>`;
+  }).join('') + (order.length > MAX ? `<div class="note">İlk ${MAX} sorun gösteriliyor (${order.length}). Kural seçerek daraltın.</div>` : '')
+    || '<div class="note info">Filtreye uyan sorun yok.</div>';
+}
+$('#ruleFilter').onchange = (e) => { view.rule = e.target.value; renderIssues(); };
+$('#issueList').addEventListener('click', (e) => {
+  const el = e.target.closest('.issue');
+  if (!el) return;
+  const is = cur.issues[Number(el.dataset.n)];
+  view.issueFocus = view.issueFocus === is ? null : is;
+  renderIssues(); renderPins(); updateMarks();
+  if (view.issueFocus) {
+    const set = new Set(is.rowRefs.map(refKey));
+    const pts = cur.rows.filter((r) => set.has(rowKey(r)) && Number.isFinite(Number(r.x)) && Number.isFinite(Number(r.y)));
+    if (pts.length === 1) preview.focus(Number(pts[0].x), Number(pts[0].y));
+    else if (pts.length > 1) {
+      const xs = pts.map((p) => Number(p.x)), ys = pts.map((p) => Number(p.y));
+      const pad = (preview.medianTextH || 1) * 8;
+      preview.fit([Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad * 4, Math.max(...ys) + pad], 0.05);
+    }
+  }
+});
+$('#showErr').onchange = (e) => { view.showErr = e.target.checked; renderIssues(); };
+$('#showWarn').onchange = (e) => { view.showWarn = e.target.checked; renderIssues(); };
+
+function updateMarks() {
+  const d = cur;
+  if (!d) { preview.marks = []; preview.draw(); return; }
+  const set = view.issueFocus ? new Set(view.issueFocus.rowRefs.map(refKey)) : null;
+  preview.marks = d.rows.filter((r) => (set ? set.has(rowKey(r)) : d.issueIndex.has(rowKey(r))) && Number.isFinite(Number(r.x)))
+    .map((r) => ({ x: Number(r.x), y: Number(r.y), severity: set ? view.issueFocus.severity : d.issueIndex.get(rowKey(r)).severity }));
+  preview.draw();
+}
+
+const KIND_LABEL = { connector: 'Konnektör', splice: 'Ek (splice)', terminal: 'Terminal', node: 'Nokta' };
+const sumView = { q: '', onlyGaps: false };
+function renderSummary() {
+  const box = $('#summaryBox');
+  const d = cur;
+  if (!d) { box.innerHTML = ''; return; }
+  const list = Array.isArray(d.summary) ? d.summary : null;
+  if (!list || !list.length || !list[0] || !('name' in list[0])) {
+    const rows = summaryRows(d.summary);
+    box.innerHTML = !rows ? '<div class="note info">Özet yok.</div>' : '<table class="grid"><thead><tr>' + rows[0].map((h) => `<th>${esc(h)}</th>`).join('') + '</tr></thead><tbody>' +
+      rows.slice(1).map((r) => '<tr>' + r.map((c) => `<td style="white-space:normal">${esc(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
+    return;
+  }
+  const q = lower(sumView.q);
+  const shown = list.filter((n) => (!q || lower(n.name).includes(q)) && (!sumView.onlyGaps || (n.missingPins || []).length));
+  box.innerHTML = '<table class="grid"><thead><tr><th>Ad</th><th>Tür</th><th>Kablo</th><th>Pinler</th><th>En büyük</th><th>Boş pinler</th></tr></thead><tbody>' +
+    shown.map((n) => {
+      const ni = list.indexOf(n);
+      const pins = (n.pins || []).map((p, pi) => `<span class="pinchip ${(p.rowRefs || []).length > 1 ? 'multi' : ''}" data-n="${ni}" data-p="${pi}" title="${(p.rowRefs || []).length} kablo">${esc(p.pin)}</span>`).join('');
+      const gaps = (n.missingPins || []).map((g) => `<span class="pinchip gap">${esc(g)}</span>`).join('');
+      return `<tr><td>${esc(n.name)}</td><td>${esc(KIND_LABEL[n.kind] || n.kind || '')}</td><td>${esc(n.wireCount ?? '')}</td>
+        <td style="white-space:normal">${pins}</td><td>${esc(n.maxPin ?? '')}</td><td style="white-space:normal">${gaps}</td></tr>`;
+    }).join('') + '</tbody></table>' + (shown.length ? '' : '<div class="note info">Eşleşen konnektör yok.</div>');
+}
+$('#summaryBox').addEventListener('click', (e) => {
+  const chip = e.target.closest('.pinchip[data-p]');
+  if (!chip) return;
+  const n = cur.summary[Number(chip.dataset.n)];
+  const p = n.pins[Number(chip.dataset.p)];
+  view.issueFocus = { severity: 'warn', message: `${n.name}/${p.pin} pini`, rowRefs: p.rowRefs || [], pseudo: true };
+  view.tableId = ''; renderTableFilter();
+  renderPins(); renderIssues(); updateMarks(); showTab('pins');
+  const r = cur.rows.find((x) => (p.rowRefs || []).some((ref) => refKey(ref) === rowKey(x)));
+  if (r) preview.focus(Number(r.x), Number(r.y));
+});
+$('#sumSearch').addEventListener('input', (e) => { sumView.q = e.target.value; renderSummary(); });
+$('#sumOnlyGaps').onchange = (e) => { sumView.onlyGaps = e.target.checked; renderSummary(); };
+
+// ---------- manual column mapping ----------
+// mapState: { mode: 'table'|'region', table?, bbox, texts, clusters, textH }
+let mapState = null;
+const HEADER_WORD = /ADRES|FROM|\bTO\b|RENK|COLOU?R|KES[İI]T|SIZE|CAPI|ÇAPI|KABLO|WIRE|CABLE|T[İI]P|TYPE|KODU?|NUMBER|SECTION/i;
+
+function textsIn(result, bbox) {
+  const [x0, y0, x1, y1] = normBox(bbox);
+  const eps = Math.max(x1 - x0, y1 - y0) * 0.001;
+  return result.texts.filter((t) => t.x >= x0 - eps && t.x <= x1 + eps && t.y >= y0 - eps && t.y <= y1 + eps && String(t.text).trim());
+}
+
+function rowGroups(texts, h) {
+  const sorted = texts.slice().sort((a, b) => b.y - a.y);
+  const groups = [];
+  for (const t of sorted) {
+    const g = groups[groups.length - 1];
+    if (g && g.y - t.y <= h * 0.6) { g.items.push(t); g.minY = t.y; } else groups.push({ y: t.y, minY: t.y, items: [t] });
+  }
+  return groups;
+}
+
+function guessHeaderRows(groups) {
+  let n = 0;
+  for (const g of groups.slice(0, 4)) {
+    const hits = g.items.filter((t) => HEADER_WORD.test(t.text)).length;
+    if (hits >= Math.max(1, g.items.length / 2)) n++; else break;
+  }
+  return n;
+}
+
+// Columns from a coverage profile of text extents: a wide header text covers a gap
+// once, while data rows cover each real column many times.
+function findColumns(texts, h) {
+  if (!texts.length) return [];
+  const nRows = rowGroups(texts, h).length;
+  const thr = nRows >= 6 ? Math.max(2, Math.round(nRows * 0.15)) : 1;
+  const ev = [];
+  for (const t of texts) { const w = textW(t) / 2; ev.push([t.x - w, 1], [t.x + w, -1]); }
+  ev.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const segs = [];
+  let n = 0, start = null;
+  for (const [x, d] of ev) {
+    const before = n; n += d;
+    if (before < thr && n >= thr) start = x;
+    else if (before >= thr && n < thr && start != null) { segs.push([start, x]); start = null; }
+  }
+  const merged = [];
+  for (const s of segs) {
+    const m = merged[merged.length - 1];
+    if (m && s[0] - m[1] < h * 0.2) m[1] = s[1]; else merged.push([...s]);
+  }
+  const firstRow = rowGroups(texts, h)[0]?.items || [];
+  return merged.map(([x0, x1], i) => {
+    const items = texts.filter((t) => t.x >= x0 && t.x <= x1).sort((a, b) => b.y - a.y);
+    const mid = (x0 + x1) / 2;
+    const head = firstRow.filter((t) => t.x + textW(t) / 2 > x0 && t.x - textW(t) / 2 < x1)
+      .map((t) => [t, Math.min(Math.abs(t.x - mid), Math.abs(t.x - textW(t) / 2 - x0))]) // centred or left-aligned headers
+      .sort((a, b) => a[1] - b[1])[0]?.[0];
+    const samples = items.filter((t) => t !== head).slice(0, 4).map((t) => t.text);
+    return { i, x0, x1, x: (x0 + x1) / 2, count: items.length, header: head?.text || '', samples, key: '' };
+  });
+}
+
+function openMapping(id) {
+  const t = cur.result.tables.find((x) => String(x.id) === id);
+  if (!t?.bbox) { setStatus('Bu tablonun çizimdeki yeri bilinmiyor, elle eşlenemiyor.', true); return; }
+  startMapping({ mode: 'table', table: t, bbox: normBox(t.bbox) });
+  selectTable(id, true);
+}
+
+function startMapping(st) {
+  const texts = textsIn(cur.result, st.bbox);
+  if (!texts.length) { setStatus('Seçilen alanda yazı yok.', true); return; }
+  const h = median(texts.map((x) => x.h).filter((v) => v > 0)) || 1;
+  const clusters = findColumns(texts, h);
+  if (st.table) {
+    // the reader splits columns half-way between header centres; use the same split to preselect
+    const pcols = st.table.columns.filter((col) => col.key && Number.isFinite(col.x)).sort((a, b) => a.x - b.x);
+    const keyAt = (x) => {
+      for (let k = 0; k < pcols.length; k++) {
+        const left = k ? (pcols[k - 1].x + pcols[k].x) / 2 : -Infinity, right = k < pcols.length - 1 ? (pcols[k].x + pcols[k + 1].x) / 2 : Infinity;
+        if (x >= left && x < right) return pcols[k].key;
+      }
+      return '';
+    };
+    const byKey = new Map();
+    for (const c of clusters) {
+      const k = keyAt(c.x);
+      if (!k) continue;
+      const prev = byKey.get(k);
+      if (!prev || c.count > prev.count) byKey.set(k, c); // two clusters in one column: keep the fuller one
+    }
+    for (const [k, c] of byKey) c.key = k;
+  } else {
+    // region: guess keys from header words
+    const guess = [[/1\.?\s*ADRES|FROM/i, 'from'], [/2\.?\s*ADRES|\bTO\b/i, 'to'], [/RENK|COLOU?R/i, 'color'],
+      [/KES[İI]T|SIZE|CAPI|ÇAPI|SECTION/i, 'size'], [/T[İI]P|TYPE/i, 'type'], [/KOD|NUMBER|CABLE\s*NO/i, 'code']];
+    for (const c of clusters) for (const [re, k] of guess) if (re.test(c.header) && !clusters.some((o) => o.key === k)) { c.key = k; break; }
+  }
+  const groups = rowGroups(texts, h);
+  mapState = { ...st, texts, clusters, textH: h, groups };
+  const useParser = st.mode === 'table' ? canParserRebuild() : canParserRegion();
+  $('#mapTitle').textContent = st.mode === 'table' ? `Sütunları eşle: ${st.table.title}` : 'Seçilen alandan tablo ekle';
+  $('#headerRowsWrap').hidden = st.mode === 'table' && useParser;
+  $('#headerRows').value = guessHeaderRows(groups);
+  $('#mapMsg').textContent = clusters.length ? '' : 'Sütun bulunamadı.';
+  renderMapping();
+  showGuides(-1);
+  $('#mapDlg').showModal();
+}
+
+const canParserRebuild = () => !!(parser?.rebuildTable && cur?.result?._internal && !cur.result.mock);
+const canParserRegion = () => !!(parser?.tableFromRegion && cur?.result?._internal && !cur.result.mock);
+
+function renderMapping() {
+  const opts = (sel) => '<option value="">— kullanma —</option>' + KEYS.map((k) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${KEY_LABEL[k]}</option>`).join('');
+  $('#mapTable').innerHTML = '<thead><tr><th>Bu sütun</th><th>Başlık (en üstteki yazı)</th><th>Örnek değerler</th><th>Yazı</th></tr></thead><tbody>' +
+    mapState.clusters.map((c) => `<tr class="maprow" data-i="${c.i}"><td><select data-i="${c.i}">${opts(c.key)}</select></td><td>${esc(c.header)}</td>
+      <td class="samples">${esc(c.samples.join(' · '))}</td><td>${c.count}</td></tr>`).join('') + '</tbody>';
+}
+
+function showGuides(hot) {
+  if (!mapState) { preview.guides = null; preview.draw(); return; }
+  preview.guides = { bbox: mapState.bbox, cols: mapState.clusters.map((c) => ({ i: c.i, x: c.x, x0: c.x0, x1: c.x1, key: c.key })), hot };
+  preview.draw();
+}
+
+$('#mapTable').addEventListener('change', (e) => {
+  const i = Number(e.target.dataset.i);
+  const c = mapState.clusters[i];
+  c.key = e.target.value;
+  if (c.key) for (const o of mapState.clusters) if (o !== c && o.key === c.key) o.key = ''; // a key is used once
+  renderMapping(); showGuides(i);
+});
+$('#mapTable').addEventListener('mouseover', (e) => {
+  const tr = e.target.closest('.maprow');
+  document.querySelectorAll('.maprow.hot').forEach((x) => x.classList.remove('hot'));
+  if (tr) { tr.classList.add('hot'); showGuides(Number(tr.dataset.i)); }
+});
+$('#mapCancel').onclick = () => $('#mapDlg').close();
+$('#mapDlg').addEventListener('close', () => { mapState = null; showGuides(-1); });
+
+$('#mapApply').onclick = async () => {
+  const st = mapState;
+  const columns = st.clusters.filter((c) => c.key).map((c) => ({ key: c.key, x: c.x, header: c.header }));
+  if (!columns.some((c) => c.key === 'from') || !columns.some((c) => c.key === 'to')) { $('#mapMsg').textContent = 'En az 1. ve 2. adres seçilmeli.'; return; }
+  const headerRows = Math.max(0, Number($('#headerRows').value) || 0);
+  const res = cur.result;
+  try {
+    let table;
+    if (st.mode === 'table') {
+      const old = st.table;
+      let next;
+      if (canParserRebuild()) next = await parser.rebuildTable(res, old.id, columns);
+      else next = { ...old, ...localRebuild(st, headerRows, old.id, columns) };
+      table = { ...old, ...next, id: old.id, title: next?.title || old.title, bbox: next?.bbox || old.bbox };
+      const idx = res.tables.findIndex((t) => String(t.id) === String(old.id));
+      res.tables[idx] = table;
+    } else {
+      const title = `Elle eklenen tablo ${res.tables.filter((t) => t.manual).length + 1}`;
+      // data rows only: cut the header rows off the top of the region
+      const bbox = st.bbox.slice();
+      if (headerRows > 0 && st.groups.length > headerRows) bbox[3] = (st.groups[headerRows - 1].minY + st.groups[headerRows].y) / 2;
+      if (canParserRegion()) {
+        table = await parser.tableFromRegion(res, bbox, columns, title);
+        const idx = res.tables.findIndex((t) => t === table || String(t.id) === String(table.id));
+        if (idx < 0) res.tables.push(table);
+      } else {
+        const id = `M${res.tables.length + 1}`;
+        table = { id, title, bbox: st.bbox, ...localRebuild(st, headerRows, id, columns) };
+        res.tables.push(table);
+      }
+    }
+    table.confidence = 1;
+    table.manual = true;
+    if (!table.columns?.length) table.columns = columns;
+    table.rows = (table.rows || []).map((r, j) => normRow(r, table.id, j));
+    const at = res.tables.findIndex((t) => String(t.id) === String(table.id));
+    res.tables[at] = table;
+    $('#mapDlg').close();
+    await recompute();
+    renderAll();
+    selectTable(String(table.id));
+    setStatus(`${table.title}: ${table.rows.length} satır okundu.`);
+  } catch (e) {
+    console.error(e);
+    $('#mapMsg').textContent = 'Okunamadı: ' + (e.message || e);
+  }
+};
+
+// Used when the parser's helpers are not available (e.g. sample data).
+function localRebuild(st, headerRows, tableId, columns) {
+  const cols = st.clusters.slice().sort((a, b) => a.x - b.x);
+  const colOf = (x) => cols.find((c) => x >= c.x0 && x <= c.x1) || cols.reduce((b, c) => (Math.abs(c.x - x) < Math.abs(b.x - x) ? c : b), cols[0]);
+  const rows = st.groups.slice(headerRows).map((g, j) => {
+    const r = { tableId, rowIndex: j + 1, from: '', to: '', color: '', size: '', type: '', code: '', twisted: false, note: '', x: Infinity, y: g.y };
+    const notes = [];
+    for (const t of g.items.slice().sort((a, b) => a.x - b.x)) {
+      const c = colOf(t.x);
+      if (/twist/i.test(t.text)) { r.twisted = true; notes.push(t.text); continue; }
+      if (c?.key) r[c.key] = r[c.key] ? `${r[c.key]} ${t.text}` : String(t.text);
+      else notes.push(t.text);
+      r.x = Math.min(r.x, t.x);
+    }
+    if (!Number.isFinite(r.x)) r.x = g.items[0].x;
+    r.note = notes.join(' ');
+    return r;
+  }).filter((r) => KEYS.some((k) => r[k]));
+  return { rows, columns: columns.map(({ key, x, header }) => ({ key, x, header })) };
+}
+
+// Draw a region on the preview to add a table the reader missed.
+$('#addRegionBtn').onclick = () => {
+  if (!cur) return;
+  preview.regionMode = true;
+  $('#preview').style.cursor = 'crosshair';
+  setStatus('Çizimde tablonun üzerine bir dikdörtgen çizin (Esc: vazgeç).');
+};
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && preview.regionMode) { preview.regionMode = false; preview.region = null; $('#preview').style.cursor = ''; preview.draw(); setStatus(''); }
+});
+preview.onRegion = (bbox) => {
+  preview.regionMode = false; $('#preview').style.cursor = '';
+  setStatus('');
+  startMapping({ mode: 'region', bbox });
+};
+
+// ---------- export (built in a worker so the page stays responsive) ----------
+let exportWorker = null;
+function buildXlsxOffThread(doc) {
+  const payload = {
+    fileName: doc.fileName, tables: doc.tables.map(({ id, title }) => ({ id, title })), rows: doc.rows,
+    issues: doc.issues, issueIndex: [...doc.issueIndex.entries()], summary: doc.summary,
+  };
+  try {
+    exportWorker ||= new Worker(new URL('./export-worker.js', import.meta.url), { type: 'module' });
+  } catch (e) { exportWorker = null; }
+  if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(doc)));
+  return new Promise((resolve, reject) => {
+    exportWorker.onmessage = (e) => (e.data.ok ? resolve(e.data.bytes) : reject(new Error(e.data.error)));
+    exportWorker.onerror = (e) => { exportWorker = null; try { resolve(buildXlsx(harnessSheets(doc))); } catch (err) { reject(err); } e.preventDefault?.(); };
+    exportWorker.postMessage(payload);
+  });
+}
+$('#exportBtn').onclick = async () => {
+  if (!cur) return;
+  const base = cur.fileName.replace(/\.(dwg|dxf)$/i, '') || 'tesisat';
+  const btn = $('#exportBtn');
+  btn.disabled = true; setStatus('Excel hazırlanıyor…');
+  try {
+    const bytes = await buildXlsxOffThread(cur);
+    saveBytes(bytes, `${base}_pin_listesi.xlsx`);
+    setStatus('Excel dosyası indirildi.');
+  } catch (e) { console.error(e); setStatus('Excel oluşturulamadı: ' + (e.message || e), true); }
+  finally { btn.disabled = !cur; }
+};
+
+renderAll();
+modulesReady.then(() => { if (!parser) setStatus('Dosya okuyucu henüz eklenmedi; örnek veriyle deneyebilirsiniz.'); });
+
+// for tests / debugging
+window.__harnessUI = { docs, get cur() { return cur; }, addDoc, preview };
