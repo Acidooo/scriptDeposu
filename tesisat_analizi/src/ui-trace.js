@@ -5,6 +5,7 @@ import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js';
 import { PART_ROLE_LABEL } from './connectors.js';
 import * as po from './pinout.js';
 import { readCells } from './table-import.js';
+import { parseColor, swatchHtml } from './wirecolor.js';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'ek (splice)', ground: 'şase', connector: 'konnektör', other: 'nokta' };
@@ -62,7 +63,8 @@ export function initTrace(ctx) {
       if (p) pts.push({ x: p[0], y: p[1], label: x.depth === 0 ? x.addr : (x.pin ? `${x.conn.replace(/^.*\//, '')}/${x.pin}` : x.addr.replace(/^.*\//, '')), kind: x.depth === 0 ? 'start' : x.kind });
       const par = x.parent ? by.get(x.parent) : null;
       const q = par ? pos(d, par.addr) : null;
-      if (p && q && (p[0] !== q[0] || p[1] !== q[1])) segs.push([q[0], q[1], p[0], p[1]]);
+      // the wire's own colours (stripes) travel with the segment so the preview draws it in that colour
+      if (p && q && (p[0] !== q[0] || p[1] !== q[1])) segs.push([q[0], q[1], p[0], p[1], parseColor(x.row?.color, d.colorLegend).map((c) => c.hex)]);
     }
     // the same connector label carries several pins: one point per label is enough
     const seen = new Set();
@@ -137,7 +139,7 @@ export function initTrace(ctx) {
     const line = (x) => {
       const path = pathTo(res, x.key);
       const chain = path.map((p, i) => {
-        const wire = i > 0 ? `<span class="trWire">→ ${esc(wireLabel(p.row) || 'kablo')} →</span>` : '';
+        const wire = i > 0 ? `<span class="trWire">→ ${swatchHtml(p.row?.color, d.colorLegend)}${esc(wireLabel(p.row) || 'kablo')} →</span>` : '';
         const label = p.kind === 'pin' ? `${p.conn.replace(/^.*\//, '')}/${p.pin}` : p.addr.replace(/^.*\//, '');
         return `${wire}<span class="trNode k-${p.kind}" title="${esc(p.addr)}">${esc(label)}</span>`;
       }).join(' ');

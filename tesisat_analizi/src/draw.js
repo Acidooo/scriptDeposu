@@ -1,10 +1,11 @@
 // Drawing preview painter. Used inside preview-worker.js (OffscreenCanvas, off the main thread)
 // and, where OffscreenCanvas is not available, directly on the page.
 //
-// scene: { lines: Float64Array [x0,y0,x1,y1, ...], texts: [{text,x,y,h,w,rot}], medianTextH }
+// scene: { lines: Float64Array [x0,y0,x1,y1, ...], fills: [{rings:[[x,y,...]], box:[x0,y0,x1,y1]}], texts: [{text,x,y,h,w,rot}], medianTextH }
 // view:  { w, h, dpr, scale, cx, cy, tables:[{id,title,bbox,confidence,excluded}], selTable,
 //          marks:[{x,y,severity}], focusMark:[x,y]|null, guides:{bbox, cols:[{i,x,x0,x1,key,label}], hot}|null,
-//          region:[x0,y0,x1,y1]|null, route:{segs:[[x0,y0,x1,y1]], pts:[{x,y,label,kind}]}|null (pin trace, ui-trace.js) }
+//          region:[x0,y0,x1,y1]|null, route:{segs:[[x0,y0,x1,y1,colours?]], pts:[{x,y,label,kind}]}|null (pin trace, ui-trace.js;
+//          colours = the wire's hex colours, stripes after the first) }
 
 export const LOW_CONF = 0.6;
 // row mark colours: check severities, and revision compare (ui-diff.js)
@@ -18,7 +19,13 @@ export function makeScene(data) {
   data.lines.forEach((l, i) => { lines[i * 4] = l[0]; lines[i * 4 + 1] = l[1]; lines[i * 4 + 2] = l[2]; lines[i * 4 + 3] = l[3]; });
   const texts = data.texts.map((t) => ({ text: String(t.text), x: t.x, y: t.y, h: t.h, w: t.w, rot: t.rot }));
   const hs = texts.map((t) => t.h).filter((h) => h > 0).sort((a, b) => a - b);
-  return { lines, texts, medianTextH: hs.length ? hs[hs.length >> 1] : 1 };
+  // solid fills (SOLID entities, solid hatches) with their bounding box for culling
+  const fills = (data.fills || []).map((rings) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const r of rings) for (let i = 0; i + 1 < r.length; i += 2) { const x = r[i], y = r[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return { rings, box: [x0, y0, x1, y1] };
+  }).filter((f) => Number.isFinite(f.box[0]));
+  return { lines, fills, texts, medianTextH: hs.length ? hs[hs.length >> 1] : 1 };
 }
 
 export function paint(ctx, scene, v) {
@@ -29,10 +36,26 @@ export function paint(ctx, scene, v) {
   const X = (x) => x * s + ox, Y = (y) => oy - y * s;
   const vx0 = -ox / s, vx1 = (v.w - ox) / s, vy1 = oy / s, vy0 = (oy - v.h) / s;
 
+  // solid fills, under the lines
+  if (scene.fills && scene.fills.length) {
+    ctx.fillStyle = '#6f7a88'; ctx.beginPath();
+    for (const f of scene.fills) {
+      const b = f.box;
+      if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
+      for (const r of f.rings) {
+        if (r.length < 6) continue;
+        ctx.moveTo(X(r[0]), Y(r[1]));
+        for (let i = 2; i + 1 < r.length; i += 2) ctx.lineTo(X(r[i]), Y(r[i + 1]));
+        ctx.closePath();
+      }
+    }
+    ctx.fill('evenodd');
+  }
+
   // lines
   const L = scene.lines;
   const tiny = 0.33 / s;
-  ctx.strokeStyle = '#8a94a3'; ctx.lineWidth = 0.6; ctx.beginPath();
+  ctx.strokeStyle = '#6f7a88'; ctx.lineWidth = 0.6; ctx.beginPath();
   for (let i = 0; i < L.length; i += 4) {
     const x0 = L[i], y0 = L[i + 1], x1 = L[i + 2], y1 = L[i + 3];
     if ((x0 > x1 ? x0 : x1) < vx0 || (x0 < x1 ? x0 : x1) > vx1 || (y0 > y1 ? y0 : y1) < vy0 || (y0 < y1 ? y0 : y1) > vy1) continue;
@@ -120,9 +143,16 @@ export function paint(ctx, scene, v) {
 // Pin trace: dashed lines from the traced pin to every connector, splice and ground point it reaches, with labels.
 function paintRoute(ctx, r, X, Y) {
   ctx.save();
-  ctx.strokeStyle = 'rgba(10,143,143,.85)'; ctx.lineWidth = 2.5; ctx.setLineDash([8, 5]);
-  for (const s of r.segs || []) { ctx.beginPath(); ctx.moveTo(X(s[0]), Y(s[1])); ctx.lineTo(X(s[2]), Y(s[3])); ctx.stroke(); }
-  ctx.setLineDash([]);
+  ctx.lineCap = 'round';
+  for (const s of r.segs || []) {
+    const cols = Array.isArray(s[4]) ? s[4] : [];
+    ctx.beginPath(); ctx.moveTo(X(s[0]), Y(s[1])); ctx.lineTo(X(s[2]), Y(s[3]));
+    if (!cols.length) { ctx.strokeStyle = 'rgba(0,200,200,.9)'; ctx.lineWidth = 2.5; ctx.setLineDash([8, 5]); ctx.stroke(); ctx.setLineDash([]); continue; }
+    // the wire in its own colour: grey outline (keeps black and white visible), base colour, second colour as stripes
+    ctx.strokeStyle = '#6e6e6e'; ctx.lineWidth = 7; ctx.stroke();
+    ctx.strokeStyle = cols[0]; ctx.lineWidth = 5; ctx.stroke();
+    if (cols[1]) { ctx.strokeStyle = cols[1]; ctx.setLineDash([7, 7]); ctx.lineCap = 'butt'; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'round'; }
+  }
   ctx.font = '600 12px system-ui, sans-serif';
   for (const p of r.pts || []) {
     const sx = X(p.x), sy = Y(p.y), start = p.kind === 'start';

@@ -7,7 +7,7 @@
 <style>
   [hidden] { display: none !important; }
   :root {
-    --bg: #f5f6f8; --panel: #fff; --line: #d9dde3; --text: #1d232b; --muted: #6b7480;
+    --bg: #dfe2e6; --panel: #eceef1; --line: #cbd0d7; --field: #f4f5f7; --canvas: #e6e8eb; --text: #1d232b; --muted: #6b7480;
     --accent: #0057ff; --ok: #00b830; --warn: #ff8a00; --err: #ff0022;
     --err-bg: #ffd3d8; --warn-bg: #ffe7b0; --sel-bg: #c7dbff;
   }
@@ -18,11 +18,11 @@
   header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   header h1 { font-size: 15px; margin: 0 8px 0 0; }
   button, select, input[type=text], input[type=number] { font: inherit; }
-  button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button { border: 1px solid var(--line); background: var(--field); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--accent); }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   button:disabled { opacity: .5; cursor: default; }
-  select, input[type=text], input[type=number] { border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: #fff; }
+  select, input[type=text], input[type=number] { border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: var(--field); }
   .spacer { flex: 1; }
   .muted { color: var(--muted); }
   #status { color: var(--muted); max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -30,7 +30,7 @@
 
   main { display: grid; grid-template-columns: minmax(300px, 1fr) 6px minmax(420px, var(--right, 52%)); min-height: 0; }
   #splitter { cursor: col-resize; background: var(--line); }
-  #previewWrap { position: relative; min-height: 0; overflow: hidden; background: #fff; }
+  #previewWrap { position: relative; min-height: 0; overflow: hidden; background: var(--canvas); }
   #preview { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
   #preview.dragging { cursor: grabbing; }
   .previewTools { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; }
@@ -43,7 +43,7 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
   #empty[hidden] { display: none; }
-  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 40px 48px; text-align: center; background: #fafbfc; max-width: 460px; }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 40px 48px; text-align: center; background: var(--field); max-width: 460px; }
   .drop h2 { margin: 0 0 6px; font-size: 17px; }
   .drop p { margin: 4px 0 14px; color: var(--muted); }
   #dropOverlay { position: fixed; inset: 0; background: rgba(31,111,235,.12); border: 3px dashed var(--accent); display: none; align-items: center; justify-content: center; font-size: 20px; color: var(--accent); z-index: 50; pointer-events: none; }
@@ -53,7 +53,7 @@
   .tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 8px; }
   .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 9px 12px; }
   .tabs button.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
-  .badge { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 9px; background: #eef0f3; color: var(--text); font-size: 11px; text-align: center; margin-left: 4px; }
+  .badge { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 9px; background: #dde1e6; color: var(--text); font-size: 11px; text-align: center; margin-left: 4px; }
   .badge.err { background: var(--err); color: #fff; }
   .badge.warn { background: var(--warn); color: #fff; }
   .badge.ok { background: var(--ok); color: #fff; }
@@ -63,9 +63,9 @@
   .scroll { flex: 1; overflow: auto; min-height: 0; }
 
   table.grid { border-collapse: collapse; width: 100%; font-size: 12px; }
-  table.grid th { position: sticky; top: 0; background: #f0f2f5; text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; z-index: 1; }
+  table.grid th { position: sticky; top: 0; background: #e1e4e8; text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; z-index: 1; }
   table.grid th .arrow { color: var(--accent); }
-  table.grid td { padding: 3px 6px; border-bottom: 1px solid #eef0f3; white-space: nowrap; }
+  table.grid td { padding: 3px 6px; border-bottom: 1px solid #dde1e6; white-space: nowrap; }
   #pinTable { table-layout: fixed; }
   #pinTable td { height: 22px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
   #pinTable tr.spacer td { padding: 0; border: 0; height: auto; }
@@ -107,7 +107,7 @@
   .card .meta { color: var(--muted); font-size: 12px; margin: 4px 0 6px; }
   .card .actions { display: flex; gap: 6px; }
 
-  .issue { padding: 7px 10px; border-bottom: 1px solid #eef0f3; cursor: pointer; }
+  .issue { padding: 7px 10px; border-bottom: 1px solid #dde1e6; cursor: pointer; }
   .issue:hover { background: #f5f8ff; }
   .issue.sel { background: var(--sel-bg); }
   .issue .rule { color: var(--muted); font-size: 11px; }
@@ -122,7 +122,8 @@
   .dlgFoot { padding: 10px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
   .maprow td { vertical-align: top; }
   .maprow.hot td { background: #eef4ff; }
-  .pinchip { display:inline-block; padding:0 5px; margin:1px; border-radius:4px; background:#eef0f3; cursor:pointer; font-size:11px; }
+  .wsw { display:inline-block; width:11px; height:11px; margin-right:4px; vertical-align:-1px; border:1px solid #6e6e6e; border-radius:2px; box-sizing:border-box; }
+  .pinchip { display:inline-block; padding:0 5px; margin:1px; border-radius:4px; background:#dde1e6; cursor:pointer; font-size:11px; }
   .pinchip.multi { background: var(--warn-bg); outline: 1px solid var(--warn); }
   .pinchip.gap { background:#fff; outline:1px dashed var(--line); color: var(--muted); cursor: default; }
   .dtag { display: inline-block; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 17px; margin-right: 4px; }

@@ -56,6 +56,7 @@ export function analyzeDrawing(drawing, warnings = []) {
     tables: tables.map(publicTable),
     texts: flat.texts.map(t => ({ text: t.text, x: t.cx, y: t.cy, h: t.h, layer: t.layer, rot: t.rot, w: t.w })),
     lines: flat.lines,
+    fills: flat.fills || [],
     warnings,
     space,
     connectors: {},
@@ -145,7 +146,7 @@ let libPromise = null;
 // solids, images, splines…) is skipped before LibreDWG converts it to JS, which saves time and memory.
 const NEEDED_TYPES = new Set([1 /* TEXT */, 2 /* ATTRIB */, 6 /* SEQEND */, 7 /* INSERT */, 8 /* MINSERT */,
   10 /* VERTEX_2D */, 11 /* VERTEX_3D */, 15 /* POLYLINE_2D */, 16 /* POLYLINE_3D */, 19 /* LINE */,
-  17 /* ARC */, 18 /* CIRCLE */, 35 /* ELLIPSE */,
+  17 /* ARC */, 18 /* CIRCLE */, 35 /* ELLIPSE */, 31 /* SOLID */, 36 /* SPLINE */, 78 /* HATCH */,
   44 /* MTEXT */, 77 /* LWPOLYLINE */, 722 /* TABLE */]);
 function keepOnlyNeededEntities(lib) {
   const orig = lib.dwg_object_to_entity && lib.dwg_object_to_entity.bind(lib);
@@ -268,6 +269,104 @@ export function bulgePoints(verts, closed) {
   if (closed && n > 1) out.push([verts[0].x, verts[0].y]);
   return out;
 }
+/** points on a B-spline (de Boor; weights for rational splines); fit points when there are no control points */
+export function splinePoints(degree, knots, ctrl, weights, fit) {
+  const P = (ctrl || []).map(c => [c.x || 0, c.y || 0]);
+  const p = degree || 3, U = knots || [];
+  if (P.length < 2 || U.length !== P.length + p + 1) return (fit && fit.length > 1 ? fit : ctrl || []).map(c => [c.x || 0, c.y || 0]);
+  const W = weights && weights.length === P.length ? weights : null;
+  const u0 = U[p], u1 = U[P.length];
+  const n = Math.min(48, Math.max(8, P.length * 2)), out = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i === n ? u1 - 1e-9 * (u1 - u0) : u0 + (u1 - u0) * i / n;
+    let k = p; while (k < P.length - 1 && U[k + 1] <= u) k++;
+    const d = [];
+    for (let j = 0; j <= p; j++) { const c = P[k - p + j], w = W ? W[k - p + j] : 1; d.push([c[0] * w, c[1] * w, w]); }
+    for (let r = 1; r <= p; r++) for (let j = p; j >= r; j--) {
+      const den = U[j + 1 + k - r] - U[j + k - p]; const a = den ? (u - U[j + k - p]) / den : 0;
+      for (let q = 0; q < 3; q++) d[j][q] = (1 - a) * d[j - 1][q] + a * d[j][q];
+    }
+    out.push([d[p][0] / d[p][2], d[p][1] / d[p][2]]);
+  }
+  return out;
+}
+
+/** closed rings of a hatch boundary (LibreDWG paths: edges, or polyline vertices with bulges) */
+export function hatchRings(paths) {
+  const rings = [];
+  for (const path of paths || []) {
+    let pts = [];
+    if (path.vertices) pts = bulgePoints(path.vertices.map(v => ({ x: v.x, y: v.y, bulge: v.bulge || 0 })), true);
+    else for (const e of path.edges || []) {
+      let q = [];
+      if (e.type === 1) q = [pt(e.start), pt(e.end)];
+      else if (e.type === 2 || e.type === 3) {
+        const c = e.center || {}, ccw = e.isCCW !== 0 && e.isCCW !== false;
+        let a0 = e.startAngle || 0, a1 = e.endAngle || 0;
+        if (!ccw) { const t = a0; a0 = 2 * Math.PI - a1; a1 = 2 * Math.PI - t; }
+        if (Math.abs(a1 - a0) >= 2 * Math.PI - 1e-9) a1 = a0 + 2 * Math.PI;
+        q = e.type === 2 ? arcPoints(c.x || 0, c.y || 0, e.radius || 0, a0, a1)
+          : ellipsePoints(c.x || 0, c.y || 0, e.end?.x || 0, e.end?.y || 0, e.lengthOfMinorAxis || 1, a0, a1);
+        if (!ccw) q.reverse();
+      } else if (e.type === 4) q = splinePoints(e.degree, e.knots, e.controlPoints, null, e.fitDatum);
+      for (const x of q) { const l = pts[pts.length - 1]; if (!l || Math.abs(l[0] - x[0]) > 1e-9 || Math.abs(l[1] - x[1]) > 1e-9) pts.push(x); }
+    }
+    if (pts.length > 2) rings.push(pts);
+  }
+  return rings;
+}
+
+/** pattern lines of a hatch clipped to its rings (even-odd), dashes applied; null when it would be too dense */
+export function hatchSegments(rings, deflines, maxSegs = 6000) {
+  if (!rings.length || !deflines || !deflines.length) return [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const r of rings) for (const [x, y] of r) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const out = [];
+  for (const dl of deflines) {
+    const a = dl.angle || 0, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
+    const bx = dl.base?.x || 0, by = dl.base?.y || 0, ox = dl.offset?.x || 0, oy = dl.offset?.y || 0;
+    const sp = ox * nx + oy * ny;                    // spacing between lines
+    if (Math.abs(sp) < 1e-9) continue;
+    const shift = ox * ux + oy * uy;                 // dash shift from one line to the next
+    const ds = (dl.dashLengths || []).filter(Number.isFinite);
+    const per = ds.reduce((t, v) => t + Math.abs(v), 0);
+    const proj = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => (x - bx) * nx + (y - by) * ny);
+    let k0 = Math.ceil(Math.min(...proj) / sp), k1 = Math.floor(Math.max(...proj) / sp);
+    if (k0 > k1) [k0, k1] = [k1, k0];
+    if (k1 - k0 > 2000) return null;
+    for (let k = k0; k <= k1; k++) {
+      const px = bx + k * ox, py = by + k * oy;
+      const ts = [];
+      for (const r of rings) for (let i = 0; i < r.length; i++) {
+        const [ax, ay] = r[i], [cx, cy] = r[(i + 1) % r.length];
+        const ex = cx - ax, ey = cy - ay;
+        const den = ux * ey - uy * ex;
+        if (Math.abs(den) < 1e-12) continue;
+        const wx = ax - px, wy = ay - py;
+        const t = (wx * ey - wy * ex) / den, s = (wx * uy - wy * ux) / den;
+        if (s >= 0 && s < 1) ts.push(t);
+      }
+      ts.sort((p, q) => p - q);
+      for (let i = 0; i + 1 < ts.length; i += 2) {
+        const t0 = ts[i], t1 = ts[i + 1];
+        if (!per) { out.push([px + ux * t0, py + uy * t0, px + ux * t1, py + uy * t1]); }
+        else {
+          // dashes start at the line's base point, shifted along the line from one line to the next
+          let t = t0 - ((((t0 - k * shift) % per) + per) % per), j = 0;
+          while (t < t1) {
+            const L = ds[j % ds.length], e = t + Math.abs(L);
+            if (L >= 0 && e > t0) { const s0 = Math.max(t, t0), s1 = Math.min(e || t, t1); if (L === 0) out.push([px + ux * s0, py + uy * s0, px + ux * s0, py + uy * s0]); else if (s1 > s0) out.push([px + ux * s0, py + uy * s0, px + ux * s1, py + uy * s1]); }
+            t = e; j++;
+            if (out.length > maxSegs) return null;
+          }
+        }
+        if (out.length > maxSegs) return null;
+      }
+    }
+  }
+  return out;
+}
+
 // entities with a downward extrusion (mirrored) are stored with x flipped
 const ocsX = (e) => (e.extrusionDirection && e.extrusionDirection.z < 0 ? -1 : 1);
 const flipX = (pts, f) => (f < 0 ? pts.map(([x, y]) => [-x, y]) : pts);
@@ -308,6 +407,24 @@ function libreEntity(e) {
       if (!(e.radius > 0)) return null;
       const f = ocsX(e), c = e.center || {};
       return { kind: 'line', pts: flipX(arcPoints(c.x || 0, c.y || 0, e.radius, e.startAngle || 0, e.endAngle || 0), f), closed: false, layer };
+    }
+    case 'SOLID': {
+      const c = [e.corner1, e.corner2, e.corner4, e.corner3].filter(Boolean).map(pt);
+      return c.length >= 3 ? { kind: 'fill', rings: [flipX(c, ocsX(e))], layer } : null;
+    }
+    case 'SPLINE': {
+      const pts = splinePoints(e.degree, e.knots, e.controlPoints, e.weights, e.fitPoints);
+      return pts.length > 1 ? { kind: 'line', pts, closed: false, layer } : null;
+    }
+    case 'HATCH': {
+      const f = ocsX(e);
+      const rings = hatchRings(e.boundaryPaths).map(r => flipX(r, f));
+      if (!rings.length) return null;
+      if (e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '')) return { kind: 'fill', rings, layer };
+      let segs = hatchSegments(rings, e.definitionLines);
+      if (!segs) segs = [];                         // too dense to draw: outline only
+      for (const r of rings) for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; segs.push([a[0], a[1], b[0], b[1]]); }
+      return { kind: 'segs', segs, layer };
     }
     case 'ELLIPSE': {
       const c = e.center || {}, m = e.majorAxisEndPoint || {};
@@ -545,7 +662,7 @@ function dxfMtext(g, layer) {
 const CHAR_W = 0.78; // average glyph width / text height, rough
 
 function flatten(drawing, entities, warnings) {
-  const texts = [], lines = [], inserts = [];
+  const texts = [], lines = [], inserts = [], fills = [];
   const I = [1, 0, 0, 1, 0, 0]; // affine [a,b,c,d,e,f]: x'=a*x+c*y+e, y'=b*x+d*y+f
   let count = 0;
   const visit = (list, M, depth, owner) => {
@@ -557,6 +674,11 @@ function flatten(drawing, entities, warnings) {
       } else if (e.kind === 'line') {
         for (let k = 0; k + 1 < e.pts.length; k++) lines.push(seg(M, e.pts[k], e.pts[k + 1]));
         if (e.closed && e.pts.length > 2) lines.push(seg(M, e.pts[e.pts.length - 1], e.pts[0]));
+      } else if (e.kind === 'segs') {
+        for (const q of e.segs) lines.push(seg(M, [q[0], q[1]], [q[2], q[3]]));
+      } else if (e.kind === 'fill') {
+        // solid fill: one flat [x,y,x,y,...] ring per boundary, painted even-odd under the lines
+        if (fills.length < 20000) fills.push(e.rings.map(r => r.flatMap(p => { const q = ap(M, p[0], p[1]); return [round(q[0]), round(q[1])]; })));
       } else if (e.kind === 'insert') {
         const blk = drawing.blocks.get(e.name);
         if (depth > 10) continue;
@@ -600,7 +722,7 @@ function flatten(drawing, entities, warnings) {
     }
   };
   visit(entities, I, 0, null);
-  return { texts, lines, inserts };
+  return { texts, lines, inserts, fills };
 }
 
 function seg(M, p, q) {

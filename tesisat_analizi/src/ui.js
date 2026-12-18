@@ -5,6 +5,7 @@ import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js';
 import * as conn from './ui-conn.js';
 import { initDiff } from './ui-diff.js';
 import { initTrace } from './ui-trace.js';
+import { swatchHtml, legendFromTexts } from './wirecolor.js';
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
 const KEY_LABEL = { from: '1. Adres', to: '2. Adres', color: 'Renk', size: 'Kesit', type: 'Kablo tipi', code: 'Kablo kodu' };
@@ -45,6 +46,7 @@ function normalize(res) {
   const r = res && typeof res === 'object' ? res : {};
   r.texts = (r.texts || []).filter((t) => t && Number.isFinite(t.x) && Number.isFinite(t.y) && t.text != null);
   r.lines = (r.lines || []).filter((l) => Array.isArray(l) && l.length >= 4 && l.every(Number.isFinite));
+  r.fills = Array.isArray(r.fills) ? r.fills : [];
   r.warnings = r.warnings || [];
   r.tables = (r.tables || []).map((t, i) => {
     const id = t.id ?? `T${i + 1}`;
@@ -94,6 +96,8 @@ async function recompute() {
   await modulesReady;
   const opts = { ...conn.checkOptions(potRules), info: true, exemptTypes, exemptJoints };
   d.userDesc ||= conn.loadUserDescriptions(d.fileName);
+  // colour codes: the drawing's own legend ("R--KIRMIZI [RED]") when it has one, else the default
+  if (d.colorLegend === undefined) { try { d.colorLegend = legendFromTexts(d.result.texts); } catch (e) { d.colorLegend = null; } }
   d.addrDesc = new Map();
   d.pot = EMPTY_POT;
   if (checks?.potentials) {
@@ -338,8 +342,9 @@ class Preview {
     };
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', endDrag);
-    canvas.addEventListener('dblclick', () => this.fit(this.bounds));
-    canvas.title = 'Tekerlek: yakınlaştır / uzaklaştır · Sürükle (sol veya orta tuş): kaydır · Çift tıkla: tüm çizim';
+    // double click: zoom to the table (or traced point / marked row) under the pointer, on empty space fit the drawing
+    canvas.addEventListener('dblclick', (e) => { const b = this.itemBox(e.offsetX, e.offsetY); this.fit(b || this.bounds, b ? 0.06 : 0.04); });
+    canvas.title = 'Tekerlek: yakınlaştır / uzaklaştır · Sürükle (sol veya orta tuş): kaydır · Çift tıkla: tabloya yakınlaş, boş yerde tüm çizim';
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
   }
   resize() {
@@ -403,6 +408,19 @@ class Preview {
     const want = minScreenTextPx / (this.medianTextH || 1);
     if (this.scale < want) this.scale = this.clampScale(want);
     this.cx = x; this.cy = y; this.focusMark = [x, y]; this.draw();
+  }
+  itemBox(sx, sy) {
+    if (!this.data) return null;
+    const [x, y] = this.toWorld(sx, sy);
+    const near = 14 / this.scale, h = (this.medianTextH || 1) * 25;
+    const around = (p) => [p.x - h, p.y - h * 0.6, p.x + h, p.y + h * 0.6];
+    const routePt = (this.route?.pts || []).find((p) => Math.hypot(p.x - x, p.y - y) < near);
+    if (routePt) return around(routePt);
+    const hits = this.data.tables.filter((t) => t.bbox && inBox(t.bbox, x, y));
+    hits.sort((a, b) => boxArea(a.bbox) - boxArea(b.bbox));
+    if (hits[0]) return normBox(hits[0].bbox);
+    const mark = (this.marks || []).find((p) => Math.hypot(p.x - x, p.y - y) < near);
+    return mark ? around(mark) : null;
   }
   click(sx, sy) {
     if (!this.data) return;
@@ -611,7 +629,8 @@ function renderPinWindow(force = false) {
     html += `<tr class="${cls}" data-i="${i}"><td>${esc(pinTitles.get(String(r.tableId)))}</td><td>${esc(r.rowIndex)}</td>` +
       KEYS.map((key) => {
         const dsc = key === 'from' || key === 'to' ? descOfAddr(d, r[key]) : '';
-        return `<td title="${esc(r[key])}${dsc ? esc(' — ' + dsc) : ''}">${esc(r[key])}${dsc ? '<span class="desc-dot"></span>' : ''}</td>`;
+        const sw = key === 'color' ? swatchHtml(r.color, d.colorLegend) : '';
+        return `<td title="${esc(r[key])}${dsc ? esc(' — ' + dsc) : ''}">${sw}${esc(r[key])}${dsc ? '<span class="desc-dot"></span>' : ''}</td>`;
       }).join('') + potCell(d.pot.byRow.get(k)) +
       `<td>${r.twisted ? 'Evet' : ''}</td><td title="${esc(r.note)}">${esc(r.note)}</td><td title="${esc(is?.messages.join('\n'))}">${is ? `<span class="sevdot ${is.severity}"></span>${esc(is.messages[0])}${is.messages.length > 1 ? ` (+${is.messages.length - 1})` : ''}` : ''}</td></tr>`;
   }
