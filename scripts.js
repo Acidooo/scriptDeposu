@@ -104,7 +104,7 @@ const toolDescriptions = {
     },
     "tesisat_analizi": {
         title: "Tesisat Analizi (Pin Listesi)",
-        description: "DWG/DXF elektrik tesisatı çizimini sürükleyin: kablo tablolarını bulur, pin listesini çıkarır; çift pin, eksik adres ve kod hatalarını gösterir, Excel'e aktarır",
+        description: "DWG, DXF, PDF veya Excel/CSV tesisat dosyasını sürükleyin: kablo tablolarını bulur, pin listesini çıkarır; çift pin, eksik adres ve kod hatalarını gösterir, Excel'e aktarır",
         category: "engineering"
     }
 };

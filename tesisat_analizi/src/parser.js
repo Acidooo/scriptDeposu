@@ -607,7 +607,7 @@ export function normalizeWord(s) {
 function words(s) { return normalizeWord(s).replace(/[^A-Z0-9.]+/g, ' ').trim().split(' ').filter(Boolean); }
 
 const ROLE_WORDS = {
-  code: ['KODU', 'KOD', 'NUMBER', 'NUMARASI', 'NUMARA', 'WIRENO', 'NO', 'ID'],
+  code: ['KODU', 'KOD', 'CODE', 'CIRCUIT', 'DEVRE', 'NUMBER', 'NUMARASI', 'NUMARA', 'WIRENO', 'NO', 'ID'],
   type: ['TIPI', 'TIP', 'TYPE', 'CINSI'],
   size: ['CAPI', 'CAP', 'KESIT', 'KESITI', 'SIZE', 'GAUGE', 'AWG', 'CSA', 'SECTION', 'MM2'],
   color: ['RENK', 'RENGI', 'COLOR', 'COLOUR', 'RENKI'],
@@ -627,6 +627,10 @@ function headerRole(text) {
   if ((has(TO_WORDS) && ws.length <= 4) || /^2\.? ?(ADRES|ADDRESS|PIN)/.test(joined)) return 'to';
   if (has(ADDR_WORDS)) return 'addr';
   if (has(['WIRE', 'CABLE', 'KABLO']) && has(['NO', 'NO.', 'NR', 'NR.', 'ID'])) return 'code';
+  // a header that is only "NO", "NR", "ID" or "#" is the wire number column
+  if (ws.length === 1 && ['NO', 'NR', 'ID', '#'].includes(ws[0].replace(/[.:]+$/, ''))) return 'code';
+  // "RENK KODU" / "COLOR CODE" is the colour column, not the wire code
+  if (has(ROLE_WORDS.color)) return 'color';
   for (const role of ['code', 'type', 'size', 'color']) {
     const list = ROLE_WORDS[role].filter(w => !['NO', 'ID'].includes(w));
     if (has(list)) return role;
