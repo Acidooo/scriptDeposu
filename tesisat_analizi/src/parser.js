@@ -1119,6 +1119,13 @@ function buildTable(texts, hd, otherHeaders) {
     twistGroups.push(near.map(o => o.r));
   }
   twistGroups.forEach((g, k) => g.forEach(r => { r.twistGroup = k + 1; if (!r.note) r.note = 'TWISTED'; }));
+  // a wire code with TWS names a twisted pair: TWS-3 = pair 3 (user's convention)
+  for (const r of rows) {
+    const m = /^TWS[\s\-_.]*(\d+)$/i.exec(String(r.code || '').trim());
+    if (!m) continue;
+    r.twisted = true; r.twistPair = `TWS-${m[1]}`;
+    if (!r.note) r.note = 'TWISTED';
+  }
   rows.forEach((r, k) => (r.rowIndex = k));
   // confidence
   const keys = new Set(cols.map(c => c.key));
@@ -1193,6 +1200,7 @@ function publicTable(t) {
       tableId: t.id, rowIndex: r.rowIndex, from: r.from || '', to: r.to || '', color: r.color || '', size: r.size || '',
       type: r.type || '', code: r.code || '', twisted: !!r.twisted, note: r.note || '', x: round(r.x), y: round(r.y),
       ...(r.twistGroup ? { twistGroup: r.twistGroup } : {}),
+      ...(r.twistPair ? { twistPair: r.twistPair } : {}),
     })),
   };
 }

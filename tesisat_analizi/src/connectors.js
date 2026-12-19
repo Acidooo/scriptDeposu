@@ -13,6 +13,9 @@ const ID_RE = /^([A-Z]{1,4})\s*-?\s*(\d{1,4}[A-Z]?)$/;           // CN12, CN-53,
 const ID_IN_TEXT = /(?:^|[^A-Z0-9/])((?:[A-Z]{1,3}(?:-[A-Z]{1,3})?\/)?([A-Z]{1,4})\s?-?\s?(\d{1,4}[A-Z]?))(?![A-Z0-9])/;
 const CONNECTOR_LETTERS = new Set(['CN', 'X', 'J', 'P', 'K', 'KN', 'CON', 'CONN', 'XS', 'XP', 'B', 'F', 'R', 'H', 'E', 'M', 'Y', 'U', 'Q', 'SW', 'D', 'L']);
 const SPLICE_LETTERS = new Set(['S', 'SP', 'SPL', 'EK']);
+// user's naming: FA, FB, FC, FD = fuse boxes; RA, RB, RC, RD = relay modules (E..H kept for larger machines)
+export const BOX_RE = /^([FR])([A-H])$/;
+export const BOX_LABEL = { fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
 const GROUND_LETTERS = new Set(['T', 'GND', 'G', 'SASE', 'CH']);
 
 const ID_HEADER = ['KONNEKTOR', 'KONNEKTORLER', 'CONNECTOR', 'CONNECTORS', 'CN', 'REF', 'REFERANS', 'REFERENCE', 'ETIKET', 'LABEL', 'KOD', 'KODU', 'NO'];
@@ -130,6 +133,12 @@ export function parseAddress(addr) {
   if (!s) return null;
   const parts = s.split('/');
   for (let i = 0; i < parts.length; i++) {
+    // fuse boxes FA..FD ("C/FA/3a": fuse 3, side a) and relay modules RA..RD ("C/RA/1/86": relay 1, pin 86)
+    const box = BOX_RE.exec(parts[i]);
+    if (box && i + 1 < parts.length) {
+      const prefix = parts.slice(0, i).join('/');
+      return { conn: prefix ? prefix + '/' + parts[i] : parts[i], short: parts[i], prefix, letters: parts[i], pin: parts.slice(i + 1).join('/'), kind: box[1] === 'F' ? 'fuse' : 'relay' };
+    }
     const m = ID_RE.exec(parts[i]);
     // "CN12-3": connector CN12, pin 3 (the dash gives the pin)
     const d = !m && /^([A-Z]{1,4})(\d{1,4}[A-Z]?)-([A-Z0-9]{1,4})$/.exec(parts[i]);
@@ -324,8 +333,8 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
     const u = used.get(id);
     const f = found.get(id);
     const a = parseAddress(id) || { short: id, prefix: '', kind: 'other' };
-    const description = f ? f.description : '';
     const kind = (u && u.kind) || a.kind;
+    const description = f && f.description ? f.description : (BOX_LABEL[kind] ? `${BOX_LABEL[kind]} ${id.split("/").pop()}` : '');
     out[id] = {
       id, short: a.short, prefix: a.prefix, kind,
       net: netOf(description) || (kind === 'ground' ? 'GND' : ''),

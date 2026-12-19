@@ -279,7 +279,7 @@ export function harnessSheets(doc) {
 function num(v) { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) ? n : v; }
 
 // Turns whatever summary() returns into a header + rows table.
-const KIND_TR = { connector: 'Konnektör', splice: 'Ek (splice)', terminal: 'Terminal', node: 'Nokta' };
+const KIND_TR = { connector: 'Konnektör', splice: 'Ek (splice)', terminal: 'Terminal', node: 'Nokta', fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
 export function summaryRows(summary, extra = null) {
   if (!summary) return null;
   // shape from checks.summary(): { name, kind, pins:[{pin,rowRefs}], pinCount, wireCount, maxPin, missingPins }
@@ -293,7 +293,7 @@ export function summaryRows(summary, extra = null) {
       return (n.pins || []).map((p) => { const i = pinPot(p); return i ? `${p.pin}: ${potCell(i)}${i.weak && !i.conflict ? ' (renk)' : ''}` : ''; }).filter(Boolean).join(', ');
     };
     return [['Ad', 'Açıklama', 'Tür', 'Gerilim', 'Kablo sayısı', 'Pin sayısı', 'Kullanılan pinler', 'En büyük pin', 'Boş pinler', 'Birden fazla kablolu pinler'],
-      ...summary.map((n) => [n.name, desc[n.name] || '', KIND_TR[n.kind] || n.kind || '', potOf(n), n.wireCount ?? '', n.pinCount ?? (n.pins || []).length,
+      ...summary.map((n) => [n.name, desc[n.name] || '', KIND_TR[n.box || n.kind] || n.kind || '', potOf(n), n.wireCount ?? '', n.pinCount ?? (n.pins || []).length,
         (n.pins || []).map((p) => p.pin).join(', '), n.maxPin ?? '', (n.missingPins || []).join(', '),
         (n.pins || []).filter((p) => (p.rowRefs || []).length > 1).map((p) => p.pin).join(', ')])];
   }

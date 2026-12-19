@@ -85,9 +85,9 @@ export function ruleCounts(rows, rules) {
 }
 
 // ---------- voltage per wire ----------
-const WHY_ORDER = { rule: 0, terminal: 1, code: 2, color: 3 };
-export const WHY_LABEL = { rule: 'kural', terminal: 'şase (T)', code: 'kablo kodu', color: 'renk ipucu' };
-export const WHY_SHORT = { rule: 'kural', terminal: 'T', code: 'kod', color: 'renk' };
+const WHY_ORDER = { rule: 0, terminal: 1, code: 2, fuse: 3, color: 4 };
+export const WHY_LABEL = { rule: 'kural', terminal: 'şase (T)', code: 'kablo kodu', fuse: 'sigortanın diğer ucu', color: 'renk ipucu' };
+export const WHY_SHORT = { rule: 'kural', terminal: 'T', code: 'kod', fuse: 'sigorta', color: 'renk' };
 
 /**
  * From checks.potentials() output to per-row and per-address info.

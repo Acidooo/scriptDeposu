@@ -60,7 +60,12 @@ export const RULES = {
   'shield-end': 'Ekran (shield) ucu adres yerine yazılmış (bilgi)',
   'pair-code': 'Bükümlü / koaksiyel çiftin iki kablosu aynı kodu taşıyor (bilgi)',
   'cable-code': 'Kod sütununda kablo tanımı var, kablo kodu değil (bilgi)',
+  'box-bridged': 'Sigorta kutusu / röle modülünde pinler aynı beslemede (bilgi)',
 };
+// user's naming: FA..FD fuse boxes ("C/FA/3a" = fuse 3, side a), RA..RD relay modules ("C/RA/1/86" = relay 1, pin 86)
+const BOX_RE = /^([FR])([A-H])$/;
+const boxOf = (parts) => { for (let i = 0; i < parts.length - 1; i++) { const m = BOX_RE.exec(parts[i]); if (m) return m[1] === 'F' ? 'fuse' : 'relay'; } return ''; };
+const BOX_TR = { fuse: 'sigorta kutusu', relay: 'röle modülü' };
 
 // shield / drain rows (colour S) and words written in place of an address for a coax screen
 const SHIELD_WORD_RE = /KOAKS|COAX|SHIELD|SHLD|EKRAN|DRAIN/i;
@@ -96,6 +101,8 @@ export function parseAddress(a) {
   // "A/CN12-3": the dash gives the pin (user's convention)
   const dash = DASH_PIN_RE.exec(last);
   if (dash) return { raw, node: parts.slice(0, -1).concat(dash[1]).join('/'), pin: dash[2], kind: 'connector', valid };
+  const box = boxOf(parts);
+  if (box) return { raw, node: parts.slice(0, -1).join('/'), pin: last, kind: 'connector', valid, box };
   if (parts.length === 2) {
     if (SPLICE_RE.test(last)) return { raw, node: raw, pin: '', kind: 'splice', valid };
     if (TERMINAL_RE.test(last)) return { raw, node: raw, pin: '', kind: 'terminal', valid };
@@ -254,6 +261,30 @@ export function potentials(rows, potentialRules = [], { colorHints } = {}) {
     const hint = color && hints.get(trUpper(color).replace(/\s+/g, ''));
     if (hint && id != null) wireHints.push({ id, row: r, color, expected: hint });
   }
+  // a fuse passes its supply on: side a and side b of one fuse ("C/FA/3a", "C/FA/3b") carry the same voltage
+  const fuses = new Map();
+  for (const n of all) for (const a of n.addresses) {
+    const p = parseAddress(a);
+    const m = p.box === 'fuse' && /^(\d+)([AB])$/i.exec(p.pin);
+    if (!m) continue;
+    const k = `${p.node}/${m[1]}`;
+    if (!fuses.has(k)) fuses.set(k, new Set());
+    fuses.get(k).add(n.id);
+  }
+  for (let pass = 0; pass < 4; pass++) {
+    let changed = false;
+    for (const [k, ids] of fuses) {
+      if (ids.size !== 2) continue;
+      const [x, y] = [...ids];
+      for (const [from, to] of [[x, y], [y, x]]) {
+        const src = info.get(from).srcs.filter((q) => q.why !== 'color');
+        const pots = [...new Set(src.map((q) => q.potential))];
+        // a fuse carries a supply; ground on one side says nothing about the other
+        if (pots.length === 1 && pots[0] !== 'GND' && !info.get(to).srcs.length) { add(to, pots[0], 'fuse', `${k} sigortası üzerinden`); changed = true; }
+      }
+    }
+    if (!changed) break;
+  }
   const out = all.map((n) => {
     const srcs = info.get(n.id).srcs;
     const pots = [...new Set(srcs.map((x) => x.potential))].sort(natural);
@@ -329,7 +360,7 @@ export function runChecks(rows, options = {}) {
   for (const [a, rs] of byAddr) {
     const p = parseAddress(a);
     if (rs.length > 1 && p.kind === 'connector' && p.pin) {
-      push('error', 'pin-reused', `${a} pini ${rs.length} kabloda kullanılıyor: ${rs.map(label).join(', ')}`, rs);
+      push('error', 'pin-reused', `${a}${p.box ? ` (${BOX_TR[p.box]})` : ''} pini ${rs.length} kabloda kullanılıyor: ${rs.map(label).join(', ')}`, rs);
     }
     if (rs.length === 1 && p.kind === 'splice') push('warn', 'splice-single', `${a} ekinde yalnızca bir kablo var: ${label(rs[0])}`, rs);
   }
@@ -355,8 +386,8 @@ export function runChecks(rows, options = {}) {
   for (const [c, rs] of byCode) {
     if (rs.length < 2) continue;
     if (CABLE_SPEC_RE.test(c)) { push('info', 'cable-code', `"${c}" ${rs.length} kabloda: kablo tanımı gibi duruyor, kablo kodu sayılmadı`, rs); continue; }
-    if (rs.length === 2 && rs[0].tableId === rs[1].tableId && Math.abs(rs[0].rowIndex - rs[1].rowIndex) === 1
-      && (PAIR_CODE_RE.test(c) || (rs[0].twisted && rs[1].twisted) || rs.some(isShield))) {
+    if (rs.length === 2 && (PAIR_CODE_RE.test(c) || (rs[0].tableId === rs[1].tableId && Math.abs(rs[0].rowIndex - rs[1].rowIndex) === 1
+      && ((rs[0].twisted && rs[1].twisted) || rs.some(isShield))))) {
       push('info', 'pair-code', `"${c}" çiftin iki kablosunda: ${rs.map(label).join(', ')}`, rs); continue;
     }
     const ids = new Set(rs.map((r) => netOf.get(s(r.from) || s(r.to))));
@@ -378,9 +409,24 @@ export function runChecks(rows, options = {}) {
     if (rs.length > 1) push('warn', 'duplicate-wire', `${s(rs[0].from)} ile ${s(rs[0].to)} arasında ${rs.length} kablo var`, rs);
   }
 
-  // twisted rows come in pairs of neighbouring rows of one table
+  // twisted pairs named by code (TWS-3 = pair 3): the two wires of a pair, with the same size
+  const byPairCode = new Map();
+  for (const r of rows) {
+    const c = s(r.code);
+    if (!PAIR_CODE_RE.test(c)) continue;
+    const k = c.toUpperCase().replace(/[\s\-_.]+/g, '');
+    if (!byPairCode.has(k)) byPairCode.set(k, []);
+    byPairCode.get(k).push(r);
+  }
+  for (const rs of byPairCode.values()) {
+    if (rs.length !== 2) { push('warn', 'twisted-unpaired', `Bükümlü çift ${s(rs[0].code)}: ${rs.length} kablo var, 2 olmalı (${rs.map(label).join(', ')})`, rs); continue; }
+    const a = parseSize(rs[0].size), b = parseSize(rs[1].size);
+    if (a != null && b != null && !Number.isNaN(a) && !Number.isNaN(b) && a !== b) push('warn', 'twisted-mismatch', `Bükümlü çift ${s(rs[0].code)} kesitleri farklı: ${s(rs[0].size)} / ${s(rs[1].size)}`, rs);
+  }
+  // twisted rows marked by a note come in pairs of neighbouring rows of one table
   const byTable = new Map();
   for (const r of rows) {
+    if (PAIR_CODE_RE.test(s(r.code))) continue;   // handled by their pair code above
     if (!byTable.has(r.tableId)) byTable.set(r.tableId, []);
     byTable.get(r.tableId).push(r);
   }
@@ -405,6 +451,7 @@ export function runChecks(rows, options = {}) {
   }
 
   // two pins of one connector in the same net (a bridge, or a short)
+  const boxNodes = new Map();
   for (const n of allNets) {
     const byConn = new Map();
     for (const a of n.addresses) {
@@ -412,10 +459,13 @@ export function runChecks(rows, options = {}) {
       if (p.kind !== 'connector' || !p.pin) continue;
       if (!byConn.has(p.node)) byConn.set(p.node, []);
       byConn.get(p.node).push(p.pin);
+      if (p.box) boxNodes.set(p.node, p.box);
     }
     for (const [conn, pins] of byConn) {
       if (pins.length < 2) continue;
       const rs = rowsOfNet.get(n.id) || [];
+      // fuse inputs fed from one bus, or a relay's 30 and 86 on one supply, are usual
+      if (boxNodes.has(conn)) { push('info', 'box-bridged', `${conn} (${BOX_TR[boxNodes.get(conn)]}): ${pins.sort(natural).join(', ')} pinleri aynı beslemede`, rs); continue; }
       push('warn', 'pins-bridged', `${conn} konnektöründe ${pins.sort(natural).join(', ')} pinleri aynı hatta (köprü mü, kısa devre mi?)`, rs);
     }
   }
@@ -472,6 +522,7 @@ export function summary(rows, options = {}) {
       if (!a) continue;
       const p = parseAddress(a);
       const n = get(p.node || a, p.kind === 'empty' ? 'node' : p.kind);
+      if (p.box) n.box = p.box;
       n.wireCount++;
       if (p.pin) {
         if (!n.pins.has(p.pin)) n.pins.set(p.pin, { rowRefs: [], potential: potOf(a) });
@@ -486,7 +537,7 @@ export function summary(rows, options = {}) {
       const maxPin = nums.length ? Math.max(...nums) : null;
       const missingPins = [];
       if (maxPin != null && maxPin <= 200) for (let i = 1; i <= maxPin; i++) if (!nums.includes(i)) missingPins.push(i);
-      return { name: n.name, kind: n.kind, potential: n.potential, pins, pinCount: pins.length, wireCount: n.wireCount, maxPin, missingPins };
+      return { name: n.name, kind: n.kind, ...(n.box ? { box: n.box } : {}), potential: n.potential, pins, pinCount: pins.length, wireCount: n.wireCount, maxPin, missingPins };
     })
     .sort((a, b) => natural(a.name, b.name));
 }

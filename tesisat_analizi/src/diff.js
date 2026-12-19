@@ -29,7 +29,7 @@ export const FIELD_LABEL = {
   length: 'Uzunluk', part: 'Parça no', partNo: 'Parça no', terminal: 'Terminal', terminal1: '1. Terminal', terminal2: '2. Terminal',
   seal1: '1. Conta', seal2: '2. Conta',
 };
-const IGNORE = new Set(['tableId', 'rowIndex', 'x', 'y', 'note', 'twistGroup', 'fileId', 'issue', 'potential']);
+const IGNORE = new Set(['tableId', 'rowIndex', 'x', 'y', 'note', 'twistGroup', 'twistPair', 'fileId', 'issue', 'potential']);
 
 const s = (v) => (v == null ? '' : String(v).trim());
 const up = (v) => s(v).replace(/\s+/g, ' ').toUpperCase();

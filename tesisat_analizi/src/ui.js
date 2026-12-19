@@ -632,7 +632,7 @@ function renderPinWindow(force = false) {
         const sw = key === 'color' ? swatchHtml(r.color, d.colorLegend) : '';
         return `<td title="${esc(r[key])}${dsc ? esc(' — ' + dsc) : ''}">${sw}${esc(r[key])}${dsc ? '<span class="desc-dot"></span>' : ''}</td>`;
       }).join('') + potCell(d.pot.byRow.get(k)) +
-      `<td>${r.twisted ? 'Evet' : ''}</td><td title="${esc(r.note)}">${esc(r.note)}</td><td title="${esc(is?.messages.join('\n'))}">${is ? `<span class="sevdot ${is.severity}"></span>${esc(is.messages[0])}${is.messages.length > 1 ? ` (+${is.messages.length - 1})` : ''}` : ''}</td></tr>`;
+      `<td>${r.twisted ? (r.twistPair ? `Evet · ${esc(r.twistPair)}` : 'Evet') : ''}</td><td title="${esc(r.note)}">${esc(r.note)}</td><td title="${esc(is?.messages.join('\n'))}">${is ? `<span class="sevdot ${is.severity}"></span>${esc(is.messages[0])}${is.messages.length > 1 ? ` (+${is.messages.length - 1})` : ''}` : ''}</td></tr>`;
   }
   if (end < n) html += `<tr class="spacer" style="height:${(n - end) * ROW_H}px"><td colspan="${PIN_COLS.length}"></td></tr>`;
   tbody.innerHTML = html;
@@ -778,7 +778,7 @@ function updateMarks() {
   preview.draw();
 }
 
-const KIND_LABEL = { connector: 'Konnektör', splice: 'Ek (splice)', terminal: 'Terminal', node: 'Nokta' };
+const KIND_LABEL = { connector: 'Konnektör', splice: 'Ek (splice)', terminal: 'Terminal', node: 'Nokta', fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
 const sumView = { q: '', onlyGaps: false, onlyNoDesc: false, editing: null };
 function nodeRows(d, n) {
   const refs = (n.pins || []).flatMap((p) => p.rowRefs || []);
@@ -838,7 +838,7 @@ function renderSummary() {
           ` <button class="mini edit" data-n="${ni}" title="Açıklamayı düzelt">düzenle</button>` +
           (n.kind === 'connector' ? ` <button class="mini trace" data-n="${ni}" title="Pinout'u gir ve pinleri izle">pinler</button>` : '');
       return `<tr><td><button class="link loc" data-n="${ni}" title="Çizimde göster ve kablolarını işaretle">${esc(n.name)}</button></td>
-        <td style="white-space:normal;min-width:180px">${descHtml}</td><td>${esc(KIND_LABEL[n.kind] || n.kind || '')}</td><td>${potSummary(d, n)}</td>
+        <td style="white-space:normal;min-width:180px">${descHtml}</td><td>${esc(KIND_LABEL[n.box || n.kind] || n.kind || '')}</td><td>${potSummary(d, n)}</td>
         <td><button class="mini wires" data-n="${ni}" title="Kablolarını pin listesinde göster">${esc(n.wireCount ?? '')}</button></td>
         <td style="white-space:normal">${pins}</td><td>${esc(n.maxPin ?? '')}</td><td style="white-space:normal">${gaps}</td></tr>`;
     }).join('') + '</tbody></table>' + (shown.length ? '' : '<div class="note info">Eşleşen konnektör yok.</div>');

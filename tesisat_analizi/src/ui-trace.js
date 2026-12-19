@@ -8,7 +8,7 @@ import { readCells } from './table-import.js';
 import { parseColor, swatchHtml } from './wirecolor.js';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
-const KIND_TR = { pin: 'pin', splice: 'ek (splice)', ground: 'şase', connector: 'konnektör', other: 'nokta' };
+const KIND_TR = { pin: 'pin', splice: 'ek (splice)', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
 const LIB_BASE = 'data/';
 
 export function initTrace(ctx) {
@@ -127,7 +127,7 @@ export function initTrace(ctx) {
     return eps.slice(0, 3).map(one).join(', ') + (eps.length > 3 ? ` <span class="muted">+${eps.length - 3}</span>` : '') + via;
   }
 
-  function wireLabel(r) { return [r.code && `kod ${r.code}`, r.color, r.size].filter(Boolean).join(' · '); }
+  function wireLabel(r) { return [r.code && `kod ${r.code}`, r.color, r.size, r.twisted && (r.twistPair ? `bükümlü çift ${r.twistPair}` : 'bükümlü')].filter(Boolean).join(' · '); }
 
   function tracePanel(d, m) {
     if (!st.pin && !st.res) return '';
