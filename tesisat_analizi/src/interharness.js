@@ -71,9 +71,9 @@ export function compareHarnesses(a, b) {
       const sa = sizeNum(ra.size), sb = sizeNum(rb.size);
       if (sa && sb && Math.abs(sa - sb) > 1e-6) diff.push(`kesit ${s(ra.size)} ↔ ${s(rb.size)}`);
       if (s(ra.code) && s(rb.code) && up(ra.code) !== up(rb.code)) diff.push(`kod ${s(ra.code)} ↔ ${s(rb.code)}`);
-      // a different colour is a likely mistake; a size or code that changes at the connector is often on purpose
-      const colour = diff.some((x) => x.startsWith('renk'));
-      if (diff.length) push(colour ? 'warn' : 'info', colour ? 'bridge-color' : 'bridge-diff', `${aName}/${pin} ↔ ${b.name || hb} ${bName}/${pin}: ${diff.join(', ')}`, wa.map((w) => w.row), detail);
+      // colour or size changing at the connector is a likely mistake (user); a different wire code is only noted
+      const bad = diff.some((x) => x.startsWith('renk') || x.startsWith('kesit'));
+      if (diff.length) push(bad ? 'warn' : 'info', bad ? 'bridge-mismatch' : 'bridge-diff', `${aName}/${pin} ↔ ${b.name || hb} ${bName}/${pin}: ${diff.join(', ')}`, wa.map((w) => w.row), detail);
       const la = a.pot?.get(wa[0].addr)?.label, lb = b.pot?.get(wb[0].addr)?.label;
       if (la && lb && la !== lb && !/\?/.test(la + lb)) push('warn', 'bridge-potential', `${aName}/${pin} burada ${la}, ${b.name || hb} tarafında ${lb}`, wa.map((w) => w.row), detail);
     }
