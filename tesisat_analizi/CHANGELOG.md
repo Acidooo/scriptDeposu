@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.2.1 – 19.12.2026
+- Anahtar dosyaları için iki ayrı indirme düğmesi (tarayıcı ikinci dosyayı kendiliğinden indirmiyordu). Anahtar bu tarayıcıda saklı, yeniden kurulum gerekmez.
+
 ## v1.2.0 – 19.12.2026
 - Yedek: tüm düzenlemeler (açıklamalar, pinout'lar, gerilim kuralları, sigorta/röle, opsiyonlar, geçişler, FLRY-B) şifreli tek dosyada. Pinout kütüphanesiyle aynı anahtar ve parola; dosyayı yalnız parola açar.
 - Sayfa açılınca sitedeki data/yedek.enc.json dosyasını bulur, parolayla açar, neyin alınacağını sorar.

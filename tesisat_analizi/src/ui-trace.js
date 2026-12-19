@@ -1,14 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.2.0';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js?v=v1.2.0';
-import * as po from './pinout.js?v=v1.2.0';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.2.0';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.2.0';
-import { readCells } from './table-import.js?v=v1.2.0';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.2.0';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.2.0';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.2.1';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js?v=v1.2.1';
+import * as po from './pinout.js?v=v1.2.1';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.2.1';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.2.1';
+import { readCells } from './table-import.js?v=v1.2.1';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.2.1';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.2.1';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -306,10 +306,15 @@ export function initTrace(ctx) {
       if (a.value !== b.value) { msg.textContent = 'Parolalar aynı değil.'; return; }
       try {
         const f = await po.makeKeyFiles(a.value);
-        saveBytes(new TextEncoder().encode(f.pub), 'pinouts.pub.json');
-        setTimeout(() => saveBytes(new TextEncoder().encode(f.key), 'pinouts.key.json'), 400);
         a.value = b.value = '';
-        msg.textContent = 'İki dosya indi. Parolanızı güvenli bir yerde saklayın.';
+        // one download per click: browsers block a second automatic download
+        msg.innerHTML = '';
+        for (const [name, text] of [['pinouts.pub.json', f.pub], ['pinouts.key.json', f.key]]) {
+          const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'mini'; btn.textContent = `${name} indir`;
+          btn.onclick = () => { saveBytes(new TextEncoder().encode(text), name); btn.textContent = `${name} indi ✓`; };
+          msg.append(btn, ' ');
+        }
+        msg.append('İki dosyayı da indirin. Parolanızı güvenli bir yerde saklayın.');
       } catch (err) { msg.textContent = err.message || String(err); }
     };
     dlg.querySelector('#trEncBtn').onclick = async () => {

@@ -1,8 +1,8 @@
 // "Yedek" dialog: download an encrypted backup of all edits, open one (from the site's data/ folder or a file),
 // and merge it into this browser after the user picks what to take. Uses the pinout library's key pair:
 // sealing needs only the public key; opening needs the password (or the key remembered on this device).
-import * as bk from './backup.js?v=v1.2.0';
-import * as po from './pinout.js?v=v1.2.0';
+import * as bk from './backup.js?v=v1.2.1';
+import * as po from './pinout.js?v=v1.2.1';
 
 const DATA_BASE = 'data/';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,13 +12,12 @@ export function initBackup({ button }) {
   let siteText = null;           // text of data/yedek.enc.json, if the site has one
   let opened = null;             // { made, edits, fileText, diff }
 
-  function download(text, name, delay = 0) {
-    setTimeout(() => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-      a.download = name; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    }, delay);
+  // runs inside the click itself, so the browser counts it as the user's own download
+  function download(text, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   function keys() {
     if (site?.key && site?.pub) return { pub: site.pub, key: site.key, onSite: true };
@@ -43,7 +42,8 @@ export function initBackup({ button }) {
         <div class="muted" id="bkPwNote"></div>`;
     const makeHtml = K ? `<h4 style="margin:12px 0 4px">Yedek al</h4>
         <div class="bkRow"><button class="primary" id="bkMake">Şifreli yedeği indir</button> <span class="muted">Parola gerekmez; yalnız sizin parolanız açar.</span></div>
-        <p class="muted">Siteye koymak için indirilen <b>${bk.BACKUP_FILE}</b> dosyasını sohbette gönderin ya da GitHub'da sitenin <b>data</b> klasörüne yükleyin.${K.onSite ? '' : ` Anahtar dosyaları henüz sitede değil: <b>pinouts.pub.json</b> ve <b>pinouts.key.json</b> dosyalarını da gönderin. <button class="link" id="bkKeysAgain">Anahtar dosyalarını yeniden indir</button>`}</p>` : '';
+        <p class="muted">Siteye koymak için indirilen <b>${bk.BACKUP_FILE}</b> dosyasını sohbette gönderin ya da GitHub'da sitenin <b>data</b> klasörüne yükleyin.${K.onSite ? '' : ` Anahtar dosyaları henüz sitede değil: iki dosyayı da indirip gönderin.`}</p>
+        ${K.onSite ? '' : `<div class="bkRow"><button id="bkPub">1. pinouts.pub.json indir</button> <button id="bkKey">2. pinouts.key.json indir</button></div>`}` : '';
     const diffHtml = opened ? `
       <h4 style="margin:12px 0 4px">Yedek (${esc(opened.made.slice(0, 16).replace('T', ' '))}) ile bu tarayıcı arasındaki farklar</h4>
       ${opened.diff.length ? `<table class="grid"><thead><tr><th>Al</th><th>Düzenleme</th><th>Durum</th></tr></thead><tbody>
@@ -71,10 +71,11 @@ export function initBackup({ button }) {
       const p1 = $('#bkPw1').value, p2 = $('#bkPw2').value, note = $('#bkPwNote');
       if (p1 !== p2) { note.textContent = 'İki parola aynı değil.'; return; }
       $('#bkSetup').disabled = true; note.textContent = 'Anahtar üretiliyor…';
-      try { const f = await bk.setupKeys(p1); download(f.pub, 'pinouts.pub.json'); download(f.key, 'pinouts.key.json', 400); render(); }
+      try { await bk.setupKeys(p1); render(); }   // each key file gets its own button: browsers allow one download per click
       catch (err) { note.textContent = err.message; $('#bkSetup').disabled = false; }
     };
-    if ($('#bkKeysAgain')) $('#bkKeysAgain').onclick = () => { download(K.pub, 'pinouts.pub.json'); download(K.key, 'pinouts.key.json', 400); };
+    if ($('#bkPub')) $('#bkPub').onclick = () => { download(K.pub, 'pinouts.pub.json'); $('#bkPub').textContent = '1. pinouts.pub.json indi ✓'; };
+    if ($('#bkKey')) $('#bkKey').onclick = () => { download(K.key, 'pinouts.key.json'); $('#bkKey').textContent = '2. pinouts.key.json indi ✓'; };
     if ($('#bkMake')) $('#bkMake').onclick = async () => {
       try { const e = bk.collectEdits(); const text = await bk.encryptEdits(e, K.pub); bk.markSynced(e, text); download(text, bk.BACKUP_FILE); $('#bkMake').textContent = 'İndirildi'; }
       catch (err) { $('#bkMake').textContent = err.message; }

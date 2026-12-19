@@ -48,7 +48,7 @@ export const EN = {
   'Tesisatlar arası geçişler': 'Transitions between harnesses', 'Düzenlemelerin yedeği': 'Backup of your edits', 'Yedek al': 'Make a backup', 'Yedeği aç': 'Open a backup',
   'Şifreli yedeği indir': 'Download encrypted backup', 'Dosyadan aç…': 'Open from file…', 'Sitedeki yedeği aç': 'Open the site backup', 'Seçilenleri al': 'Take selected',
   'Anahtarı oluştur': 'Create key', 'İlk kurulum (bir kez)': 'First setup (once)', 'Parola': 'Password', 'Parola (tekrar)': 'Password (again)', 'Bu cihazda hatırla': 'Remember on this device',
-  'Sitede yedek yok.': 'No backup on the site.', 'Sitede bir yedek var.': 'There is a backup on the site.', 'Sitede yeni bir yedek var.': 'There is a newer backup on the site.',
+  'Sitede yedek yok.': 'No backup on the site.', '1. pinouts.pub.json indir': '1. Download pinouts.pub.json', '2. pinouts.key.json indir': '2. Download pinouts.key.json', 'Sitede bir yedek var.': 'There is a backup on the site.', 'Sitede yeni bir yedek var.': 'There is a newer backup on the site.',
 };
 const ATTRS = ['title', 'placeholder', 'aria-label'];
 function tr(text) { const t = text.trim(); const e = t && EN[t]; return e ? text.replace(t, e) : null; }
