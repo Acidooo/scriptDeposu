@@ -16,6 +16,8 @@ const SPLICE_LETTERS = new Set(['S', 'SP', 'SPL', 'EK']);
 // user's naming: FA, FB, FC, FD = fuse boxes; RA, RB, RC, RD = relay modules (E..H kept for larger machines)
 export const BOX_RE = /^([FR])([A-H])$/;
 export const BOX_LABEL = { fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
+/** Description a splice or chassis point gets when the drawing names nothing else (the UI hides it next to its own tag). */
+export const KIND_DESC = { splice: 'Splice', ground: 'Şase' };
 // relay modules hold standard 5-pin SPDT relays (with or without diode): 30, 85, 86, 87, 87a.
 // fuse boxes: pin "3a" = fuse 3 input side, "3b" = fuse 3 output side (user's convention)
 export const RELAY_TERMS = { '30': 'ortak (COM)', '85': 'bobin', '86': 'bobin', '87': 'normalde açık (NO)', '87A': 'normalde kapalı (NC)' };
@@ -377,11 +379,24 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
     const f = found.get(id);
     const a = parseAddress(id) || { short: id, prefix: '', kind: 'other' };
     const kind = (u && u.kind) || a.kind;
-    const description = f && f.description ? f.description : (BOX_LABEL[kind] ? `${BOX_LABEL[kind]} ${id.split("/").pop()}` : '');
+    let description = f && f.description ? f.description : (BOX_LABEL[kind] ? `${BOX_LABEL[kind]} ${id.split("/").pop()}` : '');
+    // a resistor written next to a connector ("120OHM", "DIRENC-120OHM") is a note, not a part number
+    let parts = (partsBy.get(id) || []).slice();
+    const notes = [];
+    const ohm = parts.map(p => /(\d+(?:[.,]\d+)?)\s*([KM]?)OHM/i.exec(p.pn)).find(Boolean);
+    if (ohm) { notes.push(`${ohm[1]}${ohm[2] ? ' ' + ohm[2].toUpperCase() : ' '}Ω direnç`); parts = parts.filter(p => !/OHM/i.test(p.pn)); }
+    // chassis points are "Şase" (what the drawing wrote beside one stays as a note); splices are "Splice"
+    // (a T point named for something else, "[FUSE K15]", "ROLE CIKIS", keeps its own description)
+    if (kind === 'ground' && (!description || /GROUND|ŞASE|SASE|\bGND\b|TOPRAK/i.test(description))) {
+      const n = description.replace(/^[\s(\[]+|[\s)\]]+$/g, '').trim();
+      if (n && !/^(SASE|ŞASE|GND|GROUND|TOPRAK)$/i.test(n)) notes.push(n);
+      description = KIND_DESC.ground;
+    }
+    else if (kind === 'splice' && !description) description = KIND_DESC.splice;
     out[id] = {
       id, short: a.short, prefix: a.prefix, kind,
       net: netOf(description) || (kind === 'ground' ? 'GND' : ''),
-      description, parts: (partsBy.get(id) || []).slice(), label: f ? f.label : '', x: f ? f.x : null, y: f ? f.y : null,
+      description, ...(notes.length ? { note: notes.join(' · ') } : {}), parts, label: f ? f.label : '', x: f ? f.x : null, y: f ? f.y : null,
       source: f ? f.source : 'none', confidence: f ? f.confidence : 0,
       used: !!u, pins: u ? [...u.pins].sort(natural) : [], wires: u ? u.wires : 0,
       ...(f && f.ambiguous ? { ambiguous: true } : {}),
@@ -478,6 +493,10 @@ function isDescriptionUncached(s) {
   // drawing captions and notes (view captions, cable entry side, twisted notes, label notes), not what the connector is
   if (/GORUNUS|GIRIS KISMI|\bVIEW\b|^\W*TWISTED\b|TWISTED KABLO|\bETIKET/.test(t.replace(/[ÖÜŞİĞÇ]/g, c => ({ Ö: 'O', Ü: 'U', Ş: 'S', İ: 'I', Ğ: 'G', Ç: 'C' })[c]))) return false;
   if (raw.length <= 4 && /^(Bl|Br|Gr|Pk|Vi|Gy|Or|Lg|Lb|W|R|Y|G|O|P|V|S|L|B|N)+$/.test(raw) && (/[a-z]/.test(raw) || raw.length <= 2)) return false;
+  // wire colour codes written in capitals beside a splice ("YBL", "GBL", "BBL")
+  if (raw.length <= 4 && /^(BL|BR|GR|PK|DB|R|O|Y|G|B|V|W|S)+$/.test(raw) && /^(BL|BR|GR|PK|DB|R|O|Y|G|B|V|W|S)*(BL|BR|GR|PK|DB)(BL|BR|GR|PK|DB|R|O|Y|G|B|V|W|S)*$|^[ROYGBVWS]{1,2}$/.test(raw)) return false;
+  // drawing notes and label examples ("HER DALIN KONNEKTOR BITIMINDEN ITIBAREN 20mm", "X / XX / X ÖRN: /15")
+  if (/\bORN(EK)?\b|ITIBAREN|BITIMINDEN|^X\s*\/\s*XX\b|\bNOT(E)?[-\s]*\d|\bYAZILAR\b|SILINDIGINDE|\bSOLVENT|PIN NUMARASI|PIN NUMBER|AREA CODE|HARNES+ CODE|KABLO GRUBU BAGLANTI|(CAKTIR|CEKTIR|MALIDIR|MELIDIR|DIR|TIR)\.\s*$/.test(t.replace(/[ÖÜŞİĞÇ]/g, c => ({ Ö: 'O', Ü: 'U', Ş: 'S', İ: 'I', Ğ: 'G', Ç: 'C' })[c]))) return false;
   if (/^[A-Z0-9]+(-[A-Z0-9]+)?\/[A-Z]{1,4}\d/.test(t.replace(/\s+/g, ''))) return false;
   if (/^[A-Z]{0,4}[-\s]?\d[\d\-.]{4,}[A-Z]?$/.test(t)) return false; // part numbers like 2-1823498-1, 12162261
   if (isPartText(s)) return false; // "TERMİNAL: 963711-2", "P/N 1-1564337-1"

@@ -70,7 +70,30 @@ export function setLibrary(entries, hash, remember = true) {
   return lib;
 }
 /** library info of one connector id ("M/CN17"): { desc, descEn, pins, code } or null */
-export function libConnInfo(conn) { return loadLibrary()?.info?.get(connKey(conn)) || null; }
+export function libConnInfo(conn) {
+  const info = loadLibrary()?.info;
+  if (!info) return null;
+  const k = connKey(conn);
+  return info.get(k) || info.get(prefixMatch(k, info.keys())) || null;
+}
+/**
+ * The one library name that differs from k only in its harness prefix ("C/CN38" ↔ "C-C/CN38", "C/CN7" ↔ "SC-C/CN7"):
+ * same connector after the "/", and one prefix is a dash part of the other. '' when none or more than one fits.
+ */
+export function prefixMatch(k, keys) {
+  const i = k.lastIndexOf('/');
+  if (i < 1) return '';
+  const pre = k.slice(0, i), tail = k.slice(i);
+  const last = (p) => p.split('-').pop();
+  const hits = [];
+  for (const key of keys) {
+    const j = key.lastIndexOf('/');
+    if (j < 1 || key.slice(j) !== tail || key === k) continue;
+    const kp = key.slice(0, j);
+    if (kp.split('-').includes(last(pre)) || pre.split('-').includes(last(kp))) hits.push(key);
+  }
+  return hits.length === 1 ? hits[0] : '';
+}
 /** housing size from a "Pin sayısı" cell: "62" -> 62, "4→2" -> 4 (the rest is a note) */
 export function housingPins(pins) { const m = /^\s*(\d+)/.exec(s(pins)); return m ? Number(m[1]) : null; }
 export function forgetLibrary() { lib = null; try { store()?.removeItem(LIB_KEY); } catch (e) { /* ignore */ } }

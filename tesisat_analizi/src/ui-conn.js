@@ -26,14 +26,14 @@ const SRC_LABEL = { legend: 'çizimdeki liste', block: 'çizim bloğu', text: '�
 export function describe(name, userMap, connectors, { lib = null, userEn = null, en = false } = {}) {
   const c = connectors?.[name] || null;
   const has = (m) => m && Object.prototype.hasOwnProperty.call(m, name);
-  const at = { x: c?.x ?? null, y: c?.y ?? null, conn: c, pins: lib?.pins || '' };
+  const at = { x: c?.x ?? null, y: c?.y ?? null, conn: c, pins: lib?.pins || '', note: s(c?.note) };
   if (en && has(userEn)) return { description: s(userEn[name]), source: 'elle', sourceLabel: 'elle girildi', ...at };
   if (en && lib?.descEn) return { description: s(lib.descEn), source: 'library', sourceLabel: 'firma listesi', ...at };
   if (has(userMap)) return { description: s(userMap[name]), source: 'elle', sourceLabel: 'elle girildi', ...at };
   if (lib?.desc) return { description: s(lib.desc), source: 'library', sourceLabel: 'firma listesi', ...at };
-  if (!c) return { description: '', source: '', sourceLabel: '', x: null, y: null, conn: null, pins: lib?.pins || '' };
+  if (!c) return { description: '', source: '', sourceLabel: '', x: null, y: null, conn: null, pins: lib?.pins || '', note: '' };
   return { description: s(c.description), source: c.source || '', sourceLabel: SRC_LABEL[c.source] ?? s(c.source),
-    x: c.x ?? null, y: c.y ?? null, conn: c, pins: lib?.pins || '', unsure: (c.confidence ?? 1) < 0.6 || !!c.ambiguous };
+    x: c.x ?? null, y: c.y ?? null, conn: c, pins: lib?.pins || '', note: s(c.note), unsure: (c.confidence ?? 1) < 0.6 || !!c.ambiguous };
 }
 
 // ---------- voltage rules ----------

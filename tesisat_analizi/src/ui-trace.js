@@ -1,14 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.1';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js?v=v1.3.1';
-import * as po from './pinout.js?v=v1.3.1';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.1';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.1';
-import { readCells } from './table-import.js?v=v1.3.1';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.1';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.1';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.2';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC } from './connectors.js?v=v1.3.2';
+import * as po from './pinout.js?v=v1.3.2';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.2';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.2';
+import { readCells } from './table-import.js?v=v1.3.2';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.2';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.2';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -101,7 +101,7 @@ export function initTrace(ctx) {
     if (!d) { box.innerHTML = '<div class="note info">Bir çizim açın; konnektörleri ve pinlerini burada izleyebilirsiniz.</div>'; return; }
     const m = data();
     // datalist: every connector with its description
-    const ids = [...m.conns.keys()].sort(natural);
+    const ids = [...m.conns.keys()].filter((id) => id.includes("/")).sort(natural); // a word like KOAKSIYEL in an address column is not a connector
     if (!st.conn || !m.conns.has(st.conn)) { st.conn = null; renderList(d, m, ids); return; }
     renderConn(d, m);
   }
@@ -152,7 +152,7 @@ export function initTrace(ctx) {
   function connRow(d, m, id) {
     const ds = describe(d, id), parts = partsOf(d, id);
     const used = m.conns.get(id)?.pins.size || 0;
-    return `<tr data-conn="${esc(id)}" style="cursor:pointer"><td><b>${esc(id)}</b></td><td class="trDesc">${ds.description ? esc(ds.description) : '<span class="muted">—</span>'}</td>
+    return `<tr data-conn="${esc(id)}" style="cursor:pointer"><td><b>${esc(id)}</b></td><td class="trDesc">${ds.description ? esc(ds.description) : '<span class="muted">—</span>'}${ds.note ? ` <span class="muted">· ${esc(ds.note)}</span>` : ''}</td>
       <td class="muted">${esc(parts.slice(0, 2).map((p) => p.pn).join(', '))}${parts.length > 2 ? '…' : ''}</td><td class="num">${used || ''}${ds.pins ? `<span class="muted">/${esc(ds.pins)}</span>` : ''}</td></tr>`;
   }
 
@@ -165,8 +165,8 @@ export function initTrace(ctx) {
   // what a point is, with its description as visible text
   function nodeDesc(d, x) {
     if (x.kind === 'ground') return 'Şase';
-    if (x.kind === 'splice') return describe(d, x.addr).description || '';
-    return describe(d, x.conn || x.addr).description || '';
+    const v = x.kind === 'splice' ? describe(d, x.addr).description || '' : describe(d, x.conn || x.addr).description || '';
+    return Object.values(KIND_DESC).includes(v) ? '' : v; // the node's own SPLICE / ŞASE tag already says it
   }
   function nodeTag(d, x) {
     const bk = boxKind(x.conn || '');
@@ -262,7 +262,7 @@ export function initTrace(ctx) {
     const wired = m.conns.get(id)?.pins || new Set();
     const head = `<div class="trHead">${crumbs()}
       <div class="trTitle"><span class="trId">${esc(id)}</span>
-        ${ds.description ? `<span class="trTitleDesc">${esc(ds.description)}</span>` : '<button class="link" id="trAddDesc">Açıklama ekle</button>'}
+        ${ds.description ? `<span class="trTitleDesc">${esc(ds.description)}</span>` : '<button class="link" id="trAddDesc">Açıklama ekle</button>'}${ds.note ? ` <span class="muted" title="Çizimdeki not">${esc(ds.note)}</span>` : ''}
         ${ds.sourceLabel ? `<span class="trSrc" title="Kaynak: ${esc(ds.sourceLabel)}${ds.unsure ? ' (emin değil)' : ''}">?</span>` : ''}
         ${isOptionConn(id) ? '<span class="pill opt">Opsiyon</span>' : ''}
         <span class="spacer"></span>${pos(d, id) ? '<button class="mini" id="trLocate">Çizimde göster</button>' : ''}</div>

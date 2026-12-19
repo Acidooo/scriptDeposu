@@ -2,6 +2,15 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.3.2 – 20.12.2026
+- Çizimdeki notlar ve etiket örnekleri ("HER DALIN KONNEKTÖR…", "X / XX / X ÖRN") artık konnektör açıklaması sayılmıyor.
+- Splice yanındaki renk kodları (YBL, GBL…) açıklama sayılmıyor; açıklaması olmayan splice'lar "Splice" yazıyor.
+- Şase (T) noktaları "Şase" yazıyor; çizimdeki "BATTERY GROUND" gibi yazı not olarak kalıyor. Başka bir şeyi anlatan T noktaları kendi açıklamasını koruyor.
+- "120OHM" gibi direnç yazıları parça no değil, not olarak gösteriliyor.
+- Firma listesinde ön eki farklı yazılmış konnektörler eşleşiyor (C/CN38 ↔ C-C/CN38), tek aday varsa.
+- Adres sütunundaki "KOAKSIYEL" gibi yazılar Pin izleme listesinde konnektör olarak görünmüyor.
+- Çizim, kullanıcı yakınlaştırana ya da kaydırana kadar pencere boyutu değişince ekrana sığıyor.
+
 ## v1.3.1 – 20.12.2026
 - Pin izleme ağacında kesit artık "0,75mm mm²" gibi iki kez birim yazmıyor.
 
