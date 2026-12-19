@@ -520,8 +520,29 @@ export function runChecks(rows, options = {}) {
     }
   }
 
+  markOptions(rows, issues, options.optionConns);
   const order = { error: 0, warn: 1, info: 2 };
   return issues.sort((a, b) => order[a.severity] - order[b.severity]);
+}
+
+// Option connectors (fitted only on some machines but drawn on every harness): an issue whose wires all
+// touch an option connector becomes an "Opsiyon" note instead of an error or warning.
+function markOptions(rows, issues, optionConns) {
+  const set = new Set((optionConns || []).map((c) => s(c).replace(/\s+/g, '').toLocaleUpperCase('tr-TR')).filter(Boolean));
+  if (!set.size) return;
+  const byRef = new Map(rows.map((r) => [`${r.tableId}|${r.rowIndex}`, r]));
+  const touches = (r) => [r.from, r.to].some((a) => {
+    const p = parseAddress(a);
+    const node = s(p.node).replace(/\s+/g, '').toLocaleUpperCase('tr-TR');
+    return set.has(node) || set.has(node.replace(/^.*\//, ''));
+  });
+  for (const i of issues) {
+    const rs = (i.rowRefs || []).map((x) => byRef.get(`${x.tableId}|${x.rowIndex}`)).filter(Boolean);
+    if (!rs.length || !rs.every(touches)) continue;
+    i.option = true;
+    if (i.severity !== 'info') { i.optionSeverity = i.severity; i.severity = 'info'; }
+    i.message = 'Opsiyon: ' + i.message;
+  }
 }
 
 // ---------- connector / pin usage ----------

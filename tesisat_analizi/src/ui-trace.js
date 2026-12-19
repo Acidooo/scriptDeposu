@@ -4,7 +4,7 @@
 import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js';
 import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js';
 import * as po from './pinout.js';
-import { loadBoxInfo, setBoxInfo } from './boxinfo.js';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js';
 import { readCells } from './table-import.js';
 import { parseColor, swatchHtml } from './wirecolor.js';
 
@@ -183,6 +183,7 @@ export function initTrace(ctx) {
     const head = `<div class="trHead">
       <div><button class="mini" id="trBack">← Liste</button> <b style="font-size:15px">${esc(id)}</b>
         ${ds.description ? `<span style="font-size:14px"> · ${esc(ds.description)}</span>` : '<span class="muted"> · açıklama bulunamadı (Konnektörler sekmesinden yazabilirsiniz)</span>'}
+        ${isOptionConn(id) ? '<span class="pill opt">Opsiyon</span>' : ''}
         ${ds.sourceLabel ? `<span class="muted" title="Kaynak"> (${esc(ds.sourceLabel)}${ds.unsure ? ', emin değil' : ''})</span>` : ''}
         ${pos(d, id) ? '<button class="mini" id="trLocate">Çizimde göster</button>' : ''}</div>
       ${parts.length ? `<div class="trParts">${parts.map((p) => `<span class="partchip" title="${esc(p.text || '')}"><span class="muted">${esc(PART_ROLE_LABEL[p.role] || 'Parça no')}:</span> ${esc(p.pn)}</span>`).join('')}</div>`
@@ -423,7 +424,18 @@ export function initTrace(ctx) {
             ${over ? `<span class="pill bad" title="Çıkıştaki en ince kablo ${esc(String(min))} mm²; bu kesite genelde en fazla ${lim} A konur">kablo ince</span>` : ''}</td>
           <td>${endsHtml(d, a)}</td><td>${endsHtml(d, b)}</td></tr>`;
       }
-      return `<div class="boxPanel"><div class="muted">Sigorta kutusu: a giriş (besleme), b çıkış (yük). Cihaz ve amper bu tarayıcıda saklanır; amper, çıkıştaki en ince kabloya göre kontrol edilir.</div>
+      const cards = [];
+      for (let n = 1; n <= max; n++) {
+        const inf = info[key(n)] || {}, a = wiresAt(d, `${id}/${n}a`), b = wiresAt(d, `${id}/${n}b`);
+        const sizes = b.map((w) => sizeOf(w.size)).filter((v) => v > 0), lim = maxFuse(sizes.length ? Math.min(...sizes) : null);
+        const over = Number(inf.amp) > 0 && lim != null && Number(inf.amp) > lim;
+        const sw = (ws) => ws.map((w) => swatchHtml(w.color, d.colorLegend)).join('') || '<span class="muted">·</span>';
+        const empty = !a.length && !b.length;
+        cards.push(`<button class="boxCard${empty ? ' empty' : ''}${over ? ' warn' : ''}" data-pinsel="${n}${a.length || !b.length ? 'a' : 'b'}" title="${esc(`F${n}${inf.device ? ' · ' + inf.device : ''}${over ? ` · ${inf.amp} A, çıkıştaki kablo için büyük` : ''}`)}">
+          <span class="bcRow">${sw(a)}</span><b>F${n}</b><span class="bcAmp">${inf.amp ? esc(inf.amp) + ' A' : '—'}</span><span class="bcDev">${esc(inf.device || '')}</span><span class="bcRow">${sw(b)}</span></button>`);
+      }
+      const grid = `<div class="boxGrid">${cards.join('')}</div><div class="muted bcLegend">Üstte giriş (a), altta çıkış (b) kabloları · kesikli: boş yuva · turuncu: amper kablo için büyük · tıklayınca pin izleme</div>`;
+      return `<div class="boxPanel">${grid}<div class="muted">Sigorta kutusu: a giriş (besleme), b çıkış (yük). Cihaz ve amper bu tarayıcıda saklanır; amper, çıkıştaki en ince kabloya göre kontrol edilir.</div>
         <table class="grid"><thead><tr><th>No</th><th>Bağlı cihaz</th><th>Amper</th><th>Giriş (a)</th><th>Çıkış (b)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
     const DIODE = { yes: ['Diyotlu', 'diode'], no: ['Diyotsuz', 'nodiode'] };
@@ -434,7 +446,18 @@ export function initTrace(ctx) {
           <option value="" ${!dz ? 'selected' : ''}>bilinmiyor</option><option value="yes" ${inf.diode === 'yes' ? 'selected' : ''}>diyotlu</option><option value="no" ${inf.diode === 'no' ? 'selected' : ''}>diyotsuz</option></select>
           ${dz ? `<span class="pill ${dz[1]}">${dz[0]}</span>` : ''}</td>${['30', '85', '86', '87', '87a'].map(cell).join('')}</tr>`;
     }
-    return `<div class="boxPanel"><div class="muted">Röleler 5 pinli SPDT: 30 ortak, 85/86 bobin, 87 normalde açık, 87a normalde kapalı. Diyotlu rölede 86 artı, 85 eksi olmalı; seçim bu tarayıcıda saklanır.</div>
+    const shortA = (x) => String(x || '?').replace(/^.*?\/(?=[^/]*\/[^/]*$)/, '');
+    const cards = [];
+    for (let n = 1; n <= max; n++) {
+      const inf = info[key(n)] || {}, dz = DIODE[inf.diode];
+      const t = (term) => wiresAt(d, `${id}/${n}/${term}`);
+      const part = (term, arrow) => { const ws = t(term); return ws.length ? `<span class="bcT"><b>${term}</b>${arrow}${ws.map((w) => swatchHtml(w.color, d.colorLegend) + esc(shortA(w.other))).join(', ')}</span>` : ''; };
+      const used = ['30', '85', '86', '87', '87a'].some((x) => t(x).length);
+      cards.push(`<button class="relayCard${used ? '' : ' empty'}${inf.diode === 'yes' ? ' diode' : ''}" data-pinsel="${n}/86">
+        <span class="rcHead"><b>R${n}</b>${dz ? `<span class="pill ${dz[1]}">${dz[0]}</span>` : '<span class="pill unk">diyot ?</span>'}</span>
+        <span class="rcLine">${[part('86', ' ← '), part('85', ' ← '), part('30', ' ← '), part('87', ' → '), part('87a', ' → ')].filter(Boolean).join(' · ') || '<span class="muted">boş</span>'}</span></button>`);
+    }
+    return `<div class="boxPanel"><div class="relayGrid">${cards.join('')}</div><div class="muted">Röleler 5 pinli SPDT: 30 ortak, 85/86 bobin, 87 normalde açık, 87a normalde kapalı. Diyotlu rölede 86 artı, 85 eksi olmalı; seçim bu tarayıcıda saklanır.</div>
       <table class="grid"><thead><tr><th>No</th><th>Diyot</th><th>30 ortak</th><th>85 bobin</th><th>86 bobin</th><th>87 NO</th><th>87a NC</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
@@ -468,6 +491,8 @@ export function initTrace(ctx) {
     } catch (err) { setStatus('Pinout okunamadı: ' + (err.message || err), true); }
   };
   pane.addEventListener('click', (e) => {
+    const bc = e.target.closest('[data-pinsel]');
+    if (bc) { selectPin(bc.dataset.pinsel); return; }
     const go = e.target.closest('.tr-go');
     if (go) { goAddr(go.dataset.addr); return; }
     if (e.target.closest('#trUnlockBtn')) { openLib(); return; }
