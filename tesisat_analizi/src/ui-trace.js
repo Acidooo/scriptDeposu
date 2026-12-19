@@ -1,14 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.0';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js?v=v1.3.0';
-import * as po from './pinout.js?v=v1.3.0';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.0';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.0';
-import { readCells } from './table-import.js?v=v1.3.0';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.0';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.0';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.1';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js?v=v1.3.1';
+import * as po from './pinout.js?v=v1.3.1';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.1';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.1';
+import { readCells } from './table-import.js?v=v1.3.1';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.1';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.1';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -159,7 +159,7 @@ export function initTrace(ctx) {
   // one wire, always in the same order: ■ colour  size  type  #code  TWS-n
   function wireHtml(d, r, { mm = false } = {}) {
     if (!r) return '';
-    const size = r.size ? esc(String(r.size)) + (mm ? ' mm²' : '') : '';
+    const size = r.size ? esc(String(r.size)) + (mm && !/mm/i.test(String(r.size)) ? ' mm²' : '') : '';
     return `<span class="trW">${swatchHtml(r.color, d.colorLegend)}<b>${esc(r.color || '')}</b> ${size} ${r.type ? `<span class="muted">${esc(r.type)}</span>` : ''} ${r.code ? `#${esc(r.code)}` : ''} ${r.twistPair ? `<span class="pill tws">TWS-${esc(r.twistPair)}</span>` : r.twisted ? '<span class="pill tws">TWS</span>' : ''}</span>`;
   }
   // what a point is, with its description as visible text

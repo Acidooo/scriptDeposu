@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.3.1 – 20.12.2026
+- Pin izleme ağacında kesit artık "0,75mm mm²" gibi iki kez birim yazmıyor.
+
 ## v1.3.0 – 20.12.2026
 - Pin izleme yenilendi: tek arama kutusu (konnektör, pin, kablo kodu, açıklama; gruplu sonuç), konnektör başlığında açıklama görünür, pin tablosunda kablo (renk karesi, kesit, tip, kod, TWS) ve gittiği yerin açıklaması.
 - Pine tıklayınca iz satırın altında açılır: uçtan uca ağaç; splice, şase, sigorta, röle ve tesisat geçişleri etiketli, her noktada açıklama.
