@@ -17,12 +17,16 @@
          display: grid; grid-template-rows: auto 1fr; }
   header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   header h1 { font-size: 15px; margin: 0 8px 0 0; }
-  button, select, input[type=text], input[type=number] { font: inherit; }
+  button, select, input[type=text], input[type=number], input[type=password], input[type=search], input:not([type]) { font: inherit; }
   button { border: 1px solid var(--line); background: var(--field); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--accent); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover:not(:disabled) { background: #0047d1; border-color: #0047d1; }
   button:disabled { opacity: .5; cursor: default; }
-  select, input[type=text], input[type=number] { border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: var(--field); }
+  button.link:disabled { color: var(--muted); text-decoration: none; }
+  select, input[type=text], input[type=number], input[type=password], input[type=search], input:not([type]) { border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: var(--field); }
   .spacer { flex: 1; }
   .muted { color: var(--muted); }
   #status { color: var(--muted); max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -51,7 +55,9 @@
   body.dragover #dropOverlay { display: flex; }
 
   aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
-  .tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 8px; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 8px; overflow-x: auto; scrollbar-width: thin; }
+  .tabs button { white-space: nowrap; flex: none; }
+  .tabs button:hover:not(.active) { color: var(--accent); }
   .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 9px 12px; }
   .tabs button.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
   .badge { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 9px; background: #dde1e6; color: var(--text); font-size: 11px; text-align: center; margin-left: 4px; }
@@ -60,7 +66,7 @@
   .badge.ok { background: var(--ok); color: #fff; }
   .pane { display: none; flex: 1; min-height: 0; flex-direction: column; }
   .pane.active { display: flex; }
-  .toolbar { display: flex; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 12px 8px 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .scroll { flex: 1; overflow: auto; min-height: 0; }
 
   table.grid { border-collapse: collapse; width: 100%; font-size: 12px; }
@@ -118,6 +124,9 @@
   dialog { border: 1px solid var(--line); border-radius: 10px; padding: 0; width: min(900px, 94vw); max-height: 90vh; }
   dialog::backdrop { background: rgba(0,0,0,.25); }
   .dlgHead { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .dlgHead:has(> [data-close]) { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  dialog label:has(> input[type=password]), dialog label:has(> input[type=text]) { display: grid; grid-template-columns: 180px minmax(0, 260px); align-items: center; gap: 8px; margin: 4px 0; }
+  header button { white-space: nowrap; }
   .dlgHead h3 { margin: 0 0 4px; font-size: 15px; }
   .dlgBody { padding: 8px 16px; overflow: auto; max-height: 60vh; }
   .dlgFoot { padding: 10px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
