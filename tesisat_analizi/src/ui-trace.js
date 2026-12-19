@@ -5,7 +5,7 @@ import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js';
 import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js';
 import * as po from './pinout.js';
 import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js';
-import { bridgeOf, mateAddress, harnessOf, HARNESS_NAMES } from './interharness.js';
+import { bridgeOf, mateAddress, harnessOf, bridgeConnMap, HARNESS_NAMES } from './interharness.js';
 import { readCells } from './table-import.js';
 import { parseColor, swatchHtml } from './wirecolor.js';
 
@@ -152,8 +152,8 @@ export function initTrace(ctx) {
       if (!b || !b.pin) return '';
       const o = (ctx.getDocs?.() || []).find((x) => x !== d && x.rows?.length && harnessOf(x.rows) === b.far);
       if (!o) return `<div class="trCross muted">Karşı tesisat (${esc(HARNESS_NAMES[b.far] || b.far)}) açık değil; açarsanız iz oradan devam eder.</div>`;
-      if (!crossGraphs.has(o) || crossGraphs.get(o).rows !== o.rows) crossGraphs.set(o, { rows: o.rows, g: buildGraph(o.rows) });
-      const mate = mateAddress(b), r2 = trace(crossGraphs.get(o).g, mate, { throughGround: st.ground });
+      if (!crossGraphs.has(o) || crossGraphs.get(o).rows !== o.rows || crossGraphs.get(o).near !== d.rows) crossGraphs.set(o, { rows: o.rows, near: d.rows, g: buildGraph(o.rows), map: bridgeConnMap(d.rows, o.rows) });
+      const mate = mateAddress({ ...b, conn: crossGraphs.get(o).map.get(b.conn) || b.conn }), r2 = trace(crossGraphs.get(o).g, mate, { throughGround: st.ground });
       const ends = r2?.found ? r2.endpoints.map((e) => `<button class="link tr-cross" data-doc="${esc(o.fileName)}" data-addr="${esc(e.addr)}">${esc(e.addr)}</button>`).join(', ') : '<span class="muted">karşı tarafta bu pin boş</span>';
       return `<div class="trCross">→ <b>${esc(o.fileName)}</b>: ${esc(mate)} → ${ends}</div>`;
     };

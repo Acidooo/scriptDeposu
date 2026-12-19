@@ -40,6 +40,21 @@ function bridgePins(rows, near, far) {
   }
   return out;
 }
+/**
+ * Which connector on the far side mates with each bridge connector of the near side: the same number when both
+ * sides have it (MAIN C-M/CN1 <-> CABIN M-C/CN1), else the one connector left over on each side
+ * (CABIN CA-C/CN6 <-> CABIN-lighting C-CA/CN1). Returns Map nearConn -> farConn.
+ */
+export function bridgeConnMap(nearRows, farRows) {
+  const hn = harnessOf(nearRows), hf = harnessOf(farRows), out = new Map();
+  if (!hn || !hf || hn === hf) return out;
+  const conns = (rows, near, far) => new Set([...bridgePins(rows, near, far).keys()]);
+  const A = conns(nearRows, hn, hf), B = conns(farRows, hf, hn);
+  for (const c of A) if (B.has(c)) out.set(c, c);
+  const restA = [...A].filter((c) => !B.has(c)), restB = [...B].filter((c) => !A.has(c));
+  if (restA.length === 1 && restB.length === 1) out.set(restA[0], restB[0]);
+  return out;
+}
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const sizeNum = (v) => { const m = /(\d+(?:[.,]\d+)?)/.exec(s(v)); return m ? parseFloat(m[1].replace(',', '.')) : null; };
 
@@ -55,10 +70,16 @@ export function compareHarnesses(a, b) {
   const pa = bridgePins(a.rows, ha, hb), pb = bridgePins(b.rows, hb, ha);
   const ref = (r) => ({ tableId: r.tableId, rowIndex: r.rowIndex });
   const push = (severity, rule, message, rows, detail) => res.issues.push({ severity, rule, message, rowRefs: rows.map(ref), ...(detail ? { detail } : {}) });
-  for (const conn of [...new Set([...pa.keys(), ...pb.keys()])].sort(natural)) {
-    const A = pa.get(conn) || new Map(), B = pb.get(conn) || new Map();
-    const aName = `${hb}-${ha}/${conn}`, bName = `${ha}-${hb}/${conn}`;
+  const map = bridgeConnMap(a.rows, b.rows), mapped = new Set(map.values());
+  const pairsList = [...map.entries()];
+  for (const c of pa.keys()) if (!map.has(c)) pairsList.push([c, null]);
+  for (const c of pb.keys()) if (!mapped.has(c)) pairsList.push([null, c]);
+  for (const [ca, cb] of pairsList.sort((x, y) => natural(x[0] || x[1], y[0] || y[1]))) {
+    const A = (ca && pa.get(ca)) || new Map(), B = (cb && pb.get(cb)) || new Map();
+    const conn = ca || cb;
+    const aName = `${hb}-${ha}/${ca || cb}`, bName = `${ha}-${hb}/${cb || ca}`;
     res.pairs.push({ conn, aName, bName, aPins: A.size, bPins: B.size });
+    if (ca && !cb) { push('error', 'bridge-open', `${aName}: karşı tesisatta (${b.name || hb}) eşi bulunamadı`, [...A.values()].flat().map((w) => w.row)); continue; }
     if (!A.size) continue; // nothing of this connector in harness a to point at
     for (const pin of [...new Set([...A.keys(), ...B.keys()])].sort(natural)) {
       const wa = A.get(pin) || [], wb = B.get(pin) || [];
