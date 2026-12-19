@@ -4,6 +4,7 @@
 import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js';
 import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js';
 import * as po from './pinout.js';
+import { loadBoxInfo, setBoxInfo } from './boxinfo.js';
 import { readCells } from './table-import.js';
 import { parseColor, swatchHtml } from './wirecolor.js';
 
@@ -198,7 +199,7 @@ export function initTrace(ctx) {
         <td><input class="pinIn" data-pin="${esc(p)}" value="${esc(e?.source === 'box' ? '' : e?.name || '')}" placeholder="${e?.source === 'box' ? esc(e.name) + (used ? '' : ' · boş') : used ? 'pin adı / fonksiyon' : 'boş pin'}" title="${e?.source === 'library' ? 'Firma kütüphanesinden; değiştirirseniz sizin yazdığınız geçerli olur' : 'Yazıp Enter veya başka yere tıklayın'}"${e?.source === 'library' ? ' data-lib="1"' : ''}></td>
         <td>${pot ? potHtml(pot) : ''}</td><td style="white-space:normal">${used ? endpointText(d, res) : '<span class="muted">kablo yok</span>'}</td></tr>`;
     }).join('');
-    $('#trBox').innerHTML = head + tracePanel(d, m) +
+    $('#trBox').innerHTML = head + boxPanel(d, id) + tracePanel(d, m) +
       `<table class="grid trPins"><thead><tr><th style="width:44px">Pin</th><th style="width:34%">Pinout adı</th><th style="width:70px">Gerilim</th><th>Gittiği yer</th></tr></thead><tbody>${rows}</tbody></table>
       <details class="trPaste"><summary>Pinout'u toplu yapıştır (Excel'den iki sütun: pin, ad)</summary>
         <textarea id="trPasteText" rows="6" placeholder="1&#9;+12V BESLEME&#10;2&#9;GND&#10;3&#9;CAN H"></textarea>
@@ -387,6 +388,56 @@ export function initTrace(ctx) {
     ctx.onPinoutChanged?.();
   }
 
+  // ---------- fuse box / relay module panel ----------
+  const FUSE_AMPS = ['', '1', '2', '3', '4', '5', '7.5', '10', '15', '20', '25', '30', '40', '50', '60'];
+  const MAX_FUSE = [[0.35, 5], [0.5, 7.5], [0.75, 10], [1, 15], [1.5, 20], [2.5, 25], [3, 30], [4, 30], [6, 40], [10, 60], [16, 80], [25, 100]];
+  const maxFuse = (mm) => { let b = null; for (const [x, a] of MAX_FUSE) if (mm + 1e-9 >= x) b = a; return b; };
+  const sizeOf = (v) => { const m = /(\d+(?:[.,]\d+)?)/.exec(String(v || '')); return m ? parseFloat(m[1].replace(',', '.')) : null; };
+  // wires at one address: [{ other, color, size, code }]
+  function wiresAt(d, addr) {
+    const k = addrKey(addr), out = [];
+    for (const r of d.rows || []) {
+      if (addrKey(r.from) === k) out.push({ other: r.to || '', color: r.color, size: r.size, code: r.code });
+      else if (addrKey(r.to) === k) out.push({ other: r.from || '', color: r.color, size: r.size, code: r.code });
+    }
+    return out;
+  }
+  const endsHtml = (d, ws) => ws.length ? ws.map((w) => `<span class="boxEnd">${swatchHtml(w.color, d.colorLegend)}<button class="link tr-go" data-addr="${esc(w.other)}">${esc(w.other || '?')}</button> <span class="muted">${esc(w.size || '')}</span></span>`).join('') : '<span class="muted">boş</span>';
+  function boxPanel(d, id) {
+    const k = boxKind(id);
+    if (!k) return '';
+    const pins = st.memo?.conns.get(id)?.pins || new Set();
+    const slots = [...new Set([...pins].map((p) => (k === 'fuse' ? /^(\d+)/ : /^(\d+)\//).exec(p)?.[1]).filter(Boolean))].map(Number);
+    const max = slots.length ? Math.max(...slots) : 0;
+    if (!max) return '';
+    const info = loadBoxInfo(), key = (n) => `${id}/${n}`.toLocaleUpperCase('tr-TR');
+    let rows = '';
+    if (k === 'fuse') {
+      for (let n = 1; n <= max; n++) {
+        const inf = info[key(n)] || {}, a = wiresAt(d, `${id}/${n}a`), b = wiresAt(d, `${id}/${n}b`);
+        const sizes = b.map((w) => sizeOf(w.size)).filter((v) => v > 0), min = sizes.length ? Math.min(...sizes) : null, lim = maxFuse(min);
+        const over = Number(inf.amp) > 0 && lim != null && Number(inf.amp) > lim;
+        rows += `<tr class="${a.length || b.length ? '' : 'unused'}"><td><b>F${n}</b></td>
+          <td><input class="boxIn" data-key="${esc(key(n))}" data-f="device" value="${esc(inf.device || '')}" placeholder="bağlı cihaz"></td>
+          <td><select class="boxIn" data-key="${esc(key(n))}" data-f="amp">${FUSE_AMPS.map((v) => `<option value="${v}" ${String(inf.amp || '') === v ? 'selected' : ''}>${v ? v + ' A' : '—'}</option>`).join('')}</select>
+            ${over ? `<span class="pill bad" title="Çıkıştaki en ince kablo ${esc(String(min))} mm²; bu kesite genelde en fazla ${lim} A konur">kablo ince</span>` : ''}</td>
+          <td>${endsHtml(d, a)}</td><td>${endsHtml(d, b)}</td></tr>`;
+      }
+      return `<div class="boxPanel"><div class="muted">Sigorta kutusu: a giriş (besleme), b çıkış (yük). Cihaz ve amper bu tarayıcıda saklanır; amper, çıkıştaki en ince kabloya göre kontrol edilir.</div>
+        <table class="grid"><thead><tr><th>No</th><th>Bağlı cihaz</th><th>Amper</th><th>Giriş (a)</th><th>Çıkış (b)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+    const DIODE = { yes: ['Diyotlu', 'diode'], no: ['Diyotsuz', 'nodiode'] };
+    for (let n = 1; n <= max; n++) {
+      const inf = info[key(n)] || {}, dz = DIODE[inf.diode];
+      const cell = (t) => `<td>${endsHtml(d, wiresAt(d, `${id}/${n}/${t}`))}</td>`;
+      rows += `<tr><td><b>R${n}</b></td><td><select class="boxIn" data-key="${esc(key(n))}" data-f="diode">
+          <option value="" ${!dz ? 'selected' : ''}>bilinmiyor</option><option value="yes" ${inf.diode === 'yes' ? 'selected' : ''}>diyotlu</option><option value="no" ${inf.diode === 'no' ? 'selected' : ''}>diyotsuz</option></select>
+          ${dz ? `<span class="pill ${dz[1]}">${dz[0]}</span>` : ''}</td>${['30', '85', '86', '87', '87a'].map(cell).join('')}</tr>`;
+    }
+    return `<div class="boxPanel"><div class="muted">Röleler 5 pinli SPDT: 30 ortak, 85/86 bobin, 87 normalde açık, 87a normalde kapalı. Diyotlu rölede 86 artı, 85 eksi olmalı; seçim bu tarayıcıda saklanır.</div>
+      <table class="grid"><thead><tr><th>No</th><th>Diyot</th><th>30 ortak</th><th>85 bobin</th><th>86 bobin</th><th>87 NO</th><th>87a NC</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
   // ---------- events ----------
   const pane = $('#pane-trace');
   $('#trSearch').addEventListener('input', (e) => {
@@ -448,6 +499,14 @@ export function initTrace(ctx) {
     if (!inp) return;
     if (e.key === 'Enter') { e.preventDefault(); savePin(inp); const next = inp.closest('tr').nextElementSibling?.querySelector('.pinIn'); if (next) next.focus(); else render(); }
     else if (e.key === 'Escape') { const c = pinoutOf(getCur(), st.conn).get(inp.dataset.pin); inp.value = c?.source === 'box' ? '' : c?.name || ''; inp.blur(); }
+  });
+  pane.addEventListener('change', (e) => {
+    const el = e.target.closest('.boxIn');
+    if (!el) return;
+    setBoxInfo(el.dataset.key, { [el.dataset.f]: el.value.trim() });
+    setStatus(`${el.dataset.key}: kaydedildi.`);
+    if (el.tagName === 'SELECT') render();
+    ctx.onBoxInfoChanged?.();
   });
   pane.addEventListener('focusout', (e) => { const inp = e.target.closest('.pinIn'); if (inp) savePin(inp); });
   pane.addEventListener('focusin', (e) => { const inp = e.target.closest('.pinIn'); if (inp && st.pin !== inp.dataset.pin) { st.pin = inp.dataset.pin; const m = data(); st.res = m ? traceOf(m, `${st.conn}/${st.pin}`) : null; pane.querySelectorAll('tr[data-pin]').forEach((r) => r.classList.toggle('sel', r.dataset.pin === st.pin)); const tp = pane.querySelector('.trPanel'); const html = tracePanel(getCur(), m); if (tp) tp.outerHTML = html; else pane.querySelector('.trHead')?.insertAdjacentHTML('afterend', html); applyPreview(); } });

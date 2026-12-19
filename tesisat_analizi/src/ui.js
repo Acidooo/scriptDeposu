@@ -6,6 +6,7 @@ import * as conn from './ui-conn.js';
 import { initDiff } from './ui-diff.js';
 import { initTrace } from './ui-trace.js';
 import { swatchHtml, legendFromTexts } from './wirecolor.js';
+import { loadBoxInfo } from './boxinfo.js';
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
 const KEY_LABEL = { from: '1. Adres', to: '2. Adres', color: 'Renk', size: 'Kesit', type: 'Kablo tipi', code: 'Kablo kodu' };
@@ -96,7 +97,7 @@ async function recompute() {
   d.rowKey = rowKey;
   let issues = [], summary = null;
   await modulesReady;
-  const opts = { ...conn.checkOptions(potRules), info: true, exemptTypes, exemptJoints };
+  const opts = { ...conn.checkOptions(potRules), info: true, exemptTypes, exemptJoints, boxInfo: loadBoxInfo() };
   d.userDesc ||= conn.loadUserDescriptions(d.fileName);
   // colour codes: the drawing's own legend ("R--KIRMIZI [RED]") when it has one, else the default
   if (d.colorLegend === undefined) { try { d.colorLegend = legendFromTexts(d.result.texts); } catch (e) { d.colorLegend = null; } }
@@ -1288,7 +1289,8 @@ traceUI = initTrace({ getCur: () => cur, preview, esc, setStatus, saveBytes, upd
   describe: (d, name) => descOfNode(d, name),
   potInfo: (d, addr) => d.pot?.byAddress.get(addr) || null,
   potHtml: (i) => `<span class="${conn.potClass(i)}" title="${esc(i.title)}">${esc(conn.potText(i))}</span>`,
-  onPinoutChanged: () => { if (cur) renderPinWindow?.(true); } });
+  onPinoutChanged: () => { if (cur) renderPinWindow?.(true); },
+  onBoxInfoChanged: () => { if (cur) recompute().then(() => { renderCounts(); renderIssues(); renderPinWindow?.(true); }); } });
 
 renderAll();
 modulesReady.then(() => { if (!parser) setStatus('Dosya okuyucu henüz eklenmedi; örnek veriyle deneyebilirsiniz.'); });

@@ -41,6 +41,9 @@ export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'box-pin-double': 'Sigorta/röle pininde 2 kablo',
   'box-pin-role': 'Sigorta/röle pin adı tanınmadı',
+  'fuse-wire': 'Sigorta, bağlı kablo için büyük',
+  'fuse-direction': 'Sigorta girişi (a) yük tarafı gibi görünüyor',
+  'relay-diode': 'Diyotlu rölede bobin yönü ters',
   'duplicate-code': 'Aynı kablo kodu birden fazla satırda',
   'shared-code': 'Aynı kod tek hatta birden fazla kabloda (sinyal adı olabilir)',
   'missing-address': 'Adres eksik',
@@ -377,6 +380,8 @@ export function runChecks(rows, options = {}) {
     if (rs.length === 1 && p.kind === 'splice') push('warn', 'splice-single', `${a} ekinde yalnızca bir kablo var: ${label(rs[0])}`, rs);
   }
 
+  boxChecks(rows, options.boxInfo || {}, push);
+
   // duplicate wire codes: across different nets = error, inside one net = probably a signal name
   const allNets = nets(rows);
   const netOf = new Map();
@@ -596,3 +601,71 @@ export function handleMessage(msg) {
 if (typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && self instanceof WorkerGlobalScope) {
   self.onmessage = (ev) => self.postMessage(handleMessage(ev.data));
 }
+
+// ---------------------------------------------------------------- fuse boxes and relay modules
+// Largest fuse usually put on a wire of this size (mm² -> A). A common guide for FLRY-B, not a company rule.
+export const MAX_FUSE_FOR_SIZE = [[0.35, 5], [0.5, 7.5], [0.75, 10], [1, 15], [1.5, 20], [2.5, 25], [3, 30], [4, 30], [6, 40], [10, 60], [16, 80], [25, 100]];
+export function maxFuseFor(size) {
+  if (!(size > 0)) return null;
+  let best = null;
+  for (const [mm, a] of MAX_FUSE_FOR_SIZE) if (size + 1e-9 >= mm) best = a;
+  return best;
+}
+const keyOf = (v) => s(v).replace(/\s+/g, '').toLocaleUpperCase('tr-TR');
+// "C/FA/3a" -> { box: 'C/FA', kind: 'fuse', slot: '3', term: 'A' };  "C/RA/1/86" -> { box: 'C/RA', kind: 'relay', slot: '1', term: '86' }
+export function boxSlot(addr) {
+  const parts = keyOf(addr).split('/');
+  const i = parts.findIndex((x) => BOX_RE.test(x));
+  if (i < 0) return null;
+  const kind = parts[i][0] === 'F' ? 'fuse' : 'relay';
+  const rest = parts.slice(i + 1).join('/');
+  const m = kind === 'fuse' ? /^(\d{1,3})([AB])$/.exec(rest) : /^(\d{1,3})\/(30|85|86|87A?)$/.exec(rest);
+  return m ? { box: parts.slice(0, i + 1).join('/'), kind, slot: m[1], term: m[2] } : null;
+}
+const isNegative = (other, r) => {
+  const p = parseAddress(other);
+  return p.kind === 'terminal' || /^BL$/i.test(s(r.color));
+};
+function boxChecks(rows, info, push) {
+  const info2 = {};
+  for (const [k, v] of Object.entries(info || {})) info2[keyOf(k)] = v;
+  const slots = new Map(); // "C/FA/3" -> { kind, ends: { A: [{row, other}], ... } }
+  for (const r of rows) {
+    for (const [a, other] of [[r.from, r.to], [r.to, r.from]]) {
+      const b = boxSlot(a);
+      if (!b) continue;
+      const k = `${b.box}/${b.slot}`;
+      if (!slots.has(k)) slots.set(k, { kind: b.kind, ends: {} });
+      (slots.get(k).ends[b.term] ||= []).push({ row: r, other: s(other) });
+    }
+  }
+  for (const [k, sl] of slots) {
+    const inf = info2[k] || {};
+    if (sl.kind === 'fuse') {
+      const out = sl.ends.B || [];
+      const amp = Number(inf.amp);
+      if (amp > 0 && out.length) {
+        const sizes = out.map((e) => parseSize(e.row.size)).filter((v) => v > 0);
+        const min = sizes.length ? Math.min(...sizes) : null;
+        const lim = maxFuseFor(min);
+        if (lim != null && amp > lim + 1e-9) {
+          push('warn', 'fuse-wire', `${k} sigortası ${amp} A${inf.device ? ` (${inf.device})` : ''}; çıkıştaki (b) en ince kablo ${s(out.find((e) => parseSize(e.row.size) === min).row.size)}, bu kesite genelde en fazla ${lim} A sigorta konur`, out.map((e) => e.row));
+        }
+      }
+      for (const e of sl.ends.A || []) {
+        const o = boxSlot(e.other);
+        const p = parseAddress(e.other);
+        if ((o && o.kind === 'relay' && (o.term === '85' || o.term === '86')) || p.kind === 'terminal') {
+          push('info', 'fuse-direction', `${k}a (giriş) ucu ${e.other} noktasına gidiyor; ${p.kind === 'terminal' ? 'şase sigortanın girişine bağlanmaz' : 'röle bobini sigortasız beslemeden besleniyor olabilir, genelde b (çıkış) ucuna bağlanır'}`, [e.row]);
+        }
+      }
+    } else if (inf.diode === 'yes') {
+      const neg86 = (sl.ends['86'] || []).filter((e) => isNegative(e.other, e.row));
+      const pos85 = (sl.ends['85'] || []).filter((e) => !isNegative(e.other, e.row) && /^R$/i.test(s(e.row.color)));
+      if (neg86.length || pos85.length) {
+        push('warn', 'relay-diode', `${k} diyotlu röle: bobinde 86 artı, 85 eksi olmalı; ${neg86.length ? '86 şaseye/siyah kabloya gidiyor' : '85 kırmızı (besleme) kabloya gidiyor'}`, [...neg86, ...pos85].map((e) => e.row));
+      }
+    }
+  }
+}
+
