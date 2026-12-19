@@ -11,7 +11,7 @@ import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, F
 import { parseColor, swatchHtml } from './wirecolor.js?v=v1.2.0';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
-const KIND_TR = { pin: 'pin', splice: 'ek (splice)', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
+const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
 const LIB_BASE = 'data/';
 
 export function initTrace(ctx) {
@@ -178,7 +178,7 @@ export function initTrace(ctx) {
     const stopped = res.stoppedAt.length ? `<div class="muted" style="margin-top:4px">Şasede durdu: ${esc(res.stoppedAt.join(', '))}. Diğer şase kablolarını da görmek için “Şaseden geç”i işaretleyin.</div>` : '';
     return `<div class="trPanel">
       <div><b>${esc(start)}</b>${nm ? ` · <span class="pinname">${esc(nm)}</span>` : ''} ${pot ? potHtml(pot) : ''}
-        <span class="muted">· ${res.endpoints.length} uç, ${res.splices.length} ek, ${res.rows.length} kablo</span>
+        <span class="muted">· ${res.endpoints.length} uç, ${res.splices.length} splice, ${res.rows.length} kablo</span>
         <button class="mini" id="trZoomRoute" title="Rotayı çizimde göster">Çizimde göster</button></div>
       ${crossFor(start)}
       ${res.endpoints.length ? res.endpoints.map(line).join('') : '<div class="muted">Başka uç yok.</div>'}

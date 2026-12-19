@@ -60,12 +60,12 @@ export const RULES = {
   'bad-size': 'Kesit okunamadı / standart dışı',
   'unknown-color': 'Bilinmeyen renk kodu',
   'duplicate-wire': 'Aynı iki nokta arasında birden fazla kablo',
-  'splice-single': 'Ekte (splice) tek kablo var',
+  'splice-single': 'Splice üzerinde tek kablo var',
   'twisted-unpaired': 'Bükümlü (twisted) kablo çifti eksik',
   'twisted-mismatch': 'Bükümlü çiftin kesitleri farklı',
   'pins-bridged': 'Aynı konnektörde iki pin birbirine bağlı (kısa devre?)',
   'potential-short': 'Aynı hatta iki farklı gerilim (kısa devre)',
-  'potential-splice': 'Ek (splice) üzerinden iki farklı gerilim birleşiyor',
+  'potential-splice': 'Splice üzerinden iki farklı gerilim birleşiyor',
   'potential-color': 'Kablo rengi beklenen gerilimle uyuşmuyor',
   'potential-unknown': 'Konnektör pinlerinin gerilimi bilinmiyor (bilgi)',
   'shield-end': 'Ekran (shield) ucu adres yerine yazılmış (bilgi)',
@@ -382,7 +382,7 @@ export function runChecks(rows, options = {}) {
     } else if (rs.length > 1 && p.kind === 'connector' && p.pin) {
       push('error', 'pin-reused', `${a} pini ${rs.length} kabloda kullanılıyor: ${rs.map(label).join(', ')}`, rs);
     }
-    if (rs.length === 1 && p.kind === 'splice') push('warn', 'splice-single', `${a} ekinde yalnızca bir kablo var: ${label(rs[0])}`, rs);
+    if (rs.length === 1 && p.kind === 'splice') push('warn', 'splice-single', `${a} splice üzerinde yalnızca bir kablo var: ${label(rs[0])}`, rs);
   }
 
   boxChecks(rows, options.boxInfo || {}, push, options.ampTable);
@@ -498,7 +498,7 @@ export function runChecks(rows, options = {}) {
     const rs = rowsOfNet.get(n.id) || [];
     if (n.conflict) {
       const why = n.potentials.map((p) => `${p} (${n.sources.filter((x) => x.potential === p).map((x) => x.detail).slice(0, 3).join(', ')})`).join(' ve ');
-      if (n.splices.length) push('error', 'potential-splice', `${n.splices.join(', ')} eki üzerinden iki farklı gerilim birleşiyor: ${why}`, rs);
+      if (n.splices.length) push('error', 'potential-splice', `${n.splices.join(', ')} splice üzerinden iki farklı gerilim birleşiyor: ${why}`, rs);
       else push('error', 'potential-short', `Aynı hatta iki farklı gerilim, kısa devre: ${why}`, rs);
     }
     if (n.colorMismatch.length) {
