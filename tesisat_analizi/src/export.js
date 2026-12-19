@@ -279,7 +279,7 @@ export function harnessSheets(doc) {
 function num(v) { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) ? n : v; }
 
 // Turns whatever summary() returns into a header + rows table.
-const KIND_TR = { connector: 'Konnektör', splice: 'Ek (splice)', terminal: 'Terminal', node: 'Nokta', fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
+const KIND_TR = { connector: 'Konnektör', splice: 'Splice', terminal: 'Terminal', node: 'Nokta', fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
 export function summaryRows(summary, extra = null) {
   if (!summary) return null;
   // shape from checks.summary(): { name, kind, pins:[{pin,rowRefs}], pinCount, wireCount, maxPin, missingPins }

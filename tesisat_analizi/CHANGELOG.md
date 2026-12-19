@@ -6,6 +6,7 @@ Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklen
 - Yedek: tüm düzenlemeler (açıklamalar, pinout'lar, gerilim kuralları, sigorta/röle, opsiyonlar, geçişler, FLRY-B) şifreli tek dosyada. Pinout kütüphanesiyle aynı anahtar ve parola; dosyayı yalnız parola açar.
 - Sayfa açılınca sitedeki data/yedek.enc.json dosyasını bulur, parolayla açar, neyin alınacağını sorar.
 - Anahtar parolası en az 6 karakter (kısa parolada yumuşak not).
+- "Ek (splice)" yerine her yerde "Splice".
 
 ## v1.1.0 – 19.12.2026
 - FLRY-B kesit / sigorta tablosu (Pin izleme > FLRY-B): düzenlenebilir, bu tarayıcıda saklanır; sigorta uyarısı bu tabloyu kullanır.

@@ -808,7 +808,7 @@ function updateMarks() {
   preview.draw();
 }
 
-const KIND_LABEL = { connector: 'Konnektör', splice: 'Ek (splice)', terminal: 'Terminal', node: 'Nokta', fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
+const KIND_LABEL = { connector: 'Konnektör', splice: 'Splice', terminal: 'Terminal', node: 'Nokta', fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
 const sumView = { q: '', onlyGaps: false, onlyNoDesc: false, onlyOpt: false, editing: null };
 function nodeRows(d, n) {
   const refs = (n.pins || []).flatMap((p) => p.rowRefs || []);
