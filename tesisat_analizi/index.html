@@ -136,6 +136,9 @@
   .pill.opt { background: #e6dbff; color: #4a1fb8; border: none; font-weight: 600; }
   .trCross { margin: 2px 0 0 14px; font-size: 12px; padding: 2px 6px; border-left: 3px solid #7a3cff; background: #f1ebff; border-radius: 3px; }
   .trCross.muted { background: transparent; }
+  #backupBtn.has-new { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  #backupBtn.has-new::after { content: ' ●'; }
+  .bkRow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
   .appVer { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--field); border: 1px solid var(--line); border-radius: 9px; padding: 0 7px; margin-left: 4px; vertical-align: 2px; }
   .boxGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; margin: 4px 0 4px; }
   .boxCard { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 3px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--field); min-height: 84px; }
@@ -208,6 +211,7 @@
   <button id="closeDocBtn" disabled title="Seçili tesisatı listeden kaldır">Kapat</button>
   <span id="status"></span>
   <span class="spacer"></span>
+  <button id="backupBtn" title="Düzenlemelerin şifreli yedeği">Yedek</button>
   <button id="exportBtn" disabled>Excel indir</button>
 </header>
 <main>
@@ -355,6 +359,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.1.0"></script>
+<script type="module" src="./src/ui.js?v=v1.2.0"></script>
 </body>
 </html>

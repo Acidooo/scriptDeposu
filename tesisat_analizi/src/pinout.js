@@ -174,7 +174,7 @@ async function sharedKey(privateKey, publicKey, salt) {
 
 /** One-time setup: password -> { pub: text of pinouts.pub.json, key: text of pinouts.key.json } */
 export async function makeKeyFiles(password) {
-  if (s(password).length < 12) throw new Error('Parola en az 12 karakter olmalı.');
+  if (s(password).length < 6) throw new Error('Parola en az 6 karakter olmalı.');
   const pair = await subtle().generateKey(EC, true, ['deriveBits']);
   const pubJwk = await subtle().exportKey('jwk', pair.publicKey);
   const pkcs8 = new Uint8Array(await subtle().exportKey('pkcs8', pair.privateKey));
@@ -196,8 +196,8 @@ export async function unlockKey(keyText, password) {
   try { pkcs8 = await subtle().decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, k, unb64(env.data)); } catch (e) { throw new Error('Parola yanlış.'); }
   return subtle().importKey('pkcs8', pkcs8, EC, false, ['deriveBits']);
 }
-/** entries + text of pinouts.pub.json -> text of pinouts.enc (no password needed). */
-export async function encryptLibrary(entries, pubText) {
+/** any JSON object + text of pinouts.pub.json -> sealed text (no password needed); `format` names the file kind. */
+export async function sealToPub(obj, pubText, format) {
   let pub; try { pub = JSON.parse(pubText); } catch (e) { throw new Error('Açık anahtar dosyası okunamadı.'); }
   if (pub?.format !== 'harness-pinouts-pub') throw new Error('Bu bir açık anahtar dosyası değil.');
   const pubKey = await subtle().importKey('jwk', { ...pub.jwk, ext: true }, EC, false, []);
@@ -205,21 +205,26 @@ export async function encryptLibrary(entries, pubText) {
   const epk = await subtle().exportKey('jwk', eph.publicKey);
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const k = await sharedKey(eph.privateKey, pubKey, salt);
-  const plain = new TextEncoder().encode(JSON.stringify({ v: 2, made: new Date().toISOString().slice(0, 10), entries }));
-  const data = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv }, k, plain));
-  return JSON.stringify({ format: 'harness-pinouts', v: 2, keyId: pub.id, scheme: 'ECDH-P256+HKDF-SHA256+AES-256-GCM',
+  const data = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(obj))));
+  return JSON.stringify({ format, v: 2, keyId: pub.id, scheme: 'ECDH-P256+HKDF-SHA256+AES-256-GCM',
     epk: { kty: epk.kty, crv: epk.crv, x: epk.x, y: epk.y }, salt: b64(salt), iv: b64(iv), data: b64(data) });
 }
-/** text of pinouts.enc + unlocked private key -> entries */
-export async function decryptLibrary(encText, privateKey) {
-  let env; try { env = JSON.parse(encText); } catch (e) { throw new Error('Kütüphane dosyası okunamadı.'); }
-  if (env?.format !== 'harness-pinouts') throw new Error('Bu bir pinout kütüphanesi dosyası değil.');
+/** sealed text + unlocked private key -> the JSON object (throws when the key does not fit) */
+export async function openSealed(text, privateKey, format, what = 'Dosya') {
+  let env; try { env = JSON.parse(text); } catch (e) { throw new Error(`${what} okunamadı.`); }
+  if (env?.format !== format) throw new Error(`${what} beklenen türde değil.`);
   const epk = await subtle().importKey('jwk', { ...env.epk, ext: true }, EC, false, []);
   const k = await sharedKey(privateKey, epk, unb64(env.salt));
   let plain;
   try { plain = await subtle().decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, k, unb64(env.data)); }
-  catch (e) { throw new Error('Kütüphane bu anahtarla açılamadı (anahtar değişmiş olabilir).'); }
-  const obj = JSON.parse(new TextDecoder().decode(plain));
+  catch (e) { throw new Error(`${what} bu anahtarla açılamadı (anahtar değişmiş olabilir).`); }
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+/** entries + text of pinouts.pub.json -> text of pinouts.enc (no password needed). */
+export const encryptLibrary = (entries, pubText) => sealToPub({ v: 2, made: new Date().toISOString().slice(0, 10), entries }, pubText, 'harness-pinouts');
+/** text of pinouts.enc + unlocked private key -> entries */
+export async function decryptLibrary(encText, privateKey) {
+  const obj = await openSealed(encText, privateKey, 'harness-pinouts', 'Kütüphane dosyası');
   return Array.isArray(obj.entries) ? obj.entries : [];
 }
 export async function sha256Hex(text) {
