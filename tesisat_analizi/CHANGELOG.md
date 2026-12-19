@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.2.2 – 19.12.2026
+- "Revizyon" sekmesi başlığa "Tesisat karşılaştırma" düğmesi olarak taşındı.
+
 ## v1.2.1 – 19.12.2026
 - Anahtar dosyaları için iki ayrı indirme düğmesi (tarayıcı ikinci dosyayı kendiliğinden indirmiyordu). Anahtar bu tarayıcıda saklı, yeniden kurulum gerekmez.
 
