@@ -15,3 +15,16 @@ export function setBoxInfo(id, patch) {
   try { store()?.setItem(KEY, JSON.stringify(all)); } catch (e) { /* storage full or blocked */ }
   return all;
 }
+
+// connectors the user marked as options (ÇST, side wiper…): their loose ends are notes, not errors
+const OPT_KEY = 'tesisat.optionconns.v1';
+export function loadOptionConns() {
+  try { const v = JSON.parse(store()?.getItem(OPT_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+export const isOptionConn = (id, list = loadOptionConns()) => list.includes(boxKey(id));
+export function toggleOptionConn(id) {
+  const k = boxKey(id), list = loadOptionConns();
+  const next = list.includes(k) ? list.filter((x) => x !== k) : [...list, k];
+  try { store()?.setItem(OPT_KEY, JSON.stringify(next)); } catch (e) { /* ignore */ }
+  return next.includes(k);
+}

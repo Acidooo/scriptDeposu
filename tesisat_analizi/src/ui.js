@@ -6,7 +6,7 @@ import * as conn from './ui-conn.js';
 import { initDiff } from './ui-diff.js';
 import { initTrace } from './ui-trace.js';
 import { swatchHtml, legendFromTexts } from './wirecolor.js';
-import { loadBoxInfo } from './boxinfo.js';
+import { loadBoxInfo, loadOptionConns, isOptionConn, toggleOptionConn } from './boxinfo.js';
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
 const KEY_LABEL = { from: '1. Adres', to: '2. Adres', color: 'Renk', size: 'Kesit', type: 'Kablo tipi', code: 'Kablo kodu' };
@@ -97,7 +97,7 @@ async function recompute() {
   d.rowKey = rowKey;
   let issues = [], summary = null;
   await modulesReady;
-  const opts = { ...conn.checkOptions(potRules), info: true, exemptTypes, exemptJoints, boxInfo: loadBoxInfo() };
+  const opts = { ...conn.checkOptions(potRules), info: true, exemptTypes, exemptJoints, boxInfo: loadBoxInfo(), optionConns: loadOptionConns() };
   d.userDesc ||= conn.loadUserDescriptions(d.fileName);
   // colour codes: the drawing's own legend ("R--KIRMIZI [RED]") when it has one, else the default
   if (d.colorLegend === undefined) { try { d.colorLegend = legendFromTexts(d.result.texts); } catch (e) { d.colorLegend = null; } }
@@ -798,7 +798,7 @@ function updateMarks() {
 }
 
 const KIND_LABEL = { connector: 'Konnektör', splice: 'Ek (splice)', terminal: 'Terminal', node: 'Nokta', fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
-const sumView = { q: '', onlyGaps: false, onlyNoDesc: false, editing: null };
+const sumView = { q: '', onlyGaps: false, onlyNoDesc: false, onlyOpt: false, editing: null };
 function nodeRows(d, n) {
   const refs = (n.pins || []).flatMap((p) => p.rowRefs || []);
   if (refs.length) { const set = new Set(refs.map(refKey)); return d.rows.filter((r) => set.has(rowKey(r))); }
@@ -829,10 +829,12 @@ function renderSummary() {
     return;
   }
   const q = lower(sumView.q).replace(/\s+/g, '');
+  const optList = loadOptionConns();
   const shown = list.filter((n) => {
     const ds = descOfNode(d, n.name);
     if (sumView.onlyGaps && !(n.missingPins || []).length) return false;
     if (sumView.onlyNoDesc && ds.description) return false;
+    if (sumView.onlyOpt && !isOptionConn(n.name, optList)) return false;
     if (!q) return true;
     return lower(n.name).replace(/\s+/g, '').includes(q) || lower(ds.description).replace(/\s+/g, '').includes(q)
       || lower(ds.conn?.label).replace(/\s+/g, '').includes(q);
@@ -855,9 +857,10 @@ function renderSummary() {
         ? `<input class="descEdit" data-n="${ni}" type="text" value="${esc(ds.description)}" placeholder="Açıklama yazın, Enter ile kaydedin">`
         : `<span class="desc ${ds.unsure ? 'unsure' : ''} ${ds.source === 'elle' ? 'mine' : ''}" title="${esc(ds.sourceLabel ? 'Kaynak: ' + ds.sourceLabel + (ds.unsure ? ' (emin değil)' : '') : 'Açıklama bulunamadı')}">${ds.description ? esc(ds.description) : '<span class="muted">—</span>'}</span>` +
           ` <button class="mini edit" data-n="${ni}" title="Açıklamayı düzelt">düzenle</button>` +
-          (n.kind === 'connector' ? ` <button class="mini trace" data-n="${ni}" title="Pinout'u gir ve pinleri izle">pinler</button>` : '');
+          (n.kind === 'connector' ? ` <button class="mini trace" data-n="${ni}" title="Pinout'u gir ve pinleri izle">pinler</button>` : '') +
+          (n.kind === 'connector' ? ` <button class="mini opt${isOptionConn(n.name, optList) ? ' on' : ''}" data-n="${ni}" title="Opsiyon konnektörü (bazı araçlarda takılı): sorunları hata yerine opsiyon notu olur">opsiyon</button>` : '');
       return `<tr><td><button class="link loc" data-n="${ni}" title="Çizimde göster ve kablolarını işaretle">${esc(n.name)}</button></td>
-        <td style="white-space:normal;min-width:180px">${descHtml}</td><td>${esc(KIND_LABEL[n.box || n.kind] || n.kind || '')}</td><td>${potSummary(d, n)}</td>
+        <td style="white-space:normal;min-width:180px">${descHtml}</td><td>${esc(KIND_LABEL[n.box || n.kind] || n.kind || '')}${isOptionConn(n.name, optList) ? ' <span class="pill opt">Opsiyon</span>' : ''}</td><td>${potSummary(d, n)}</td>
         <td><button class="mini wires" data-n="${ni}" title="Kablolarını pin listesinde göster">${esc(n.wireCount ?? '')}</button></td>
         <td style="white-space:normal">${pins}</td><td>${esc(n.maxPin ?? '')}</td><td style="white-space:normal">${gaps}</td></tr>`;
     }).join('') + '</tbody></table>' + (shown.length ? '' : '<div class="note info">Eşleşen konnektör yok.</div>');
@@ -893,6 +896,7 @@ $('#summaryBox').addEventListener('click', (e) => {
   if (b) {
     const n = d.summary[Number(b.dataset.n)];
     if (b.classList.contains('edit')) { sumView.editing = n.name; renderSummary(); return; }
+    if (b.classList.contains('opt')) { const on = toggleOptionConn(n.name); setStatus(`${n.name} ${on ? 'opsiyon olarak işaretlendi' : 'artık opsiyon değil'}.`); recompute().then(renderAll); return; }
     if (b.classList.contains('loc')) { focusNode(n, false); return; }
     if (b.classList.contains('wires')) { focusNode(n, true); return; }
     if (b.classList.contains('trace')) { traceUI?.open(n.name); return; }
@@ -923,6 +927,7 @@ $('#summaryBox').addEventListener('focusout', (e) => {
 $('#sumSearch').addEventListener('input', (e) => { sumView.q = e.target.value; renderSummary(); });
 $('#sumOnlyGaps').onchange = (e) => { sumView.onlyGaps = e.target.checked; renderSummary(); };
 $('#sumOnlyNoDesc').onchange = (e) => { sumView.onlyNoDesc = e.target.checked; renderSummary(); };
+$('#sumOnlyOpt').onchange = (e) => { sumView.onlyOpt = e.target.checked; renderSummary(); };
 $('#sumSearch').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || !cur?.summary?.length) return;
   const q = lower(sumView.q).replace(/\s+/g, '');

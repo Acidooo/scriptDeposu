@@ -132,6 +132,22 @@
   .dlgFoot { padding: 10px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
   .maprow td { vertical-align: top; }
   .maprow.hot td { background: #eef4ff; }
+  button.mini.opt.on { background: #7a3cff; border-color: #7a3cff; color: #fff; }
+  .pill.opt { background: #e6dbff; color: #4a1fb8; border: none; font-weight: 600; }
+  .boxGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; margin: 4px 0 4px; }
+  .boxCard { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 3px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--field); min-height: 84px; }
+  .boxCard.empty { border-style: dashed; background: transparent; color: var(--muted); }
+  .boxCard.warn { border-color: var(--warn); background: var(--warn-bg); }
+  .bcRow { min-height: 13px; } .bcRow .wsw { margin: 0 1px; }
+  .bcAmp { font-weight: 700; font-size: 13px; } .bcDev { font-size: 10px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bcLegend { font-size: 11px; margin-bottom: 6px; }
+  .relayGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; margin: 4px 0 8px; }
+  .relayCard { display: flex; flex-direction: column; align-items: stretch; gap: 3px; text-align: left; padding: 6px 8px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--field); }
+  .relayCard.empty { border-style: dashed; background: transparent; }
+  .relayCard.diode { border-color: #e0a800; }
+  .rcHead { display: flex; align-items: center; justify-content: space-between; }
+  .rcLine { font-size: 11px; line-height: 1.5; } .bcT { white-space: nowrap; } .bcT b { color: var(--muted); font-weight: 600; }
+  .pill.unk { background: transparent; border: 1px dashed var(--line); color: var(--muted); font-weight: 400; }
   .boxPanel { padding: 6px 8px 10px; border-bottom: 1px solid var(--line); }
   .boxPanel table { margin-top: 6px; }
   .boxPanel td { vertical-align: top; }
@@ -257,6 +273,7 @@
       <div class="toolbar"><input id="sumSearch" type="text" placeholder="CN no veya açıklama ara (Enter: çizimde göster)" style="flex:1;min-width:180px">
         <label><input type="checkbox" id="sumOnlyGaps"> Boş pini olanlar</label>
         <label><input type="checkbox" id="sumOnlyNoDesc"> Açıklaması olmayanlar</label>
+        <label><input type="checkbox" id="sumOnlyOpt"> Opsiyonlar</label>
         <button id="sumRulesBtn">Gerilim kuralları</button></div>
       <div class="toolbar muted" id="sumInfo" style="padding:4px 8px"></div>
       <div class="scroll" id="summaryBox"></div>
