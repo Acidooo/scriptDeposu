@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.3.4 – 20.12.2026
+- Tesisat değişince sayfa başlığı, dosya seçicinin yanındaki satır ve Pin izleme yeni tesisata göre güncelleniyor.
+
 ## v1.3.3 – 20.12.2026
 - Firma konnektör listesine "Not" sütunu eklendi; "-" yazılan konnektörde çizimden okunan not gösterilmiyor.
 - C/CN9 ve C/CN10'daki "120 Ω direnç" notu kaldırıldı.

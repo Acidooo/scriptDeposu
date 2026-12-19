@@ -1,14 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.3';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC } from './connectors.js?v=v1.3.3';
-import * as po from './pinout.js?v=v1.3.3';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.3';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.3';
-import { readCells } from './table-import.js?v=v1.3.3';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.3';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.3';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.4';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC } from './connectors.js?v=v1.3.4';
+import * as po from './pinout.js?v=v1.3.4';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.4';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.4';
+import { readCells } from './table-import.js?v=v1.3.4';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.4';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.4';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -92,11 +92,18 @@ export function initTrace(ctx) {
     updateMarks();
   }
 
+  // another harness on screen: start again from its connector list (the old one's connector and pin mean nothing there)
+  function syncDoc() {
+    const d = getCur();
+    if (d !== st.doc) { st.doc = d; st.conn = null; st.pin = null; st.hist = []; st.memo = null; }
+  }
+
   // ---------- rendering ----------
   function render() {
     const box = $('#trBox');
     if (!box) return;
     const d = getCur();
+    syncDoc();
     renderLibNote();
     if (!d) { box.innerHTML = '<div class="note info">Bir çizim açın; konnektörleri ve pinlerini burada izleyebilirsiniz.</div>'; return; }
     const m = data();
@@ -473,6 +480,7 @@ export function initTrace(ctx) {
   }
   /** Opens a connector or a pin address ("M/CN17" or "M/CN17/3"); used by the Konnektörler tab too. */
   function open(name) {
+    syncDoc();
     showTab('trace');
     const m = data();
     if (!m) return;
@@ -729,7 +737,7 @@ export function initTrace(ctx) {
   return {
     open,
     onTab(name) { st.active = name === 'trace'; if (st.active) render(); applyPreview(); },
-    onDocsChanged() { st.memo = null; if (st.active) { if (st.conn) selectConn(st.conn, st.pin); else render(); } applyPreview(); },
+    onDocsChanged() { syncDoc(); st.memo = null; if (st.active) { if (st.conn) selectConn(st.conn, st.pin); else render(); } applyPreview(); },
     /** Marks for the preview while this tab shows a traced pin: the wire-list rows on its path. */
     marksFor(d) {
       if (!st.active || !st.res?.found || d !== getCur()) return null;
