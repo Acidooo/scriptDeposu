@@ -15,8 +15,14 @@ export function normBox(b) { return [Math.min(b[0], b[2]), Math.min(b[1], b[3]),
 export function textW(t) { return t.w > 0 ? t.w : String(t.text ?? '').length * (t.h || 1) * 0.6; }
 
 export function makeScene(data) {
-  const lines = new Float64Array(data.lines.length * 4);
-  data.lines.forEach((l, i) => { lines[i * 4] = l[0]; lines[i * 4 + 1] = l[1]; lines[i * 4 + 2] = l[2]; lines[i * 4 + 3] = l[3]; });
+  let lines;
+  if (data.linesFlat instanceof Float64Array && data.linesFlat.length) {
+    // already flat (parser worker): copy, because the scene's buffer is handed to the preview worker
+    lines = data.linesFlat.slice();
+  } else {
+    lines = new Float64Array(data.lines.length * 4);
+    data.lines.forEach((l, i) => { lines[i * 4] = l[0]; lines[i * 4 + 1] = l[1]; lines[i * 4 + 2] = l[2]; lines[i * 4 + 3] = l[3]; });
+  }
   const texts = data.texts.map((t) => ({ text: String(t.text), x: t.x, y: t.y, h: t.h, w: t.w, rot: t.rot }));
   const hs = texts.map((t) => t.h).filter((h) => h > 0).sort((a, b) => a - b);
   // solid fills (SOLID entities, solid hatches) with their bounding box for culling

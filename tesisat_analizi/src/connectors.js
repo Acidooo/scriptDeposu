@@ -16,6 +16,40 @@ const SPLICE_LETTERS = new Set(['S', 'SP', 'SPL', 'EK']);
 // user's naming: FA, FB, FC, FD = fuse boxes; RA, RB, RC, RD = relay modules (E..H kept for larger machines)
 export const BOX_RE = /^([FR])([A-H])$/;
 export const BOX_LABEL = { fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
+// relay modules hold standard 5-pin SPDT relays (with or without diode): 30, 85, 86, 87, 87a.
+// fuse boxes: pin "3a" = fuse 3 input side, "3b" = fuse 3 output side (user's convention)
+export const RELAY_TERMS = { '30': 'ortak (COM)', '85': 'bobin', '86': 'bobin', '87': 'normalde açık (NO)', '87A': 'normalde kapalı (NC)' };
+const RELAY_ORDER = ['30', '85', '86', '87', '87a'];
+/** Role of a fuse-box or relay-module pin: { slot, term|side, name } or null when the pin does not follow the convention. */
+export function boxPinRole(kind, pin) {
+  const p = String(pin || '').trim();
+  if (kind === 'fuse') {
+    const m = /^(\d{1,3})\s*([ab])$/i.exec(p);
+    if (!m) return null;
+    const side = m[2].toLowerCase();
+    return { slot: m[1], side, name: `Sigorta ${m[1]} · ${side === 'a' ? 'giriş' : 'çıkış'} (${side})` };
+  }
+  if (kind === 'relay') {
+    const m = /^(\d{1,3})\s*\/\s*(\d{2}[a-z]?)$/i.exec(p);
+    if (!m) return null;
+    const term = m[2].toUpperCase();
+    if (!RELAY_TERMS[term]) return null;
+    return { slot: m[1], term: m[2], name: `Röle ${m[1]} · ${m[2]} ${RELAY_TERMS[term]}` };
+  }
+  return null;
+}
+/** Every pin a fuse box or relay module should have, from the slots seen in the wire list (1..largest slot). */
+export function boxExpectedPins(kind, pins) {
+  let max = 0;
+  for (const p of pins || []) { const r = boxPinRole(kind, p); if (r) max = Math.max(max, Number(r.slot)); }
+  if (!max || max > 60) return [];
+  const out = [];
+  for (let i = 1; i <= max; i++) {
+    if (kind === 'fuse') out.push(`${i}a`, `${i}b`);
+    else if (kind === 'relay') for (const t of RELAY_ORDER) out.push(`${i}/${t}`);
+  }
+  return out;
+}
 const GROUND_LETTERS = new Set(['T', 'GND', 'G', 'SASE', 'CH']);
 
 const ID_HEADER = ['KONNEKTOR', 'KONNEKTORLER', 'CONNECTOR', 'CONNECTORS', 'CN', 'REF', 'REFERANS', 'REFERENCE', 'ETIKET', 'LABEL', 'KOD', 'KODU', 'NO'];
@@ -121,10 +155,19 @@ function cleanDesc(text) {
   return out.split('\n').map(l => l.replace(/\s+/g, ' ').replace(/^[\s\/;,:=\-–]+|[\s\/;,:=\-–]+$/g, '').trim()).filter(Boolean).join('\n');
 }
 
+// norm() runs hundreds of thousands of times on the same few thousand texts while connectors are matched,
+// and the Turkish upper-casing is slow, so results are remembered (cleared when the cache gets large).
+const NORM_CACHE = new Map();
 export function norm(s) {
-  return String(s).toLocaleUpperCase('tr-TR')
+  const k = String(s);
+  let v = NORM_CACHE.get(k);
+  if (v !== undefined) return v;
+  v = k.toLocaleUpperCase('tr-TR')
     .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C')
     .replace(/[\u2010-\u2015]/g, '-').trim();
+  if (NORM_CACHE.size > 50000) NORM_CACHE.clear();
+  NORM_CACHE.set(k, v);
+  return v;
 }
 
 /** Splits a wire-list address like "C-M/CN1/10" into its parts. Returns null when no connector part is found. */
@@ -413,7 +456,19 @@ function cleanRest(s, idPart) {
 }
 
 // a text that can be a description: has letters, not only a pin number, a part number or another id
+// (pure function of the text, called for every label × nearby text pair, so the answer is remembered)
+const DESC_CACHE = new Map();
 function isDescription(s) {
+  const k = String(s);
+  let v = DESC_CACHE.get(k);
+  if (v === undefined) {
+    v = isDescriptionUncached(k);
+    if (DESC_CACHE.size > 50000) DESC_CACHE.clear();
+    DESC_CACHE.set(k, v);
+  }
+  return v;
+}
+function isDescriptionUncached(s) {
   const t = norm(s).replace(/\n/g, ' ').trim();
   if (t.length < 2) return false;
   if (!/[A-Z]{2}/.test(t) && !/\d\s?V\b/.test(t)) return false;

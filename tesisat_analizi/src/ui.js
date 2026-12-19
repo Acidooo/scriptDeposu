@@ -45,7 +45,9 @@ function setStatus(msg, isErr = false) { const s = $('#status'); s.textContent =
 function normalize(res) {
   const r = res && typeof res === 'object' ? res : {};
   r.texts = (r.texts || []).filter((t) => t && Number.isFinite(t.x) && Number.isFinite(t.y) && t.text != null);
+  // lines from the parser worker come as one Float64Array (linesFlat), already checked there
   r.lines = (r.lines || []).filter((l) => Array.isArray(l) && l.length >= 4 && l.every(Number.isFinite));
+  if (!(r.linesFlat instanceof Float64Array)) delete r.linesFlat;
   r.fills = Array.isArray(r.fills) ? r.fills : [];
   r.warnings = r.warnings || [];
   r.tables = (r.tables || []).map((t, i) => {
@@ -200,7 +202,7 @@ async function openFiles(files) {
       const n = res.tables.length;
       const rows = res.tables.reduce((s, t) => s + t.rows.length, 0);
       const extra = res.pages > 1 ? `, ${res.pages} sayfa` : '';
-      setStatus(`${f.name} (${info.label}${extra}): ${n} tablo, ${rows} satır (${((res.parseMs ?? performance.now() - t0) / 1000).toFixed(1)} sn).`);
+      setStatus(`${f.name} (${info.label}${extra}): ${n} tablo, ${rows} satır (${((res.parseMs ?? performance.now() - t0) / 1000).toFixed(1)} sn${res.fromCache ? ', önbellekten' : ''}).`);
       jobs.delete(f.name);
     } catch (e) {
       if (!e.rejected) console.error(e);
@@ -249,6 +251,11 @@ async function readByKind(info, buf, name, job) {
 $('#openBtn').onclick = $('#openBtn2').onclick = () => $('#fileInput').click();
 $('#fileInput').accept = ACCEPT;
 $('#fileInput').onchange = (e) => { openFiles(e.target.files); e.target.value = ''; };
+$('#clearCacheBtn').onclick = async () => {
+  await modulesReady;
+  try { await parser?.clearCache?.(); setStatus('Önbellek temizlendi. Dosyalar bir sonraki açılışta yeniden okunacak.'); }
+  catch (e) { setStatus('Önbellek temizlenemedi: ' + (e.message || e), true); }
+};
 $('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js'); addDoc('ornek-veri.dxf', mockResult()); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
 
 let dragDepth = 0;
@@ -457,6 +464,8 @@ function boxArea(b) { const [x0, y0, x1, y1] = normBox(b); return (x1 - x0) * (y
 function median(a) { if (!a.length) return 0; const s = [...a].sort((p, q) => p - q); return s[s.length >> 1]; }
 
 function computeBounds(d) {
+  // the parser worker sends the bounds with the result, so a big drawing needs no work here
+  if (Array.isArray(d.bounds) && d.bounds.length === 4 && d.bounds.every(Number.isFinite) && d.bounds[2] > d.bounds[0] && d.bounds[3] > d.bounds[1]) return d.bounds;
   // robust bounds: ignore the outermost 0.5% of points so stray entities don't shrink the view
   const xs = [], ys = [];
   for (const l of d.lines) { xs.push(l[0], l[2]); ys.push(l[1], l[3]); }
@@ -735,12 +744,21 @@ function renderIssues() {
   box.innerHTML = order.slice(0, MAX).map((i) => {
     const n = d.issues.indexOf(i);
     return `<div class="issue ${view.issueFocus === i ? 'sel' : ''}" data-n="${n}"><span class="sevdot ${i.severity}"></span>${esc(i.message)}
-      <div class="rule">${{ error: 'Hata', info: 'Bilgi' }[i.severity] || 'Uyarı'}${i.rule ? ' · ' + esc(ruleLabel(i.rule)) : ''} · ${(i.rowRefs || []).length} satır</div></div>`;
+      <div class="rule">${{ error: 'Hata', info: 'Bilgi' }[i.severity] || 'Uyarı'}${i.rule ? ' · ' + esc(ruleLabel(i.rule)) : ''} · ${(i.rowRefs || []).length} satır</div>${view.issueFocus === i && i.detail ? issueDetail(d, i.detail) : ''}</div>`;
   }).join('') + (order.length > MAX ? `<div class="note">İlk ${MAX} sorun gösteriliyor (${order.length}). Kural seçerek daraltın.</div>` : '')
     || '<div class="note info">Filtreye uyan sorun yok.</div>';
 }
+// one pin's wires (fuse box / relay module pins): role, code, colour, size, other end, and a link to the pin trace
+function issueDetail(d, x) {
+  const rows = x.wires.map((w) => `<tr><td>${esc(w.code || '—')}</td><td>${swatchHtml(w.color, d.colorLegend)} ${esc(w.color)}</td><td>${esc(w.size)}</td><td>${esc(w.other)}</td></tr>`).join('');
+  return `<div class="issueDetail"><div><b>${esc(x.addr)}</b>${x.role ? ' · ' + esc(x.role) : ''} <button class="mini" data-trace="${esc(x.addr)}">Pin izlemede aç</button></div>
+    <table class="grid"><thead><tr><th>Kod</th><th>Renk</th><th>Kesit</th><th>Karşı uç</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
 $('#ruleFilter').onchange = (e) => { view.rule = e.target.value; renderIssues(); };
 $('#issueList').addEventListener('click', (e) => {
+  const tb = e.target.closest('[data-trace]');
+  if (tb) { traceUI?.open(tb.dataset.trace); return; }
+  if (e.target.closest('.issueDetail')) return;
   const el = e.target.closest('.issue');
   if (!el) return;
   const is = cur.issues[Number(el.dataset.n)];

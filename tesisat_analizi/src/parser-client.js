@@ -124,6 +124,7 @@ export async function parseFile(data, fileName = '', options = {}) {
       });
       const result = attach(m.result, docId, slot);
       result.parseMs = m.ms;
+      if (m.fromCache) result.fromCache = true;
       return result;
     } catch (e) {
       if (!e.workerLoad) throw e;
@@ -165,6 +166,16 @@ export async function tableFromRegion(result, bbox, columns, title) {
   result.tables.push(m.table);
   if (m.connectors) result.connectors = m.connectors;
   return m.table;
+}
+
+/** Empties the browser cache of parsed files (IndexedDB, see parser.worker.js). */
+export async function clearCache() {
+  if (canUseWorkers()) {
+    const slot = workers.find(s => !s.busy) || spawn();
+    try { await call(slot, { type: 'clearCache' }); return true; } catch (e) { /* fall through */ }
+  }
+  if (globalThis.indexedDB) await new Promise((res) => { const r = indexedDB.deleteDatabase('tesisat-analizi-cache'); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+  return true;
 }
 
 /** Frees the worker memory held for this file (call when the user closes it). */

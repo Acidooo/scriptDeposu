@@ -1,5 +1,5 @@
 // Connection checks for wire lists read from harness drawings.
-// Plain ES module, no dependencies; runs in the browser and in Node.
+// Plain ES module (only connectors.js for fuse/relay pin roles); runs in the browser and in Node.
 //
 // Exports
 //   runChecks(rows, options?) -> Issue[]  { severity:'error'|'warn'|'info', rule, message, rowRefs:[{tableId,rowIndex}] }
@@ -36,8 +36,11 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
+import { boxPinRole } from './connectors.js';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
+  'box-pin-double': 'Sigorta/röle pininde 2 kablo',
+  'box-pin-role': 'Sigorta/röle pin adı tanınmadı',
   'duplicate-code': 'Aynı kablo kodu birden fazla satırda',
   'shared-code': 'Aynı kod tek hatta birden fazla kabloda (sinyal adı olabilir)',
   'missing-address': 'Adres eksik',
@@ -320,7 +323,7 @@ export function runChecks(rows, options = {}) {
   const exempt = exemptMatcher(options.exemptTypes);
   const exemptJoints = options.exemptJoints !== false;   // wires to a splice or T point need no code
   const issues = [];
-  const push = (severity, rule, message, rs) => issues.push({ severity, rule, message, rowRefs: rs.map(ref) });
+  const push = (severity, rule, message, rs, extra) => issues.push({ severity, rule, message, rowRefs: rs.map(ref), ...(extra || {}) });
 
   // per-row checks
   for (const r of rows) {
@@ -359,8 +362,17 @@ export function runChecks(rows, options = {}) {
   }
   for (const [a, rs] of byAddr) {
     const p = parseAddress(a);
-    if (rs.length > 1 && p.kind === 'connector' && p.pin) {
-      push('error', 'pin-reused', `${a}${p.box ? ` (${BOX_TR[p.box]})` : ''} pini ${rs.length} kabloda kullanılıyor: ${rs.map(label).join(', ')}`, rs);
+    if (p.box && p.pin) {
+      // fuse box / relay module: up to two wires may go straight into one pin; more need a splice (user's rule)
+      const parts = a.split('/'), bi = parts.findIndex((x) => BOX_RE.test(x));
+      const role = boxPinRole(p.box, parts.slice(bi + 1).join('/'));
+      const detail = { addr: a, role: role ? role.name : '', wires: rs.map((r) => ({ code: s(r.code), color: s(r.color), size: s(r.size), other: s(r.from) === a ? s(r.to) : s(r.from) })) };
+      const what = `${a} (${BOX_TR[p.box]}${role ? ', ' + role.name : ''})`;
+      if (!role) push('warn', 'box-pin-role', `${what}: pin adı ${p.box === 'relay' ? 'röle düzenine (30, 85, 86, 87, 87a)' : 'sigorta düzenine (1a, 1b…)'} uymuyor`, rs, { detail });
+      if (rs.length > 2) push('error', 'pin-reused', `${what} pinine ${rs.length} kablo doğrudan bağlı; en fazla 2 olabilir, fazlası splice ile girmeli: ${rs.map(label).join(', ')}`, rs, { detail });
+      else if (rs.length === 2) push('info', 'box-pin-double', `${what} pinine 2 kablo bağlı (izinli): ${rs.map(label).join(', ')}`, rs, { detail });
+    } else if (rs.length > 1 && p.kind === 'connector' && p.pin) {
+      push('error', 'pin-reused', `${a} pini ${rs.length} kabloda kullanılıyor: ${rs.map(label).join(', ')}`, rs);
     }
     if (rs.length === 1 && p.kind === 'splice') push('warn', 'splice-single', `${a} ekinde yalnızca bir kablo var: ${label(rs[0])}`, rs);
   }
