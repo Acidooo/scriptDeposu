@@ -7,6 +7,9 @@ Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklen
 - Sayfa açılınca sitedeki data/yedek.enc.json dosyasını bulur, parolayla açar, neyin alınacağını sorar.
 - Anahtar parolası en az 6 karakter (kısa parolada yumuşak not).
 - "Ek (splice)" yerine her yerde "Splice".
+- Türkçe / English düğmesi (başlıkta); sayfa yazıları ve konnektör açıklamaları seçilen dilde. Kontrol mesajları şimdilik Türkçe.
+- Firma konnektör listesi (şifreli kütüphanede): Türkçe ve İngilizce açıklama, pin sayısı; açıklama sırası elle girilen > firma listesi > çizim.
+- Çizimde konnektörün pin sayısından büyük pin numarası uyarı verir.
 
 ## v1.1.0 – 19.12.2026
 - FLRY-B kesit / sigorta tablosu (Pin izleme > FLRY-B): düzenlenebilir, bu tarayıcıda saklanır; sigorta uyarısı bu tabloyu kullanır.
