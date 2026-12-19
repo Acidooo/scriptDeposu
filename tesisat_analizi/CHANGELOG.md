@@ -2,6 +2,10 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.3.3 – 20.12.2026
+- Firma konnektör listesine "Not" sütunu eklendi; "-" yazılan konnektörde çizimden okunan not gösterilmiyor.
+- C/CN9 ve C/CN10'daki "120 Ω direnç" notu kaldırıldı.
+
 ## v1.3.2 – 20.12.2026
 - Çizimdeki notlar ve etiket örnekleri ("HER DALIN KONNEKTÖR…", "X / XX / X ÖRN") artık konnektör açıklaması sayılmıyor.
 - Splice yanındaki renk kodları (YBL, GBL…) açıklama sayılmıyor; açıklaması olmayan splice'lar "Splice" yazıyor.

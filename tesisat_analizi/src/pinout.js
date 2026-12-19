@@ -49,7 +49,7 @@ function indexLib(entries, hash) {
   const byConn = new Map(), byPn = new Map(), info = new Map();
   for (const e of entries) {
     if (e.desc != null || e.descEn != null || e.pins != null) {           // connector description row
-      info.set(connKey(e.conn), { desc: s(e.desc), descEn: s(e.descEn), pins: s(e.pins), code: s(e.code) });
+      info.set(connKey(e.conn), { desc: s(e.desc), descEn: s(e.descEn), pins: s(e.pins), code: s(e.code), note: s(e.note) });
       continue;
     }
     const add = (m, k) => { if (!k) return; if (!m.has(k)) m.set(k, new Map()); m.get(k).set(s(e.pin), s(e.name)); };
@@ -176,6 +176,7 @@ const HC = {
   conn: H.conn, code: /^(TES[Iİ]SAT|TES[Iİ]SAT KODU|HARNESS|HARNESS CODE)$/,
   desc: /^(A[CÇ]IKLAMA|A[CÇ]IKLAMA \(TR\)|DESCRIPTION \(TR\)|TANIM)$/, descEn: /^(A[CÇ]IKLAMA \(EN\)|DESCRIPTION|DESCRIPTION \(EN\)|ENGLISH|[Iİ]NG[Iİ]L[Iİ]ZCE)$/,
   pins: /^(P[Iİ]N SAYISI|PIN COUNT|PINS|P[Iİ]N ADED[Iİ])$/,
+  note: /^(NOT|NOTE|[CÇ][Iİ]Z[Iİ]M NOTU)$/, // "-" hides the note read from the drawing
 };
 /** connector list (Konnektör; Açıklama; Açıklama (EN); Pin sayısı; Tesisat) -> [{conn, desc, descEn, pins, code}] */
 export function parseConnTable(cells) {
@@ -187,7 +188,7 @@ export function parseConnTable(cells) {
     const out = [];
     for (const r of cells.slice(i + 1)) {
       const conn = s(r[c.conn]); if (!conn) continue;
-      const e = { conn, desc: c.desc != null ? s(r[c.desc]) : '', descEn: c.descEn != null ? s(r[c.descEn]) : '', pins: c.pins != null ? s(r[c.pins]) : '', code: c.code != null ? s(r[c.code]) : '' };
+      const e = { conn, desc: c.desc != null ? s(r[c.desc]) : '', descEn: c.descEn != null ? s(r[c.descEn]) : '', pins: c.pins != null ? s(r[c.pins]) : '', code: c.code != null ? s(r[c.code]) : '', ...(c.note != null && s(r[c.note]) ? { note: s(r[c.note]) } : {}) };
       if (e.desc || e.descEn || e.pins) out.push(e);
     }
     return out;
