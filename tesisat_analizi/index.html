@@ -13,7 +13,7 @@
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg);
+  body { font: 13px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--text); background: var(--bg);
          display: grid; grid-template-rows: auto 1fr; }
   header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   header h1 { font-size: 15px; margin: 0 8px 0 0; }
@@ -55,7 +55,7 @@
   body.dragover #dropOverlay { display: flex; }
 
   aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
-  .tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 8px; overflow-x: auto; scrollbar-width: thin; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 8px; overflow-x: auto; scrollbar-width: thin; background: var(--panel); }
   .tabs button { white-space: nowrap; flex: none; }
   .tabs button:hover:not(.active) { color: var(--accent); }
   .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 9px 12px; }
@@ -67,7 +67,7 @@
   .pane { display: none; flex: 1; min-height: 0; flex-direction: column; }
   .pane.active { display: flex; }
   .toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 12px 8px 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  .scroll { flex: 1; overflow: auto; min-height: 0; }
+  .scroll { flex: 1; overflow: auto; min-height: 0; background: var(--panel); }
 
   table.grid { border-collapse: collapse; width: 100%; font-size: 12px; }
   table.grid th { position: sticky; top: 0; background: #e1e4e8; text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; z-index: 1; }
@@ -128,7 +128,7 @@
   dialog label:has(> input[type=password]), dialog label:has(> input[type=text]) { display: grid; grid-template-columns: 180px minmax(0, 260px); align-items: center; gap: 8px; margin: 4px 0; }
   header button { white-space: nowrap; }
   .dlgHead h3 { margin: 0 0 4px; font-size: 15px; }
-  .dlgBody { padding: 8px 16px; overflow: auto; max-height: 60vh; }
+  .dlgBody { padding: 8px 16px; overflow: auto; max-height: 60vh; background: #fff; }
   .dlgFoot { padding: 10px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
   .maprow td { vertical-align: top; }
   .maprow.hot td { background: #eef4ff; }
@@ -307,6 +307,7 @@
         <button id="trImportBtn" title="CSV veya Excel: Konnektör, Pin, İsim/Fonksiyon sütunları">Pinout içe aktar</button>
         <input type="file" id="trImportFile" accept=".csv,.tsv,.txt,.xlsx" hidden>
         <button id="trLibBtn" title="Şifreli firma pinout kütüphanesi">Kütüphane</button>
+        <button id="trAmpBtn" title="FLRY-B kesit başına en büyük sigorta (düzenlenebilir)">FLRY-B</button>
         <button id="trBridgeBtn" title="Tesisatlar arası konnektör eşleri (tesisat koduna göre)">Geçişler</button></div>
       <div id="trLibNote"></div>
       <div class="scroll" id="trBox"></div>
@@ -354,6 +355,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.0.0"></script>
+<script type="module" src="./src/ui.js?v=v1.1.0"></script>
 </body>
 </html>

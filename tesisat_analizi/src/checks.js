@@ -36,7 +36,8 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
-import { boxPinRole } from './connectors.js?v=v1.0.0';
+import { boxPinRole } from './connectors.js?v=v1.1.0';
+import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.1.0';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'box-pin-double': 'Sigorta/röle pininde 2 kablo',
@@ -384,7 +385,7 @@ export function runChecks(rows, options = {}) {
     if (rs.length === 1 && p.kind === 'splice') push('warn', 'splice-single', `${a} ekinde yalnızca bir kablo var: ${label(rs[0])}`, rs);
   }
 
-  boxChecks(rows, options.boxInfo || {}, push);
+  boxChecks(rows, options.boxInfo || {}, push, options.ampTable);
 
   // duplicate wire codes: across different nets = error, inside one net = probably a signal name
   const allNets = nets(rows);
@@ -628,14 +629,9 @@ if (typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && s
 }
 
 // ---------------------------------------------------------------- fuse boxes and relay modules
-// Largest fuse usually put on a wire of this size (mm² -> A). A common guide for FLRY-B, not a company rule.
-export const MAX_FUSE_FOR_SIZE = [[0.35, 5], [0.5, 7.5], [0.75, 10], [1, 15], [1.5, 20], [2.5, 25], [3, 30], [4, 30], [6, 40], [10, 60], [16, 80], [25, 100]];
-export function maxFuseFor(size) {
-  if (!(size > 0)) return null;
-  let best = null;
-  for (const [mm, a] of MAX_FUSE_FOR_SIZE) if (size + 1e-9 >= mm) best = a;
-  return best;
-}
+// Largest fuse for a wire size: FLRY-B table (src/flryb.js), user-editable, passed in as options.ampTable.
+export const MAX_FUSE_FOR_SIZE = FLRYB_DEFAULT.map((r) => [r.mm, r.a]);
+export const maxFuseFor = (size, table) => flrybMax(size, table || FLRYB_DEFAULT);
 const keyOf = (v) => s(v).replace(/\s+/g, '').toLocaleUpperCase('tr-TR');
 // "C/FA/3a" -> { box: 'C/FA', kind: 'fuse', slot: '3', term: 'A' };  "C/RA/1/86" -> { box: 'C/RA', kind: 'relay', slot: '1', term: '86' }
 export function boxSlot(addr) {
@@ -651,7 +647,7 @@ const isNegative = (other, r) => {
   const p = parseAddress(other);
   return p.kind === 'terminal' || /^BL$/i.test(s(r.color));
 };
-function boxChecks(rows, info, push) {
+function boxChecks(rows, info, push, ampTable) {
   const info2 = {};
   for (const [k, v] of Object.entries(info || {})) info2[keyOf(k)] = v;
   const slots = new Map(); // "C/FA/3" -> { kind, ends: { A: [{row, other}], ... } }
@@ -672,9 +668,9 @@ function boxChecks(rows, info, push) {
       if (amp > 0 && out.length) {
         const sizes = out.map((e) => parseSize(e.row.size)).filter((v) => v > 0);
         const min = sizes.length ? Math.min(...sizes) : null;
-        const lim = maxFuseFor(min);
+        const lim = maxFuseFor(min, ampTable);
         if (lim != null && amp > lim + 1e-9) {
-          push('warn', 'fuse-wire', `${k} sigortası ${amp} A${inf.device ? ` (${inf.device})` : ''}; çıkıştaki (b) en ince kablo ${s(out.find((e) => parseSize(e.row.size) === min).row.size)}, bu kesite genelde en fazla ${lim} A sigorta konur`, out.map((e) => e.row));
+          push('warn', 'fuse-wire', `${k} sigortası ${amp} A${inf.device ? ` (${inf.device})` : ''}; çıkıştaki (b) en ince kablo ${s(out.find((e) => parseSize(e.row.size) === min).row.size)}, FLRY-B tablosuna göre bu kesite en fazla ${lim} A sigorta konur`, out.map((e) => e.row));
         }
       }
       for (const e of sl.ends.A || []) {
