@@ -8,7 +8,7 @@ import { sealToPub, openSealed, makeKeyFiles } from './pinout.js?v=v1.2.0';
 export const BACKUP_FILE = 'yedek.enc.json';
 export const BACKUP_FORMAT = 'harness-edits';
 const PREFIXES = ['harness.', 'tesisat.'];
-const SKIP = new Set(['harness.pinoutLib.v1', 'tesisat.backup.base', 'tesisat.backup.lastHash', 'tesisat.keys.local']); // cache / bookkeeping
+const SKIP = new Set(['harness.pinoutLib.v1', 'tesisat.backup.base', 'tesisat.backup.lastHash', 'tesisat.keys.local', 'tesisat.lang']); // cache / bookkeeping
 const BASE_KEY = 'tesisat.backup.base';   // fingerprints of each value at the last backup or restore
 const LAST_KEY = 'tesisat.backup.lastHash';
 const store = () => { try { return globalThis.localStorage || null; } catch (e) { return null; } };
@@ -18,6 +18,7 @@ export const isEditKey = (k) => typeof k === 'string' && PREFIXES.some((p) => k.
 /** a short, readable name for a stored key */
 export function labelOf(k) {
   if (k.startsWith('harness.desc.')) return `Konnektör açıklamaları: ${k.slice(13)}`;
+  if (k.startsWith('harness.descEn.')) return `Konnektör açıklamaları (EN): ${k.slice(15)}`;
   const names = {
     'harness.pinout.v1': 'Girilen pinout\'lar', 'harness.potentialRules.v2': 'Gerilim kuralları', 'harness.exemptTypes': 'Muaf kablo tipleri',
     'harness.exemptJoints': 'Splice/şase muafiyeti', 'tesisat.boxinfo.v1': 'Sigorta cihaz/amper, röle diyot', 'tesisat.optionconns.v1': 'Opsiyon konnektörleri',

@@ -44,15 +44,19 @@ export function clearConn(conn) { const u = loadUser(); delete u[connKey(conn)];
 
 // ---------------------------------------------------------------- company library (decrypted, in memory + storage)
 const LIB_KEY = 'harness.pinoutLib.v1';
-let lib = null; // { hash, entries: [{conn, pn, pin, name}], byConn: Map, byPn: Map }
+let lib = null; // { hash, entries: [{conn, pn, pin, name} | {conn, desc, descEn, pins, code}], byConn, byPn, info }
 function indexLib(entries, hash) {
-  const byConn = new Map(), byPn = new Map();
+  const byConn = new Map(), byPn = new Map(), info = new Map();
   for (const e of entries) {
+    if (e.desc != null || e.descEn != null || e.pins != null) {           // connector description row
+      info.set(connKey(e.conn), { desc: s(e.desc), descEn: s(e.descEn), pins: s(e.pins), code: s(e.code) });
+      continue;
+    }
     const add = (m, k) => { if (!k) return; if (!m.has(k)) m.set(k, new Map()); m.get(k).set(s(e.pin), s(e.name)); };
     add(byConn, connKey(e.conn));
     add(byPn, connKey(e.pn));
   }
-  return { hash, entries, byConn, byPn };
+  return { hash, entries, byConn, byPn, info };
 }
 export function loadLibrary() {
   if (lib) return lib;
@@ -65,6 +69,10 @@ export function setLibrary(entries, hash, remember = true) {
   catch (e) { /* too big for storage: kept for this visit only */ }
   return lib;
 }
+/** library info of one connector id ("M/CN17"): { desc, descEn, pins, code } or null */
+export function libConnInfo(conn) { return loadLibrary()?.info?.get(connKey(conn)) || null; }
+/** housing size from a "Pin sayısı" cell: "62" -> 62, "4→2" -> 4 (the rest is a note) */
+export function housingPins(pins) { const m = /^\s*(\d+)/.exec(s(pins)); return m ? Number(m[1]) : null; }
 export function forgetLibrary() { lib = null; try { store()?.removeItem(LIB_KEY); } catch (e) { /* ignore */ } }
 
 /**
@@ -139,6 +147,29 @@ export function parseTable(cells, defaultConn = '') {
     entries.push({ conn: conn || (pn ? '' : defaultConn), pn, pin, name });
   }
   return { entries, missing };
+}
+
+const HC = {
+  conn: H.conn, code: /^(TES[Iİ]SAT|TES[Iİ]SAT KODU|HARNESS|HARNESS CODE)$/,
+  desc: /^(A[CÇ]IKLAMA|A[CÇ]IKLAMA \(TR\)|DESCRIPTION \(TR\)|TANIM)$/, descEn: /^(A[CÇ]IKLAMA \(EN\)|DESCRIPTION|DESCRIPTION \(EN\)|ENGLISH|[Iİ]NG[Iİ]L[Iİ]ZCE)$/,
+  pins: /^(P[Iİ]N SAYISI|PIN COUNT|PINS|P[Iİ]N ADED[Iİ])$/,
+};
+/** connector list (Konnektör; Açıklama; Açıklama (EN); Pin sayısı; Tesisat) -> [{conn, desc, descEn, pins, code}] */
+export function parseConnTable(cells) {
+  const up = (v) => s(v).toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ');
+  for (let i = 0; i < Math.min(cells.length, 20); i++) {
+    const c = {};
+    (cells[i] || []).forEach((v, j) => { const u = up(v); for (const [k, re] of Object.entries(HC)) if (c[k] == null && re.test(u)) c[k] = j; });
+    if (c.conn == null || (c.desc == null && c.descEn == null && c.pins == null)) continue;
+    const out = [];
+    for (const r of cells.slice(i + 1)) {
+      const conn = s(r[c.conn]); if (!conn) continue;
+      const e = { conn, desc: c.desc != null ? s(r[c.desc]) : '', descEn: c.descEn != null ? s(r[c.descEn]) : '', pins: c.pins != null ? s(r[c.pins]) : '', code: c.code != null ? s(r[c.code]) : '' };
+      if (e.desc || e.descEn || e.pins) out.push(e);
+    }
+    return out;
+  }
+  return [];
 }
 
 /** User pinouts as sheet rows (for Excel). Only connectors given (or all when null). */

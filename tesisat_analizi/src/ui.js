@@ -11,6 +11,8 @@ import { loadAmpTable } from './flryb.js?v=v1.2.0';
 import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.2.0';
 import { VERSION, RELEASED } from './version.js?v=v1.2.0';
 import { initBackup } from './ui-backup.js?v=v1.2.0';
+import * as po from './pinout.js?v=v1.2.0';
+import { isEn, setLang, translatePage } from './i18n.js?v=v1.2.0';
 { const v = document.getElementById('appVersion'); if (v) { v.textContent = VERSION; v.title = `Sürüm ${VERSION} · ${RELEASED}`; } document.title += ` (${VERSION})`; }
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
@@ -102,8 +104,9 @@ async function recompute() {
   d.rowKey = rowKey;
   let issues = [], summary = null;
   await modulesReady;
-  const opts = { ...conn.checkOptions(potRules), info: true, exemptTypes, exemptJoints, boxInfo: loadBoxInfo(), optionConns: loadOptionConns(), ampTable: loadAmpTable() };
+  const opts = { ...conn.checkOptions(potRules), info: true, exemptTypes, exemptJoints, boxInfo: loadBoxInfo(), optionConns: loadOptionConns(), ampTable: loadAmpTable(), pinCounts: libPinCounts() };
   d.userDesc ||= conn.loadUserDescriptions(d.fileName);
+  d.userDescEn ||= conn.loadUserDescriptions(d.fileName, true);
   // colour codes: the drawing's own legend ("R--KIRMIZI [RED]") when it has one, else the default
   if (d.colorLegend === undefined) { try { d.colorLegend = legendFromTexts(d.result.texts); } catch (e) { d.colorLegend = null; } }
   d.addrDesc = new Map();
@@ -537,7 +540,14 @@ function nodeOf(a) {
   const parts = t.split('/');
   return parts.length > 2 ? parts.slice(0, -1).join('/') : t;
 }
-function descOfNode(d, name) { return conn.describe(name, d.userDesc, d.result.connectors); }
+function descOfNode(d, name) { return conn.describe(name, d.userDesc, d.result.connectors, { lib: po.libConnInfo(name), userEn: d.userDescEn, en: isEn }); }
+// pin counts from the company connector list: { 'M/CN117': { max: 12, note: '12→9' } }
+function libPinCounts() {
+  const info = po.loadLibrary()?.info; if (!info) return null;
+  const out = {};
+  for (const [k, v] of info) { const max = po.housingPins(v.pins); if (max) out[k] = { max, note: v.pins }; }
+  return out;
+}
 function descOfAddr(d, a) {
   if (!a) return '';
   if (!d.addrDesc.has(a)) d.addrDesc.set(a, descOfNode(d, nodeOf(a)).description);
@@ -866,7 +876,7 @@ function renderSummary() {
       const editing = sumView.editing === n.name;
       const descHtml = editing
         ? `<input class="descEdit" data-n="${ni}" type="text" value="${esc(ds.description)}" placeholder="Açıklama yazın, Enter ile kaydedin">`
-        : `<span class="desc ${ds.unsure ? 'unsure' : ''} ${ds.source === 'elle' ? 'mine' : ''}" title="${esc(ds.sourceLabel ? 'Kaynak: ' + ds.sourceLabel + (ds.unsure ? ' (emin değil)' : '') : 'Açıklama bulunamadı')}">${ds.description ? esc(ds.description) : '<span class="muted">—</span>'}</span>` +
+        : `<span class="desc ${ds.unsure ? 'unsure' : ''} ${ds.source === 'elle' ? 'mine' : ''}" title="${esc(ds.sourceLabel ? 'Kaynak: ' + ds.sourceLabel + (ds.unsure ? ' (emin değil)' : '') : 'Açıklama bulunamadı')}">${ds.description ? esc(ds.description) : '<span class="muted">—</span>'}${ds.pins ? ` <span class="muted" title="${isEn ? 'Pin count from the connector list' : 'Konnektör listesindeki pin sayısı'}">(${esc(ds.pins)} pin)</span>` : ''}</span>` +
           ` <button class="mini edit" data-n="${ni}" title="Açıklamayı düzelt">düzenle</button>` +
           (n.kind === 'connector' ? ` <button class="mini trace" data-n="${ni}" title="Pinout'u gir ve pinleri izle">pinler</button>` : '') +
           (n.kind === 'connector' ? ` <button class="mini opt${isOptionConn(n.name, optList) ? ' on' : ''}" data-n="${ni}" title="Opsiyon konnektörü (bazı araçlarda takılı): sorunları hata yerine opsiyon notu olur">opsiyon</button>` : '');
@@ -892,9 +902,10 @@ function focusNode(n, toPins) {
 function saveDesc(name, value) {
   const d = cur;
   const v = String(value ?? '').trim();
-  const fromDrawing = conn.describe(name, null, d.result.connectors).description;
-  if (!v || v === fromDrawing) delete d.userDesc[name]; else d.userDesc[name] = v;
-  conn.saveUserDescriptions(d.fileName, d.userDesc);
+  const map = isEn ? d.userDescEn : d.userDesc;
+  const without = conn.describe(name, isEn ? d.userDesc : null, d.result.connectors, { lib: po.libConnInfo(name), en: isEn }).description;
+  if (!v || v === without) delete map[name]; else map[name] = v;
+  conn.saveUserDescriptions(d.fileName, map, isEn);
   d.addrDesc = new Map();
   sumView.editing = null;
   renderSummary(); renderPinWindow(true);
@@ -1305,7 +1316,7 @@ traceUI = initTrace({ getCur: () => cur, preview, esc, setStatus, saveBytes, upd
   describe: (d, name) => descOfNode(d, name),
   potInfo: (d, addr) => d.pot?.byAddress.get(addr) || null,
   potHtml: (i) => `<span class="${conn.potClass(i)}" title="${esc(i.title)}">${esc(conn.potText(i))}</span>`,
-  onPinoutChanged: () => { if (cur) renderPinWindow?.(true); },
+  onPinoutChanged: () => { if (!cur) return; for (const d of docs) d.addrDesc = new Map(); recompute().then(() => { renderCounts(); renderIssues(); renderSummary(); renderPinWindow?.(true); }); },
   getDocs: () => docs,
   openInDoc: (name, addr) => { const o = docs.find((x) => x.fileName === name); if (o) selectDoc(o).then(() => traceUI?.open(addr)); },
   onBridgesChanged: () => { if (cur) recompute().then(renderAll); },
@@ -1315,6 +1326,10 @@ renderAll();
 modulesReady.then(() => { if (!parser) setStatus('Dosya okuyucu henüz eklenmedi; örnek veriyle deneyebilirsiniz.'); });
 
 initBackup({ button: document.querySelector('#backupBtn') });
+$('#langBtn').textContent = isEn ? 'TR' : 'EN';
+$('#langBtn').title = isEn ? 'Türkçe' : 'English';
+$('#langBtn').onclick = () => setLang(isEn ? 'tr' : 'en');
+translatePage();
 
 // for tests / debugging
 window.__harnessUI = { docs, get cur() { return cur; }, addDoc, preview };

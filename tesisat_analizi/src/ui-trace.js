@@ -273,7 +273,7 @@ export function initTrace(ctx) {
             <button class="primary" type="submit">Anahtar dosyalarını oluştur</button> <span id="trSetupMsg" class="muted"></span>
           </form></details>
         <details id="trEnc"><summary><b>Kütüphane dosyası oluştur</b> (parola gerekmez)</summary>
-          <p class="muted">CSV veya Excel (sütunlar: Konnektör, Pin, İsim/Fonksiyon, isteğe bağlı Parça no) sitedeki açık anahtarla şifrelenir ve pinouts.enc olarak iner.</p>
+          <p class="muted">CSV veya Excel: pinout (Konnektör, Pin, İsim/Fonksiyon, isteğe bağlı Parça no) ya da konnektör listesi (Konnektör, Açıklama, Açıklama (EN), Pin sayısı) sitedeki açık anahtarla şifrelenir ve pinouts.enc olarak iner.</p>
           <div class="trForm"><input type="file" id="trEncFile" accept=".csv,.tsv,.txt,.xlsx">
             <label><input type="checkbox" id="trEncMine" checked> Bu tarayıcıda yazdığım pinout'ları da ekle</label>
             <button id="trEncBtn">Şifrele ve indir</button> <span id="trEncMsg" class="muted"></span></div></details>
@@ -318,11 +318,11 @@ export function initTrace(ctx) {
       try {
         const entries = [];
         const f = dlg.querySelector('#trEncFile').files[0];
-        if (f) for (const sh of await readCells(new Uint8Array(await f.arrayBuffer()), /\.xlsx$/i.test(f.name) ? 'xlsx' : 'csv', f.name)) entries.push(...po.parseTable(sh.cells).entries);
+        if (f) for (const sh of await readCells(new Uint8Array(await f.arrayBuffer()), /\.xlsx$/i.test(f.name) ? 'xlsx' : 'csv', f.name)) entries.push(...po.parseTable(sh.cells).entries, ...po.parseConnTable(sh.cells));
         if (dlg.querySelector('#trEncMine').checked) for (const [conn, pin, name] of po.userRows()) entries.push({ conn, pn: '', pin, name });
-        if (!entries.length) { msg.textContent = 'Şifrelenecek pinout yok.'; return; }
+        if (!entries.length) { msg.textContent = 'Şifrelenecek pinout ya da konnektör listesi yok.'; return; }
         saveBytes(new TextEncoder().encode(await po.encryptLibrary(entries, st.site.pub)), 'pinouts.enc');
-        msg.textContent = `${entries.length} pin şifrelendi, pinouts.enc indi.`;
+        msg.textContent = `${entries.length} satır şifrelendi, pinouts.enc indi.`;
       } catch (err) { msg.textContent = err.message || String(err); }
     };
     dlg.querySelector('#trForget').onclick = async () => {

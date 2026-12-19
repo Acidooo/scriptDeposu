@@ -5,28 +5,35 @@
 const s = (v) => (v == null ? '' : String(v).trim());
 
 // ---------- connector descriptions ----------
-const DESC_PREFIX = 'harness.desc.';
+const DESC_PREFIX = 'harness.desc.', DESC_PREFIX_EN = 'harness.descEn.';
 const store = () => { try { return globalThis.localStorage || null; } catch (e) { return null; } };
 
-export function loadUserDescriptions(fileName) {
-  try { const v = JSON.parse(store()?.getItem(DESC_PREFIX + fileName) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+export function loadUserDescriptions(fileName, en = false) {
+  try { const v = JSON.parse(store()?.getItem((en ? DESC_PREFIX_EN : DESC_PREFIX) + fileName) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
   catch (e) { return {}; }
 }
-export function saveUserDescriptions(fileName, map) {
-  try { store()?.setItem(DESC_PREFIX + fileName, JSON.stringify(map)); return true; } catch (e) { return false; }
+export function saveUserDescriptions(fileName, map, en = false) {
+  try { store()?.setItem((en ? DESC_PREFIX_EN : DESC_PREFIX) + fileName, JSON.stringify(map)); return true; } catch (e) { return false; }
 }
 
 const SRC_LABEL = { legend: 'çizimdeki liste', block: 'çizim bloğu', text: 'çizim etiketi', nearby: 'çizim (yakın yazı)', label: 'çizim', none: '' };
 
-/** Description of one node (name as in the wire list, e.g. "M/CN12"). */
-export function describe(name, userMap, connectors) {
+/**
+ * Description of one node (name as in the wire list, e.g. "M/CN12").
+ * Order: the user's own text > the company connector list (lib: { desc, descEn, pins }) > the drawing.
+ * With en, an English text is preferred at each step (user EN > list EN), then the Turkish ones.
+ */
+export function describe(name, userMap, connectors, { lib = null, userEn = null, en = false } = {}) {
   const c = connectors?.[name] || null;
-  if (userMap && Object.prototype.hasOwnProperty.call(userMap, name)) {
-    return { description: s(userMap[name]), source: 'elle', sourceLabel: 'elle girildi', x: c?.x ?? null, y: c?.y ?? null, conn: c };
-  }
-  if (!c) return { description: '', source: '', sourceLabel: '', x: null, y: null, conn: null };
+  const has = (m) => m && Object.prototype.hasOwnProperty.call(m, name);
+  const at = { x: c?.x ?? null, y: c?.y ?? null, conn: c, pins: lib?.pins || '' };
+  if (en && has(userEn)) return { description: s(userEn[name]), source: 'elle', sourceLabel: 'elle girildi', ...at };
+  if (en && lib?.descEn) return { description: s(lib.descEn), source: 'library', sourceLabel: 'firma listesi', ...at };
+  if (has(userMap)) return { description: s(userMap[name]), source: 'elle', sourceLabel: 'elle girildi', ...at };
+  if (lib?.desc) return { description: s(lib.desc), source: 'library', sourceLabel: 'firma listesi', ...at };
+  if (!c) return { description: '', source: '', sourceLabel: '', x: null, y: null, conn: null, pins: lib?.pins || '' };
   return { description: s(c.description), source: c.source || '', sourceLabel: SRC_LABEL[c.source] ?? s(c.source),
-    x: c.x ?? null, y: c.y ?? null, conn: c, unsure: (c.confidence ?? 1) < 0.6 || !!c.ambiguous };
+    x: c.x ?? null, y: c.y ?? null, conn: c, pins: lib?.pins || '', unsure: (c.confidence ?? 1) < 0.6 || !!c.ambiguous };
 }
 
 // ---------- voltage rules ----------

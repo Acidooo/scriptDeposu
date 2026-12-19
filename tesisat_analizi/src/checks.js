@@ -40,6 +40,7 @@ import { boxPinRole } from './connectors.js?v=v1.2.0';
 import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.2.0';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
+  'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
   'box-pin-double': 'Sigorta/röle pininde 2 kablo',
   'box-pin-role': 'Sigorta/röle pin adı tanınmadı',
   'fuse-wire': 'Sigorta, bağlı kablo için büyük',
@@ -525,6 +526,7 @@ export function runChecks(rows, options = {}) {
     }
   }
 
+  pinCountChecks(rows, options.pinCounts, push);
   markOptions(rows, issues, options.optionConns);
   const order = { error: 0, warn: 1, info: 2 };
   return issues.sort((a, b) => order[a.severity] - order[b.severity]);
@@ -626,6 +628,26 @@ export function handleMessage(msg) {
 // When loaded as a module Web Worker, answer messages; on the main thread and in Node this does nothing.
 if (typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && self instanceof WorkerGlobalScope) {
   self.onmessage = (ev) => self.postMessage(handleMessage(ev.data));
+}
+
+// ---------------------------------------------------------------- pin count from the connector list
+// pinCounts: { 'M/CN117': { max: 12, note: '12→9' } }; a numeric pin above max is a warning (once per pin)
+function pinCountChecks(rows, pinCounts, push) {
+  if (!pinCounts) return;
+  const K = (v) => s(v).replace(/\s+/g, '').toLocaleUpperCase('tr-TR');
+  const lim = new Map(Object.entries(pinCounts).map(([k, v]) => [K(k), v]));
+  if (!lim.size) return;
+  const seen = new Map();
+  for (const r of rows) for (const a of [r.from, r.to]) {
+    const p = parseAddress(a);
+    if (p.kind !== 'connector' || !p.pin || p.box) continue;
+    const c = lim.get(K(p.node)); const n = Number(p.pin);
+    if (!c || !(c.max > 0) || !Number.isInteger(n) || n <= c.max) continue;
+    const key = K(p.node) + '/' + n;
+    if (!seen.has(key)) seen.set(key, { node: p.node, n, c, rs: [] });
+    seen.get(key).rs.push(r);
+  }
+  for (const { node, n, c, rs } of seen.values()) push('warn', 'pin-over-count', `${node}/${n}: konnektör listesinde ${node} ${c.note || c.max} pinli, ${n}. pin yok`, rs);
 }
 
 // ---------------------------------------------------------------- fuse boxes and relay modules
