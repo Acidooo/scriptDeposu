@@ -5,7 +5,7 @@ import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js';
 import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js';
 import * as po from './pinout.js';
 import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js';
-import { bridgeOf, mateAddress, harnessOf, bridgeConnMap, HARNESS_NAMES } from './interharness.js';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js';
 import { readCells } from './table-import.js';
 import { parseColor, swatchHtml } from './wirecolor.js';
 
@@ -16,7 +16,8 @@ const LIB_BASE = 'data/';
 export function initTrace(ctx) {
   const { getCur, preview, esc, setStatus, saveBytes, describe, potInfo, potHtml, showTab, updateMarks } = ctx;
   const $ = (s) => document.querySelector(s);
-  const crossGraphs = new WeakMap();
+  let crossGraphs = new WeakMap();
+  const crossGraphsReset = () => { crossGraphs = new WeakMap(); };
   const st = { conn: null, pin: null, ground: false, q: '', active: false, memo: null, site: null, editing: null };
 
   // ---------- data for the current file ----------
@@ -152,7 +153,7 @@ export function initTrace(ctx) {
       if (!b || !b.pin) return '';
       const o = (ctx.getDocs?.() || []).find((x) => x !== d && x.rows?.length && harnessOf(x.rows) === b.far);
       if (!o) return `<div class="trCross muted">Karşı tesisat (${esc(HARNESS_NAMES[b.far] || b.far)}) açık değil; açarsanız iz oradan devam eder.</div>`;
-      if (!crossGraphs.has(o) || crossGraphs.get(o).rows !== o.rows || crossGraphs.get(o).near !== d.rows) crossGraphs.set(o, { rows: o.rows, near: d.rows, g: buildGraph(o.rows), map: bridgeConnMap(d.rows, o.rows) });
+      if (!crossGraphs.has(o) || crossGraphs.get(o).rows !== o.rows || crossGraphs.get(o).near !== d.rows) crossGraphs.set(o, { rows: o.rows, near: d.rows, g: buildGraph(o.rows), map: bridgeConnMap(d.rows, o.rows, { table: loadBridgeTable(), nearCode: harnessCode(d.fileName), farCode: harnessCode(o.fileName) }) });
       const mate = mateAddress({ ...b, conn: crossGraphs.get(o).map.get(b.conn) || b.conn }), r2 = trace(crossGraphs.get(o).g, mate, { throughGround: st.ground });
       const ends = r2?.found ? r2.endpoints.map((e) => `<button class="link tr-cross" data-doc="${esc(o.fileName)}" data-addr="${esc(e.addr)}">${esc(e.addr)}</button>`).join(', ') : '<span class="muted">karşı tarafta bu pin boş</span>';
       return `<div class="trCross">→ <b>${esc(o.fileName)}</b>: ${esc(mate)} → ${ends}</div>`;
@@ -487,6 +488,36 @@ export function initTrace(ctx) {
   $('#trSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); open(e.target.value); } });
   $('#trGround').onchange = (e) => { st.ground = e.target.checked; if (st.conn) selectConn(st.conn, st.pin); else render(); };
   $('#trLibBtn').onclick = () => openLib();
+  // ---------- transitions between harnesses (by harness code) ----------
+  function openBridges() {
+    let dlg = $('#trBridgeDlg');
+    if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'trBridgeDlg'; document.body.appendChild(dlg); }
+    const docs = (ctx.getDocs?.() || []).filter((x) => x.rows?.length);
+    const found = [];
+    for (let i = 0; i < docs.length; i++) for (let j = i + 1; j < docs.length; j++) {
+      const a = docs[i], b = docs[j], src = new Map();
+      const ha = harnessOf(a.rows), hb = harnessOf(b.rows);
+      const map = bridgeConnMap(a.rows, b.rows, { table: loadBridgeTable(), nearCode: harnessCode(a.fileName), farCode: harnessCode(b.fileName), sources: src });
+      for (const [ca, cb] of map) found.push([harnessCode(a.fileName) || a.fileName, `${hb}-${ha}/${ca}`, harnessCode(b.fileName) || b.fileName, `${ha}-${hb}/${cb}`, src.get(ca)]);
+    }
+    const table = loadBridgeTable();
+    const inp = (v, f, i) => `<input class="brIn" data-i="${i}" data-f="${f}" value="${esc(v || '')}" style="width:120px">`;
+    dlg.innerHTML = `<div class="dlgHead"><b>Tesisatlar arası geçişler</b><button class="mini" data-close>Kapat</button></div>
+      <div class="dlgBody" style="padding:10px 14px">
+        <p class="muted">Açık dosyalarda bulunan eşler. Numarası iki tarafta farklı olan geçişleri aşağıdaki tabloya tesisat koduyla yazın; tablo bu tarayıcıda saklanır ve otomatik eşleştirmenin önüne geçer.</p>
+        <table class="grid"><thead><tr><th>Tesisat</th><th>Konnektör</th><th>Karşı tesisat</th><th>Konnektör</th><th>Nasıl bulundu</th></tr></thead><tbody>
+          ${found.map((r) => `<tr>${r.map((c) => `<td>${esc(c || '')}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="5" class="muted">İki tesisat birlikte açık değil ya da ara konnektör yok.</td></tr>'}</tbody></table>
+        <h4 style="margin:12px 0 4px">Elle girilen geçişler</h4>
+        <table class="grid"><thead><tr><th>Tesisat kodu</th><th>Konnektör</th><th>Karşı tesisat kodu</th><th>Konnektör</th><th></th></tr></thead><tbody>
+          ${table.map((t, i) => `<tr><td>${inp(t.a, 'a', i)}</td><td>${inp(t.ac, 'ac', i)}</td><td>${inp(t.b, 'b', i)}</td><td>${inp(t.bc, 'bc', i)}</td><td><button class="mini brDel" data-i="${i}">Sil</button></td></tr>`).join('')}</tbody></table>
+        <div style="margin-top:6px"><button class="mini" id="brAdd">Satır ekle</button> <span class="muted">Örnek: T…01 · CA-C/CN6 · T…17 · C-CA/CN1</span></div></div>`;
+    dlg.querySelector('[data-close]').onclick = () => dlg.close();
+    dlg.querySelector('#brAdd').onclick = () => { const t = loadBridgeTable(); t.push({ a: harnessCode(getCur()?.fileName), ac: '', b: '', bc: '' }); saveBridgeTable(t); openBridges(); };
+    dlg.onclick = (e) => { const d = e.target.closest('.brDel'); if (!d) return; const t = loadBridgeTable(); t.splice(Number(d.dataset.i), 1); saveBridgeTable(t); crossGraphsReset(); ctx.onBridgesChanged?.(); openBridges(); };
+    dlg.onchange = (e) => { const el = e.target.closest('.brIn'); if (!el) return; const t = loadBridgeTable(); if (!t[el.dataset.i]) return; t[el.dataset.i][el.dataset.f] = el.value.trim().toUpperCase(); saveBridgeTable(t); crossGraphsReset(); ctx.onBridgesChanged?.(); };
+    if (!dlg.open) dlg.showModal();
+  }
+  $('#trBridgeBtn').onclick = () => openBridges();
   $('#trImportBtn').onclick = () => $('#trImportFile').click();
   $('#trImportFile').onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = '';
