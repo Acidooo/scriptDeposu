@@ -1,13 +1,13 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js';
-import * as po from './pinout.js';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js';
-import { readCells } from './table-import.js';
-import { parseColor, swatchHtml } from './wirecolor.js';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.0.0';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js?v=v1.0.0';
+import * as po from './pinout.js?v=v1.0.0';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.0.0';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.0.0';
+import { readCells } from './table-import.js?v=v1.0.0';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.0.0';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'ek (splice)', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
