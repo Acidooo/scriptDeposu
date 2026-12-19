@@ -1,13 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.0.0';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js?v=v1.0.0';
-import * as po from './pinout.js?v=v1.0.0';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.0.0';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.0.0';
-import { readCells } from './table-import.js?v=v1.0.0';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.0.0';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.1.0';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js?v=v1.1.0';
+import * as po from './pinout.js?v=v1.1.0';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.1.0';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.1.0';
+import { readCells } from './table-import.js?v=v1.1.0';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.1.0';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.1.0';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'ek (splice)', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -406,8 +407,7 @@ export function initTrace(ctx) {
 
   // ---------- fuse box / relay module panel ----------
   const FUSE_AMPS = ['', '1', '2', '3', '4', '5', '7.5', '10', '15', '20', '25', '30', '40', '50', '60'];
-  const MAX_FUSE = [[0.35, 5], [0.5, 7.5], [0.75, 10], [1, 15], [1.5, 20], [2.5, 25], [3, 30], [4, 30], [6, 40], [10, 60], [16, 80], [25, 100]];
-  const maxFuse = (mm) => { let b = null; for (const [x, a] of MAX_FUSE) if (mm + 1e-9 >= x) b = a; return b; };
+  const maxFuse = (mm) => flrybMax(mm, loadAmpTable());
   const sizeOf = (v) => { const m = /(\d+(?:[.,]\d+)?)/.exec(String(v || '')); return m ? parseFloat(m[1].replace(',', '.')) : null; };
   // wires at one address: [{ other, color, size, code }]
   function wiresAt(d, addr) {
@@ -517,6 +517,28 @@ export function initTrace(ctx) {
     dlg.onchange = (e) => { const el = e.target.closest('.brIn'); if (!el) return; const t = loadBridgeTable(); if (!t[el.dataset.i]) return; t[el.dataset.i][el.dataset.f] = el.value.trim().toUpperCase(); saveBridgeTable(t); crossGraphsReset(); ctx.onBridgesChanged?.(); };
     if (!dlg.open) dlg.showModal();
   }
+  function openAmps() {
+    let dlg = $('#trAmpDlg');
+    if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'trAmpDlg'; document.body.appendChild(dlg); }
+    const t = loadAmpTable(), custom = isCustomAmpTable();
+    const num = (v, f, i) => `<input type="number" step="any" min="0" class="ampIn" data-i="${i}" data-f="${f}" value="${esc(String(v))}" style="width:90px">`;
+    dlg.innerHTML = `<div class="dlgHead"><b>FLRY-B kesit / sigorta tablosu</b><button class="mini" data-close>Kapat</button></div>
+      <div class="dlgBody" style="padding:10px 14px">
+        <p class="muted">${esc(FLRYB_NOTE)}</p>
+        <p class="muted">Tek ölçülü değer: ${esc(FLRYB_REF.text)}. <a href="${esc(FLRYB_REF.url)}" target="_blank" rel="noopener noreferrer">Kaynak</a></p>
+        <p class="muted">Sigorta uyarısı bu tabloyu kullanır: sigortanın amperi, çıkıştaki (b) en ince kablonun kesitine yazılan değerden büyükse uyarı verir. ${custom ? '<b>Kendi değerleriniz kullanılıyor.</b>' : 'Varsayılan değerler kullanılıyor.'}</p>
+        <table class="grid"><thead><tr><th>Kesit (mm²)</th><th>En büyük sigorta (A)</th><th></th></tr></thead><tbody>
+          ${t.map((r, i) => `<tr><td>${num(r.mm, 'mm', i)}</td><td>${num(r.a, 'a', i)}</td><td><button class="mini ampDel" data-i="${i}">Sil</button></td></tr>`).join('')}</tbody></table>
+        <div style="margin-top:6px"><button class="mini" id="ampAdd">Satır ekle</button> <button class="mini" id="ampReset"${custom ? '' : ' disabled'}>Varsayılana dön</button></div></div>`;
+    const changed = () => ctx.onBoxInfoChanged?.();
+    dlg.querySelector('[data-close]').onclick = () => dlg.close();
+    dlg.querySelector('#ampAdd').onclick = () => { const x = loadAmpTable(); const last = x[x.length - 1]; x.push({ mm: last ? last.mm * 2 : 1, a: last ? last.a : 10 }); saveAmpTable(x); changed(); openAmps(); };
+    dlg.querySelector('#ampReset').onclick = () => { saveAmpTable(null); changed(); openAmps(); };
+    dlg.onclick = (e) => { const d = e.target.closest('.ampDel'); if (!d) return; const x = loadAmpTable(); x.splice(Number(d.dataset.i), 1); saveAmpTable(x); changed(); openAmps(); };
+    dlg.onchange = (e) => { const el = e.target.closest('.ampIn'); if (!el) return; const x = loadAmpTable(); const v = Number(el.value); if (!x[el.dataset.i] || !(v > 0)) { openAmps(); return; } x[el.dataset.i][el.dataset.f] = v; saveAmpTable(x); changed(); };
+    if (!dlg.open) dlg.showModal();
+  }
+  $('#trAmpBtn').onclick = () => openAmps();
   $('#trBridgeBtn').onclick = () => openBridges();
   $('#trImportBtn').onclick = () => $('#trImportFile').click();
   $('#trImportFile').onchange = async (e) => {
