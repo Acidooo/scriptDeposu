@@ -43,7 +43,7 @@ export function initTrace(ctx) {
     const out = po.pinoutOf(id, partsOf(d, id));
     const k = boxKind(id);
     if (k) {
-      const pins = new Set([...(st.memo?.conns.get(id)?.pins || []), ...boxExpectedPins(k, st.memo?.conns.get(id)?.pins || [])]);
+      const pins = new Set([...(st.memo?.conns.get(id)?.pins || []), ...boxExpectedPins(k, st.memo?.conns.get(id)?.pins || []).map((p) => p.toUpperCase())]);
       for (const p of pins) { const r = boxPinRole(k, p); if (r && !out.has(p)) out.set(p, { name: r.name, source: 'box' }); }
     }
     return out;
