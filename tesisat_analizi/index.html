@@ -39,6 +39,18 @@
   #preview.dragging { cursor: grabbing; }
   .previewTools { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; }
   .previewTools button { padding: 3px 8px; background: rgba(255,255,255,.92); }
+  .findPanel { position: absolute; top: 40px; left: 8px; width: min(380px, calc(100% - 16px)); max-height: calc(100% - 60px); display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.14); font-size: 12px; z-index: 5; }
+  .findPanel[hidden] { display: none; }
+  .findRow { display: flex; gap: 6px; align-items: center; padding: 6px 8px 0; }
+  .findRow .spacer { flex: 1; }
+  .findOpts { padding-bottom: 6px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .findList { overflow: auto; min-height: 0; }
+  .findHit { display: flex; gap: 6px; padding: 3px 8px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .findHit:hover { background: #f4f7ff; } .findHit.on { background: var(--sel-bg); }
+  .findHit .n { color: var(--muted); width: 28px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+  .findHit .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .findHit .c { color: var(--muted); white-space: nowrap; }
+  .findHit mark { background: #ffe066; padding: 0; }
   .legend { position: absolute; bottom: 8px; left: 8px; background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
   .legend span { display: inline-block; width: 16px; height: 6px; border-radius: 2px; vertical-align: middle; margin: 0 4px 0 8px; }
   .jobs { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,.95); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; max-width: 360px; z-index: 5; }
@@ -249,6 +261,15 @@
 <main>
   <section id="previewWrap">
     <canvas id="preview"></canvas>
+    <div class="previewTools"><button id="findBtn" title="Çizimdeki yazılarda ara (Ctrl+F)">🔍 Çizimde ara</button></div>
+    <div class="findPanel" id="findPanel" hidden>
+      <div class="findRow"><input id="findInput" type="text" placeholder="Çizimde metin ara" autocomplete="off"><button class="mini" id="findClose" title="Kapat (Esc)">Kapat</button></div>
+      <div class="findRow findOpts"><label title="Büyük/küçük harfe dikkat et"><input type="checkbox" id="findCase"> Aa</label>
+        <label title="Yalnız yazının tamamı aranan metne eşitse"><input type="checkbox" id="findWhole"> Tam eşleşme</label>
+        <label title="Joker: * herhangi metin, ? tek karakter"><input type="checkbox" id="findWild"> * ? joker</label>
+        <span class="spacer"></span><span id="findCount" class="muted"></span></div>
+      <div id="findList" class="findList"></div>
+    </div>
     <div class="jobs" id="jobs" hidden></div>
     <div class="legend" id="legend" hidden>Tablolar:<span style="background:#00b830"></span>bulundu<span style="background:#ff8a00"></span>kontrol et<span style="background:#0057ff"></span>seçili</div>
     <div id="empty">

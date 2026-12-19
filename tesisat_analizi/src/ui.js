@@ -805,6 +805,7 @@ $('#showInfo').onchange = (e) => {
 function updateMarks() {
   const d = cur;
   if (!d) { preview.marks = []; preview.draw(); return; }
+  if (find.open && find.hits.length) { preview.marks = find.hits.map((h) => ({ x: h.t.x, y: h.t.y, severity: 'find' })); preview.draw(); return; }
   const dm = diffUI?.marksFor(d); // Revizyon tab: added / removed / changed wires
   if (dm) { preview.marks = dm; preview.draw(); return; }
   const tm = traceUI?.marksFor(d); // Pin izleme tab: wires on the traced pin's path
@@ -1322,8 +1323,70 @@ traceUI = initTrace({ getCur: () => cur, preview, esc, setStatus, saveBytes, upd
 renderAll();
 modulesReady.then(() => { if (!parser) setStatus('Dosya okuyucu henüz eklenmedi; örnek veriyle deneyebilirsiniz.'); });
 
+// ---------- text search in the drawing ----------
+const find = { open: false, hits: [], on: -1 };
+function findRun() {
+  const d = cur, q = $('#findInput').value, list = $('#findList');
+  find.hits = []; find.on = -1;
+  if (!d || !q.trim()) { $('#findCount').textContent = ''; list.innerHTML = ''; updateMarks(); return; }
+  const cs = $('#findCase').checked, whole = $('#findWhole').checked, wild = $('#findWild').checked;
+  const low = (x) => (cs ? x : x.toLocaleLowerCase('tr'));
+  const pat = wild ? new RegExp((whole ? '^' : '') + q.trim().replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + (whole ? '$' : ''), cs ? 'u' : 'iu') : null;
+  const needle = low(q.trim());
+  for (const t of d.result.texts) {
+    const txt = String(t.text).trim(); if (!txt) continue;
+    const ok = pat ? pat.test(txt) : whole ? low(txt) === needle : low(txt).includes(needle);
+    if (ok) find.hits.push({ t, txt });
+  }
+  // where each hit is: inside a pin table, else the nearest connector
+  const tables = (d.result.tables || []).filter((t) => t.bbox).map((t) => ({ t, b: normBox(t.bbox) }));
+  const conns = Object.entries(d.result.connectors || {}).filter(([, c]) => Number.isFinite(c.x) && Number.isFinite(c.y));
+  for (const h of find.hits) {
+    const tb = tables.find(({ b }) => h.t.x >= b[0] && h.t.x <= b[2] && h.t.y >= b[1] && h.t.y <= b[3]);
+    if (tb) { h.where = tb.t.title || 'Tablo'; continue; }
+    let best = null, bd = Infinity;
+    for (const [id, c] of conns) { const dd = Math.hypot(c.x - h.t.x, c.y - h.t.y); if (dd < bd) { bd = dd; best = id; } }
+    h.where = best ? `yakın: ${best}` : '';
+  }
+  find.hits.sort((a, b) => b.t.y - a.t.y || a.t.x - b.t.x);
+  const MAX = 300;
+  $('#findCount').textContent = `${find.hits.length} sonuç`;
+  const mark = (txt) => {
+    if (pat || whole) return esc(txt);
+    const i = low(txt).indexOf(needle);
+    return i < 0 ? esc(txt) : esc(txt.slice(0, i)) + '<mark>' + esc(txt.slice(i, i + needle.length)) + '</mark>' + esc(txt.slice(i + needle.length));
+  };
+  list.innerHTML = find.hits.slice(0, MAX).map((h, i) => `<div class="findHit" data-i="${i}"><span class="n">${i + 1}</span><span class="t" title="${esc(h.txt)}">${mark(h.txt)}</span><span class="c">${esc(h.where || '')}</span></div>`).join('') +
+    (find.hits.length > MAX ? `<div class="muted" style="padding:4px 8px">+${find.hits.length - MAX} daha; aramayı daraltın.</div>` : '');
+  updateMarks();
+}
+function findGo(i) {
+  if (!find.hits.length) return;
+  find.on = (i + find.hits.length) % find.hits.length;
+  const h = find.hits[find.on];
+  preview.focus(h.t.x, h.t.y, 18);
+  $('#findList').querySelectorAll('.findHit').forEach((el) => el.classList.toggle('on', Number(el.dataset.i) === find.on));
+  $('#findList').querySelector(`.findHit[data-i="${find.on}"]`)?.scrollIntoView({ block: 'nearest' });
+  $('#findCount').textContent = `${find.on + 1} / ${find.hits.length}`;
+}
+function findOpen(on) {
+  find.open = on; $('#findPanel').hidden = !on;
+  if (on) { $('#findInput').focus(); $('#findInput').select(); findRun(); } else { find.hits = []; updateMarks(); }
+}
+let findTimer = 0;
+$('#findBtn').onclick = () => findOpen(!find.open);
+$('#findClose').onclick = () => findOpen(false);
+$('#findInput').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(findRun, 150); });
+for (const id of ['findCase', 'findWhole', 'findWild']) $('#' + id).onchange = findRun;
+$('#findInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); clearTimeout(findTimer); if (!find.hits.length) findRun(); findGo(find.on + (e.shiftKey ? -1 : 1)); }
+  else if (e.key === 'Escape') findOpen(false);
+});
+$('#findList').addEventListener('click', (e) => { const h = e.target.closest('.findHit'); if (h) findGo(Number(h.dataset.i)); });
+document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && cur) { e.preventDefault(); findOpen(true); } });
+
 // a × in every search box: empties it and runs the search again
-for (const id of ['search', 'sumSearch', 'diffSearch', 'trSearch']) {
+for (const id of ['search', 'sumSearch', 'diffSearch', 'trSearch', 'findInput']) {
   const inp = document.getElementById(id);
   if (!inp || inp.parentElement.classList.contains('clearWrap')) continue;
   const wrap = document.createElement('span'); wrap.className = 'clearWrap';

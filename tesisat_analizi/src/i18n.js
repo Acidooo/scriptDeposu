@@ -51,6 +51,8 @@ export const EN = {
   'Araçlar ▾': 'Tools ▾', 'Pinler': 'Pins', 'Kablo kodları': 'Wire codes', 'Liste': 'List', 'Pinout adı': 'Pin name', 'Kablo': 'Wire', 'Gittiği yer': 'Goes to',
   'Ad': 'Name', 'Parça no': 'Part no', 'Açıklama ekle': 'Add description', 'kablo yok': 'no wire', 'Başka uç yok.': 'No other end.', 'SPLICE': 'SPLICE', 'ŞASE': 'GROUND', 'GEÇİŞ': 'TRANSITION',
   'Konnektör, pin, kablo kodu ya da açıklama ara (/)': 'Search connector, pin, wire code or description (/)', 'Çizimde göster': 'Show in drawing',
+  '🔍 Çizimde ara': '🔍 Find in drawing', 'Çizimdeki yazılarda ara (Ctrl+F)': 'Search the texts in the drawing (Ctrl+F)', 'Çizimde metin ara': 'Find text in drawing',
+  'Tam eşleşme': 'Whole text', '* ? joker': '* ? wildcards', 'Kapat (Esc)': 'Close (Esc)', 'Büyük/küçük harfe dikkat et': 'Match case',
   'Sitede yedek yok.': 'No backup on the site.', '1. pinouts.pub.json indir': '1. Download pinouts.pub.json', '2. pinouts.key.json indir': '2. Download pinouts.key.json', 'Sitede bir yedek var.': 'There is a backup on the site.', 'Sitede yeni bir yedek var.': 'There is a newer backup on the site.',
 };
 const ATTRS = ['title', 'placeholder', 'aria-label'];

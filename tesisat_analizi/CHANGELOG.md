@@ -6,6 +6,7 @@ Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklen
 - Pin izleme yenilendi: tek arama kutusu (konnektör, pin, kablo kodu, açıklama; gruplu sonuç), konnektör başlığında açıklama görünür, pin tablosunda kablo (renk karesi, kesit, tip, kod, TWS) ve gittiği yerin açıklaması.
 - Pine tıklayınca iz satırın altında açılır: uçtan uca ağaç; splice, şase, sigorta, röle ve tesisat geçişleri etiketli, her noktada açıklama.
 - Gezinme: Liste › konnektör › pin, geri (Alt+←), / ile arama, ↑/↓ ile pin, Esc ile liste. Araçlar tek menüde.
+- Çizimde metin arama (🔍 düğmesi ya da Ctrl+F): sonuç sayısı ve liste (hangi tabloda ya da hangi konnektörün yanında), tıklayınca o yazıya gider; Aa, tam eşleşme, * ? joker; Enter ile sonraki.
 - Arama kutularında × (temizle). Sol önizlemede Sığdır/+/− düğmeleri kaldırıldı. Renk açıklamasındaki çizgiler kalınlaştı.
 
 ## v1.2.2 – 19.12.2026

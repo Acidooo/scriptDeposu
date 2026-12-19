@@ -9,7 +9,7 @@
 
 export const LOW_CONF = 0.6;
 // row mark colours: check severities, and revision compare (ui-diff.js)
-const MARK_COLOR = { error: '#ff0022', info: '#00a2ff', warn: '#ff8a00', 'diff-added': '#00b830', 'diff-removed': '#ff0022', 'diff-changed': '#b000ff', 'diff-same': '#9aa3ae', trace: '#00c8c8' };
+const MARK_COLOR = { error: '#ff0022', info: '#00a2ff', warn: '#ff8a00', 'diff-added': '#00b830', 'diff-removed': '#ff0022', 'diff-changed': '#b000ff', 'diff-same': '#9aa3ae', trace: '#00c8c8', find: '#e6007a' };
 
 export function normBox(b) { return [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])]; }
 export function textW(t) { return t.w > 0 ? t.w : String(t.text ?? '').length * (t.h || 1) * 0.6; }
