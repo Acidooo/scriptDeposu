@@ -7,7 +7,7 @@ import { initDiff } from './ui-diff.js';
 import { initTrace } from './ui-trace.js';
 import { swatchHtml, legendFromTexts } from './wirecolor.js';
 import { loadBoxInfo, loadOptionConns, isOptionConn, toggleOptionConn } from './boxinfo.js';
-import { compareHarnesses } from './interharness.js';
+import { compareHarnesses, loadBridgeTable } from './interharness.js';
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
 const KEY_LABEL = { from: '1. Adres', to: '2. Adres', color: 'Renk', size: 'Kesit', type: 'Kablo tipi', code: 'Kablo kodu' };
@@ -116,7 +116,7 @@ async function recompute() {
   d.bridgeKey = docs.filter((o) => o !== d && o.rows?.length).map((o) => o.fileName + ':' + o.rows.length).join('|');
   for (const o of docs) {
     if (o === d || !o.rows?.length) continue;
-    try { issues = issues.concat(compareHarnesses({ rows: d.rows, name: d.fileName, pot: d.pot.byAddress }, { rows: o.rows, name: o.fileName, pot: o.pot?.byAddress }).issues); } catch (e) { console.error(e); }
+    try { issues = issues.concat(compareHarnesses({ rows: d.rows, name: d.fileName, pot: d.pot.byAddress, table: loadBridgeTable() }, { rows: o.rows, name: o.fileName, pot: o.pot?.byAddress }).issues); } catch (e) { console.error(e); }
   }
   d.issues = issues;
   d.summary = summary;
@@ -1304,6 +1304,7 @@ traceUI = initTrace({ getCur: () => cur, preview, esc, setStatus, saveBytes, upd
   onPinoutChanged: () => { if (cur) renderPinWindow?.(true); },
   getDocs: () => docs,
   openInDoc: (name, addr) => { const o = docs.find((x) => x.fileName === name); if (o) selectDoc(o).then(() => traceUI?.open(addr)); },
+  onBridgesChanged: () => { if (cur) recompute().then(renderAll); },
   onBoxInfoChanged: () => { if (cur) recompute().then(() => { renderCounts(); renderIssues(); renderPinWindow?.(true); }); } });
 
 renderAll();

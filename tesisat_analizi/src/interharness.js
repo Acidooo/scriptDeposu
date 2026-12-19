@@ -40,19 +40,40 @@ function bridgePins(rows, near, far) {
   }
   return out;
 }
+/** Harness code from a file name ("T123456789_ANY.dwg" -> "T123456789"), else ''. */
+export function harnessCode(fileName) {
+  const m = /(?:^|[^A-Z0-9])(T\d{6,})/i.exec(s(fileName));
+  return m ? m[1].toUpperCase() : '';
+}
+// user's transition table, kept in this browser: [{ a, ac, b, bc }] e.g. { a: harness code, ac: 'CA-C/CN6', b: code, bc: 'C-CA/CN1' }
+const TABLE_KEY = 'tesisat.bridges.v1';
+const store = () => { try { return globalThis.localStorage || null; } catch (e) { return null; } };
+export function loadBridgeTable() { try { const v = JSON.parse(store()?.getItem(TABLE_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+export function saveBridgeTable(list) { try { store()?.setItem(TABLE_KEY, JSON.stringify(list || [])); } catch (e) { /* ignore */ } }
+
 /**
  * Which connector on the far side mates with each bridge connector of the near side: the same number when both
  * sides have it (MAIN C-M/CN1 <-> CABIN M-C/CN1), else the one connector left over on each side
  * (CABIN CA-C/CN6 <-> CABIN-lighting C-CA/CN1). Returns Map nearConn -> farConn.
  */
-export function bridgeConnMap(nearRows, farRows) {
+export function bridgeConnMap(nearRows, farRows, { table = [], nearCode = '', farCode = '', sources } = {}) {
   const hn = harnessOf(nearRows), hf = harnessOf(farRows), out = new Map();
   if (!hn || !hf || hn === hf) return out;
   const conns = (rows, near, far) => new Set([...bridgePins(rows, near, far).keys()]);
   const A = conns(nearRows, hn, hf), B = conns(farRows, hf, hn);
-  for (const c of A) if (B.has(c)) out.set(c, c);
-  const restA = [...A].filter((c) => !B.has(c)), restB = [...B].filter((c) => !A.has(c));
-  if (restA.length === 1 && restB.length === 1) out.set(restA[0], restB[0]);
+  const used = new Set();
+  const set = (a, b, src) => { if (!out.has(a) && !used.has(b)) { out.set(a, b); used.add(b); sources?.set(a, src); } };
+  // 1. the user's table, matched by harness code
+  for (const t of table || []) {
+    const ac = bridgeOf(t.ac), bc = bridgeOf(t.bc);
+    if (!ac || !bc) continue;
+    if (nearCode && up(t.a) === nearCode && up(t.b) === farCode) set(ac.conn, bc.conn, 'tablo');
+    else if (nearCode && up(t.b) === nearCode && up(t.a) === farCode) set(bc.conn, ac.conn, 'tablo');
+  }
+  // 2. same number on both sides, 3. the one connector left over on each side
+  for (const c of A) if (B.has(c)) set(c, c, 'aynı numara');
+  const restA = [...A].filter((c) => !out.has(c)), restB = [...B].filter((c) => !used.has(c));
+  if (restA.length === 1 && restB.length === 1) set(restA[0], restB[0], 'kalan tek eş');
   return out;
 }
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
@@ -70,7 +91,7 @@ export function compareHarnesses(a, b) {
   const pa = bridgePins(a.rows, ha, hb), pb = bridgePins(b.rows, hb, ha);
   const ref = (r) => ({ tableId: r.tableId, rowIndex: r.rowIndex });
   const push = (severity, rule, message, rows, detail) => res.issues.push({ severity, rule, message, rowRefs: rows.map(ref), ...(detail ? { detail } : {}) });
-  const map = bridgeConnMap(a.rows, b.rows), mapped = new Set(map.values());
+  const map = bridgeConnMap(a.rows, b.rows, { table: a.table, nearCode: harnessCode(a.name), farCode: harnessCode(b.name) }), mapped = new Set(map.values());
   const pairsList = [...map.entries()];
   for (const c of pa.keys()) if (!map.has(c)) pairsList.push([c, null]);
   for (const c of pb.keys()) if (!mapped.has(c)) pairsList.push([null, c]);
