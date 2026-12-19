@@ -10,6 +10,7 @@ Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklen
 - Firma listesinde ön eki farklı yazılmış konnektörler eşleşiyor (C/CN38 ↔ C-C/CN38), tek aday varsa.
 - Adres sütunundaki "KOAKSIYEL" gibi yazılar Pin izleme listesinde konnektör olarak görünmüyor.
 - Çizim, kullanıcı yakınlaştırana ya da kaydırana kadar pencere boyutu değişince ekrana sığıyor.
+- Firma konnektör listesine MAIN ve CABIN'deki bütün splice, şase noktası, sigorta kutusu ve röle modülü adları elle eklendi (şifreli liste yenilendi).
 
 ## v1.3.1 – 20.12.2026
 - Pin izleme ağacında kesit artık "0,75mm mm²" gibi iki kez birim yazmıyor.
