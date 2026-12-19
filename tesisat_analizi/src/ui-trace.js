@@ -5,6 +5,7 @@ import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js';
 import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js';
 import * as po from './pinout.js';
 import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js';
+import { bridgeOf, mateAddress, harnessOf, HARNESS_NAMES } from './interharness.js';
 import { readCells } from './table-import.js';
 import { parseColor, swatchHtml } from './wirecolor.js';
 
@@ -15,6 +16,7 @@ const LIB_BASE = 'data/';
 export function initTrace(ctx) {
   const { getCur, preview, esc, setStatus, saveBytes, describe, potInfo, potHtml, showTab, updateMarks } = ctx;
   const $ = (s) => document.querySelector(s);
+  const crossGraphs = new WeakMap();
   const st = { conn: null, pin: null, ground: false, q: '', active: false, memo: null, site: null, editing: null };
 
   // ---------- data for the current file ----------
@@ -144,9 +146,20 @@ export function initTrace(ctx) {
     if (!st.pin && !st.res) return '';
     const start = st.pin ? `${st.conn}/${st.pin}` : st.conn;
     const res = st.res;
+    // the path goes on in another open harness through a mating connector (MAIN C-M/CN1/5 -> CABIN M-C/CN1/5)
+    const crossFor = (addr) => {
+      const b = bridgeOf(addr);
+      if (!b || !b.pin) return '';
+      const o = (ctx.getDocs?.() || []).find((x) => x !== d && x.rows?.length && harnessOf(x.rows) === b.far);
+      if (!o) return `<div class="trCross muted">Karşı tesisat (${esc(HARNESS_NAMES[b.far] || b.far)}) açık değil; açarsanız iz oradan devam eder.</div>`;
+      if (!crossGraphs.has(o) || crossGraphs.get(o).rows !== o.rows) crossGraphs.set(o, { rows: o.rows, g: buildGraph(o.rows) });
+      const mate = mateAddress(b), r2 = trace(crossGraphs.get(o).g, mate, { throughGround: st.ground });
+      const ends = r2?.found ? r2.endpoints.map((e) => `<button class="link tr-cross" data-doc="${esc(o.fileName)}" data-addr="${esc(e.addr)}">${esc(e.addr)}</button>`).join(', ') : '<span class="muted">karşı tarafta bu pin boş</span>';
+      return `<div class="trCross">→ <b>${esc(o.fileName)}</b>: ${esc(mate)} → ${ends}</div>`;
+    };
     const nm = st.pin ? pinoutOf(d, st.conn).get(st.pin)?.name || '' : '';
     const pot = potInfo(d, raw(m, start));
-    if (!res?.found) return `<div class="trPanel"><b>${esc(start)}</b>${nm ? ' · ' + esc(nm) : ''}<div class="muted">Buraya kablo bağlı değil (boş pin).</div></div>`;
+    if (!res?.found) return `<div class="trPanel"><b>${esc(start)}</b>${nm ? ' · ' + esc(nm) : ''}<div class="muted">Buraya kablo bağlı değil (boş pin).</div>${crossFor(start)}</div>`;
     const line = (x) => {
       const path = pathTo(res, x.key);
       const chain = path.map((p, i) => {
@@ -158,13 +171,14 @@ export function initTrace(ctx) {
       const pn = pinName(d, x.addr);
       return `<div class="trEnd"><button class="link tr-go" data-addr="${esc(x.addr)}">${esc(x.addr)}</button>
         ${ds ? `<span>${esc(ds)}</span>` : ''}${pn ? ` <span class="pinname">${esc(pn)}</span>` : ''}
-        <div class="trChain">${chain}</div></div>`;
+        <div class="trChain">${chain}</div>${crossFor(x.addr)}</div>`;
     };
     const stopped = res.stoppedAt.length ? `<div class="muted" style="margin-top:4px">Şasede durdu: ${esc(res.stoppedAt.join(', '))}. Diğer şase kablolarını da görmek için “Şaseden geç”i işaretleyin.</div>` : '';
     return `<div class="trPanel">
       <div><b>${esc(start)}</b>${nm ? ` · <span class="pinname">${esc(nm)}</span>` : ''} ${pot ? potHtml(pot) : ''}
         <span class="muted">· ${res.endpoints.length} uç, ${res.splices.length} ek, ${res.rows.length} kablo</span>
         <button class="mini" id="trZoomRoute" title="Rotayı çizimde göster">Çizimde göster</button></div>
+      ${crossFor(start)}
       ${res.endpoints.length ? res.endpoints.map(line).join('') : '<div class="muted">Başka uç yok.</div>'}
       ${res.splices.length ? `<div class="muted" style="margin-top:4px">Ekler: ${res.splices.map((x) => esc(x.addr) + (describe(d, x.conn || x.addr).description ? ' (' + esc(describe(d, x.conn || x.addr).description) + ')' : '')).join(', ')}</div>` : ''}
       ${stopped}</div>`;
@@ -491,6 +505,8 @@ export function initTrace(ctx) {
     } catch (err) { setStatus('Pinout okunamadı: ' + (err.message || err), true); }
   };
   pane.addEventListener('click', (e) => {
+    const cx = e.target.closest('.tr-cross');
+    if (cx) { ctx.openInDoc?.(cx.dataset.doc, cx.dataset.addr); return; }
     const bc = e.target.closest('[data-pinsel]');
     if (bc) { selectPin(bc.dataset.pinsel); return; }
     const go = e.target.closest('.tr-go');

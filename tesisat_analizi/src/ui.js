@@ -7,6 +7,7 @@ import { initDiff } from './ui-diff.js';
 import { initTrace } from './ui-trace.js';
 import { swatchHtml, legendFromTexts } from './wirecolor.js';
 import { loadBoxInfo, loadOptionConns, isOptionConn, toggleOptionConn } from './boxinfo.js';
+import { compareHarnesses } from './interharness.js';
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
 const KEY_LABEL = { from: '1. Adres', to: '2. Adres', color: 'Renk', size: 'Kesit', type: 'Kablo tipi', code: 'Kablo kodu' };
@@ -111,6 +112,12 @@ async function recompute() {
     catch (e) { console.error(e); issues = localChecks(d.rows); d.checksSource = 'Kontrol modülü hata verdi, basit kontroller gösteriliyor.'; }
   } else { issues = localChecks(d.rows); d.checksSource = 'Basit kontroller (asıl kontrol modülü henüz yok).'; }
   try { summary = checks?.summary ? await checks.summary(d.rows, opts) : localSummary(d.rows); } catch (e) { console.error(e); summary = localSummary(d.rows); }
+  // mating connectors to other open harnesses (MAIN C-M/CNn <-> CABIN M-C/CNn)
+  d.bridgeKey = docs.filter((o) => o !== d && o.rows?.length).map((o) => o.fileName + ':' + o.rows.length).join('|');
+  for (const o of docs) {
+    if (o === d || !o.rows?.length) continue;
+    try { issues = issues.concat(compareHarnesses({ rows: d.rows, name: d.fileName, pot: d.pot.byAddress }, { rows: o.rows, name: o.fileName, pot: o.pot?.byAddress }).issues); } catch (e) { console.error(e); }
+  }
   d.issues = issues;
   d.summary = summary;
   buildIssueIndex(d);
@@ -1295,6 +1302,8 @@ traceUI = initTrace({ getCur: () => cur, preview, esc, setStatus, saveBytes, upd
   potInfo: (d, addr) => d.pot?.byAddress.get(addr) || null,
   potHtml: (i) => `<span class="${conn.potClass(i)}" title="${esc(i.title)}">${esc(conn.potText(i))}</span>`,
   onPinoutChanged: () => { if (cur) renderPinWindow?.(true); },
+  getDocs: () => docs,
+  openInDoc: (name, addr) => { const o = docs.find((x) => x.fileName === name); if (o) selectDoc(o).then(() => traceUI?.open(addr)); },
   onBoxInfoChanged: () => { if (cur) recompute().then(() => { renderCounts(); renderIssues(); renderPinWindow?.(true); }); } });
 
 renderAll();
