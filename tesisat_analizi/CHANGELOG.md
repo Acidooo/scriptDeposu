@@ -2,6 +2,12 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.3.0 – 20.12.2026
+- Pin izleme yenilendi: tek arama kutusu (konnektör, pin, kablo kodu, açıklama; gruplu sonuç), konnektör başlığında açıklama görünür, pin tablosunda kablo (renk karesi, kesit, tip, kod, TWS) ve gittiği yerin açıklaması.
+- Pine tıklayınca iz satırın altında açılır: uçtan uca ağaç; splice, şase, sigorta, röle ve tesisat geçişleri etiketli, her noktada açıklama.
+- Gezinme: Liste › konnektör › pin, geri (Alt+←), / ile arama, ↑/↓ ile pin, Esc ile liste. Araçlar tek menüde.
+- Arama kutularında × (temizle). Sol önizlemede Sığdır/+/− düğmeleri kaldırıldı. Renk açıklamasındaki çizgiler kalınlaştı.
+
 ## v1.2.2 – 19.12.2026
 - "Revizyon" sekmesi başlığa "Tesisat karşılaştırma" düğmesi olarak taşındı.
 

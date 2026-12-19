@@ -40,7 +40,7 @@
   .previewTools { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; }
   .previewTools button { padding: 3px 8px; background: rgba(255,255,255,.92); }
   .legend { position: absolute; bottom: 8px; left: 8px; background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
-  .legend span { display: inline-block; width: 12px; height: 3px; vertical-align: middle; margin: 0 4px 0 8px; }
+  .legend span { display: inline-block; width: 16px; height: 6px; border-radius: 2px; vertical-align: middle; margin: 0 4px 0 8px; }
   .jobs { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,.95); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; max-width: 360px; z-index: 5; }
   .jobs .job::before { content: ''; display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; margin-right: 6px; vertical-align: -1px; animation: spin .8s linear infinite; }
   .jobs .job.err { color: var(--err); } .jobs .job.err::before { display: none; }
@@ -183,14 +183,43 @@
   .trHead { padding: 8px 10px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
   .trParts { display: flex; flex-wrap: wrap; gap: 4px; }
   .partchip { background: #f0f2f5; border-radius: 4px; padding: 1px 6px; font-size: 12px; }
-  .trPanel { margin: 8px; padding: 8px 10px; border: 1px solid #9fd6d6; background: #effafa; border-radius: 6px; font-size: 12px; }
-  .trEnd { margin-top: 6px; }
-  .trEnd > button { font-weight: 600; }
-  .trChain { color: #1a1a1a; margin: 2px 0 0 10px; line-height: 1.7; }
-  .trNode { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; white-space: nowrap; }
-  .trNode.k-splice { border-color: #b000ff; color: #b000ff; }
-  .trNode.k-ground { border-color: #1a1a1a; }
-  .trWire { font-size: 11px; white-space: nowrap; }
+  .trPanel { margin: 4px 0 6px; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--accent); background: #fff; border-radius: 4px; font-size: 12px; }
+  .trSum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .trTree { line-height: 1.5; }
+  .trBranch { margin-left: 14px; border-left: 1px solid var(--line); padding-left: 8px; }
+  .trTree > .trBranch { margin-left: 4px; }
+  .trWireLine { color: var(--muted); font-size: 11px; padding: 1px 0; }
+  .trNodeLine { padding: 1px 0; }
+  .trIco { display: inline-block; width: 14px; text-align: center; color: var(--accent); }
+  .trIco.k-splice { color: #7a3cff; } .trIco.k-ground { color: var(--text); }
+  .trDesc { color: var(--text); }
+  .trW { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: .02em; border-radius: 3px; padding: 0 5px; margin-left: 2px; vertical-align: 1px; }
+  .tag.splice { background: #f1ebff; color: #7a3cff; } .tag.ground { background: #1d232b; color: #fff; }
+  .tag.fuse { background: #fff1db; color: #b35c00; } .tag.relay { background: #e3edff; color: #0040c0; } .tag.cross { background: #f1ebff; color: #7a3cff; }
+  .pill.tws { background: #eef0f3; color: var(--text); font-size: 10px; }
+  .trCrumb { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .trTitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  .trTitle .spacer { flex: 1; }
+  .trId { font-size: 16px; font-weight: 600; }
+  .trTitleDesc { font-size: 14px; }
+  .trSrc { display: inline-block; width: 15px; height: 15px; line-height: 15px; text-align: center; border-radius: 50%; background: #eef0f3; color: var(--muted); font-size: 10px; cursor: help; }
+  table.trPins td, table.trList td { height: 26px; }
+  table.trPins td.num, table.trList td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.trPins tr.trExp > td { background: #f7f8fa; padding: 0 6px; }
+  .trGroup { margin: 6px 0 10px; }
+  .trGroupHead { font-weight: 600; padding: 2px 8px; }
+  .trMore { padding: 2px 8px; }
+  .clearWrap { position: relative; display: flex; flex: 1; min-width: 120px; }
+  .clearWrap > input { flex: 1; min-width: 0; padding-right: 24px; }
+  .clearBtn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: none; background: none; padding: 0 4px; font-size: 15px; line-height: 1; color: var(--muted); cursor: pointer; }
+  .clearBtn:hover { color: var(--text); }
+  .clearBtn[hidden] { display: none; }
+  .toolsMenu { position: relative; }
+  .toolsMenu > summary { list-style: none; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; background: var(--field); }
+  .toolsMenu > summary::-webkit-details-marker { display: none; }
+  .toolsList { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.12); min-width: 160px; }
+  .toolsList button { text-align: left; }
   .pinname { background: #ddf4e4; border-radius: 4px; padding: 0 5px; }
   table.trPins tr.unused td { color: #8c959f; }
   table.trPins input.pinIn { width: 100%; box-sizing: border-box; font-size: 12px; padding: 1px 4px; border: 1px solid transparent; background: transparent; }
@@ -220,11 +249,6 @@
 <main>
   <section id="previewWrap">
     <canvas id="preview"></canvas>
-    <div class="previewTools">
-      <button id="fitBtn" title="Tüm çizimi göster">Sığdır</button>
-      <button id="zoomInBtn" title="Yakınlaştır">+</button>
-      <button id="zoomOutBtn" title="Uzaklaştır">−</button>
-    </div>
     <div class="jobs" id="jobs" hidden></div>
     <div class="legend" id="legend" hidden>Tablolar:<span style="background:#00b830"></span>bulundu<span style="background:#ff8a00"></span>kontrol et<span style="background:#0057ff"></span>seçili</div>
     <div id="empty">
@@ -307,14 +331,14 @@
     </div>
 
     <div class="pane" id="pane-trace">
-      <div class="toolbar"><input id="trSearch" type="text" list="trList" placeholder="Konnektör, açıklama, parça no veya pin (örn. M/CN17/3)" style="flex:1;min-width:180px">
-        <datalist id="trList"></datalist>
+      <div class="toolbar"><input id="trSearch" type="text" placeholder="Konnektör, pin, kablo kodu ya da açıklama ara (/)" style="flex:1;min-width:180px">
         <label title="Şase (T) noktasından geçip aynı şaseye bağlı diğer kabloları da göster"><input type="checkbox" id="trGround"> Şaseden geç</label>
+        <details class="toolsMenu"><summary>Araçlar ▾</summary><div class="toolsList">
         <button id="trImportBtn" title="CSV veya Excel: Konnektör, Pin, İsim/Fonksiyon sütunları">Pinout içe aktar</button>
-        <input type="file" id="trImportFile" accept=".csv,.tsv,.txt,.xlsx" hidden>
         <button id="trLibBtn" title="Şifreli firma pinout kütüphanesi">Kütüphane</button>
         <button id="trAmpBtn" title="FLRY-B kesit başına en büyük sigorta (düzenlenebilir)">FLRY-B</button>
-        <button id="trBridgeBtn" title="Tesisatlar arası konnektör eşleri (tesisat koduna göre)">Geçişler</button></div>
+        <button id="trBridgeBtn" title="Tesisatlar arası konnektör eşleri (tesisat koduna göre)">Geçişler</button></div></details>
+        <input type="file" id="trImportFile" accept=".csv,.tsv,.txt,.xlsx" hidden></div>
       <div id="trLibNote"></div>
       <div class="scroll" id="trBox"></div>
     </div>
@@ -361,6 +385,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.2.2"></script>
+<script type="module" src="./src/ui.js?v=v1.3.0"></script>
 </body>
 </html>

@@ -48,6 +48,9 @@ export const EN = {
   'Tesisatlar arası geçişler': 'Transitions between harnesses', 'Düzenlemelerin yedeği': 'Backup of your edits', 'Yedek al': 'Make a backup', 'Yedeği aç': 'Open a backup',
   'Şifreli yedeği indir': 'Download encrypted backup', 'Dosyadan aç…': 'Open from file…', 'Sitedeki yedeği aç': 'Open the site backup', 'Seçilenleri al': 'Take selected',
   'Anahtarı oluştur': 'Create key', 'İlk kurulum (bir kez)': 'First setup (once)', 'Parola': 'Password', 'Parola (tekrar)': 'Password (again)', 'Bu cihazda hatırla': 'Remember on this device',
+  'Araçlar ▾': 'Tools ▾', 'Pinler': 'Pins', 'Kablo kodları': 'Wire codes', 'Liste': 'List', 'Pinout adı': 'Pin name', 'Kablo': 'Wire', 'Gittiği yer': 'Goes to',
+  'Ad': 'Name', 'Parça no': 'Part no', 'Açıklama ekle': 'Add description', 'kablo yok': 'no wire', 'Başka uç yok.': 'No other end.', 'SPLICE': 'SPLICE', 'ŞASE': 'GROUND', 'GEÇİŞ': 'TRANSITION',
+  'Konnektör, pin, kablo kodu ya da açıklama ara (/)': 'Search connector, pin, wire code or description (/)', 'Çizimde göster': 'Show in drawing',
   'Sitede yedek yok.': 'No backup on the site.', '1. pinouts.pub.json indir': '1. Download pinouts.pub.json', '2. pinouts.key.json indir': '2. Download pinouts.key.json', 'Sitede bir yedek var.': 'There is a backup on the site.', 'Sitede yeni bir yedek var.': 'There is a newer backup on the site.',
 };
 const ATTRS = ['title', 'placeholder', 'aria-label'];

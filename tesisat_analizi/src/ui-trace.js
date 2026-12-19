@@ -1,14 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.2.2';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js?v=v1.2.2';
-import * as po from './pinout.js?v=v1.2.2';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.2.2';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.2.2';
-import { readCells } from './table-import.js?v=v1.2.2';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.2.2';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.2.2';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.0';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins } from './connectors.js?v=v1.3.0';
+import * as po from './pinout.js?v=v1.3.0';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.0';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.0';
+import { readCells } from './table-import.js?v=v1.3.0';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.0';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.0';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -19,7 +19,7 @@ export function initTrace(ctx) {
   const $ = (s) => document.querySelector(s);
   let crossGraphs = new WeakMap();
   const crossGraphsReset = () => { crossGraphs = new WeakMap(); };
-  const st = { conn: null, pin: null, ground: false, q: '', active: false, memo: null, site: null, editing: null };
+  const st = { conn: null, pin: null, ground: false, q: '', active: false, memo: null, site: null, editing: null, hist: [], firstHit: null };
 
   // ---------- data for the current file ----------
   function data() {
@@ -102,31 +102,86 @@ export function initTrace(ctx) {
     const m = data();
     // datalist: every connector with its description
     const ids = [...m.conns.keys()].sort(natural);
-    $('#trList').innerHTML = ids.map((id) => { const ds = describe(d, id).description; return `<option value="${esc(id)}">${esc(ds)}</option>`; }).join('');
     if (!st.conn || !m.conns.has(st.conn)) { st.conn = null; renderList(d, m, ids); return; }
     renderConn(d, m);
   }
 
+  // every token of the query must appear (Turkish lower case, spaces ignored inside a token)
+  const toks = (q) => String(q || '').toLocaleLowerCase('tr').split(/\s+/).filter(Boolean);
+  const hit = (hay, ts) => { const h = hay.toLocaleLowerCase('tr'); return ts.every((t) => h.includes(t)); };
   function matches(d, id, q) {
-    if (!q) return true;
-    const k = q.toLocaleLowerCase('tr').replace(/\s+/g, '');
+    const ts = toks(q);
+    if (!ts.length) return true;
     const ds = describe(d, id);
-    const hay = [id, ds.description, ds.conn?.label, ...partsOf(d, id).map((p) => p.pn)].join(' ').toLocaleLowerCase('tr').replace(/\s+/g, '');
-    return hay.includes(k);
+    return hit([id, ds.description, ds.conn?.label, ...partsOf(d, id).map((p) => p.pn)].join(' '), ts);
   }
 
   function renderList(d, m, ids) {
-    const shown = ids.filter((id) => matches(d, id, st.q));
-    $('#trBox').innerHTML = `<div class="toolbar muted" style="padding:4px 8px">${shown.length} / ${ids.length} nokta · bir konnektöre tıklayın</div>` +
-      '<table class="grid"><thead><tr><th>Ad</th><th>Açıklama</th><th>Parça no</th><th>Pin</th><th>Pinout</th></tr></thead><tbody>' +
-      shown.map((id) => {
-        const ds = describe(d, id);
-        const pins = m.conns.get(id)?.pins.size || 0;
-        const pout = [...pinoutOf(d, id).values()].filter((v) => v.source !== 'box').length;
-        const parts = partsOf(d, id);
-        return `<tr data-conn="${esc(id)}" style="cursor:pointer"><td><b>${esc(id)}</b></td><td style="white-space:normal">${ds.description ? esc(ds.description) : '<span class="muted">—</span>'}</td>
-          <td class="muted">${esc(parts.slice(0, 2).map((p) => p.pn).join(', '))}${parts.length > 2 ? '…' : ''}</td><td>${pins || ''}</td><td>${pout ? `${pout} pin` : ''}</td></tr>`;
-      }).join('') + '</tbody></table>' + (shown.length ? '' : '<div class="note info">Eşleşen konnektör yok.</div>');
+    const ts = toks(st.q);
+    st.firstHit = null;
+    if (!ts.length) {
+      $('#trBox').innerHTML = `<div class="toolbar muted" style="padding:4px 8px">${ids.length} nokta · bir konnektöre tıklayın ya da arayın (/)</div>` +
+        '<table class="grid trList"><thead><tr><th>Ad</th><th>Açıklama</th><th>Parça no</th><th>Pin</th></tr></thead><tbody>' +
+        ids.map((id) => connRow(d, m, id)).join('') + '</tbody></table>';
+      return;
+    }
+    // 1) connectors  2) pins (address or pin name)  3) wire codes
+    const conns = ids.filter((id) => matches(d, id, st.q));
+    const pins = [];
+    for (const id of ids) {
+      const pout = pinoutOf(d, id), ds = describe(d, id).description;
+      for (const p of m.conns.get(id)?.pins || []) {
+        const addr = `${id}/${p}`, nm = pout.get(p)?.name || '';
+        if (hit(`${addr} ${nm}`, ts) || (ts.length > 1 && hit(`${addr} ${nm} ${ds}`, ts) && !hit(`${id} ${ds}`, ts))) pins.push({ addr, nm, ds });
+      }
+    }
+    const wires = [], seen = new Set();
+    for (const r of d.rows || []) {
+      if (!r.code || seen.has(r.code + '|' + r.from) || !hit(String(r.code), ts)) continue;
+      seen.add(r.code + '|' + r.from); wires.push(r);
+    }
+    const MAX = 8, more = (n) => (n > MAX ? `<div class="muted trMore">+${n - MAX} daha</div>` : '');
+    const grp = (title, n, body) => (n ? `<div class="trGroup"><div class="trGroupHead">${title} <span class="badge">${n}</span></div>${body}${more(n)}</div>` : '');
+    st.firstHit = conns[0] ? { conn: conns[0] } : pins[0] ? { addr: pins[0].addr } : wires[0] ? { addr: wires[0].from } : null;
+    const html =
+      grp('Konnektörler', conns.length, `<table class="grid trList"><tbody>${conns.slice(0, MAX).map((id) => connRow(d, m, id)).join('')}</tbody></table>`) +
+      grp('Pinler', pins.length, `<table class="grid trList"><tbody>${pins.slice(0, MAX).map((p) => `<tr class="tr-go" data-addr="${esc(p.addr)}" style="cursor:pointer"><td><b>${esc(p.addr)}</b></td><td>${p.nm ? `<span class="pinname">${esc(p.nm)}</span>` : ''}</td><td class="trDesc">${esc(p.ds)}</td></tr>`).join('')}</tbody></table>`) +
+      grp('Kablo kodları', wires.length, `<table class="grid trList"><tbody>${wires.slice(0, MAX).map((r) => `<tr class="tr-go" data-addr="${esc(r.from)}" style="cursor:pointer"><td><b>#${esc(r.code)}</b></td><td>${wireHtml(d, r)}</td><td>${esc(r.from)} → ${esc(r.to)}</td></tr>`).join('')}</tbody></table>`);
+    $('#trBox').innerHTML = html || '<div class="note info">Eşleşen konnektör, pin ya da kablo kodu yok.</div>';
+  }
+  function connRow(d, m, id) {
+    const ds = describe(d, id), parts = partsOf(d, id);
+    const used = m.conns.get(id)?.pins.size || 0;
+    return `<tr data-conn="${esc(id)}" style="cursor:pointer"><td><b>${esc(id)}</b></td><td class="trDesc">${ds.description ? esc(ds.description) : '<span class="muted">—</span>'}</td>
+      <td class="muted">${esc(parts.slice(0, 2).map((p) => p.pn).join(', '))}${parts.length > 2 ? '…' : ''}</td><td class="num">${used || ''}${ds.pins ? `<span class="muted">/${esc(ds.pins)}</span>` : ''}</td></tr>`;
+  }
+
+  // one wire, always in the same order: ■ colour  size  type  #code  TWS-n
+  function wireHtml(d, r, { mm = false } = {}) {
+    if (!r) return '';
+    const size = r.size ? esc(String(r.size)) + (mm ? ' mm²' : '') : '';
+    return `<span class="trW">${swatchHtml(r.color, d.colorLegend)}<b>${esc(r.color || '')}</b> ${size} ${r.type ? `<span class="muted">${esc(r.type)}</span>` : ''} ${r.code ? `#${esc(r.code)}` : ''} ${r.twistPair ? `<span class="pill tws">TWS-${esc(r.twistPair)}</span>` : r.twisted ? '<span class="pill tws">TWS</span>' : ''}</span>`;
+  }
+  // what a point is, with its description as visible text
+  function nodeDesc(d, x) {
+    if (x.kind === 'ground') return 'Şase';
+    if (x.kind === 'splice') return describe(d, x.addr).description || '';
+    return describe(d, x.conn || x.addr).description || '';
+  }
+  function nodeTag(d, x) {
+    const bk = boxKind(x.conn || '');
+    if (bk === 'fuse') { const r = boxPinRole('fuse', x.pin || ''); const inf = loadBoxInfo()[`${x.conn}/${r?.slot || ''}`.toUpperCase()] || {}; return `<span class="tag fuse">SİGORTA${r ? ` F${r.slot} ${r.side === 'A' || r.side === 'a' ? 'giriş' : 'çıkış'}` : ''}${inf.amp ? ` · ${esc(inf.amp)} A` : ''}${inf.device ? ` · ${esc(inf.device)}` : ''}</span>`; }
+    if (bk === 'relay') { const r = boxPinRole('relay', x.pin || ''); return `<span class="tag relay">RÖLE${r ? ` R${r.slot} · ${esc(r.term)}` : ''}</span>`; }
+    if (x.kind === 'splice') return '<span class="tag splice">SPLICE</span>';
+    if (x.kind === 'ground') return '<span class="tag ground">ŞASE</span>';
+    if (bridgeOf(x.addr)) return '<span class="tag cross">GEÇİŞ</span>';
+    return '';
+  }
+  function nodeHtml(d, x, { link = true } = {}) {
+    const ds = nodeDesc(d, x), pn = pinName(d, x.addr);
+    const icon = x.kind === 'splice' ? '◆' : x.kind === 'ground' ? '⏚' : bridgeOf(x.addr) ? '⇄' : '●';
+    const addr = link ? `<button class="link tr-go" data-addr="${esc(x.addr)}">${esc(x.addr)}</button>` : `<b>${esc(x.addr)}</b>`;
+    return `<span class="trIco k-${esc(x.kind)}">${icon}</span> ${addr} ${nodeTag(d, x)}${ds && x.kind !== 'ground' ? ` <span class="trDesc">${esc(ds)}</span>` : ''}${pn && !nodeTag(d, x).includes('tag fuse') && !nodeTag(d, x).includes('tag relay') ? ` <span class="pinname">${esc(pn)}</span>` : ''}`;
   }
 
   function endpointText(d, res) {
@@ -134,58 +189,69 @@ export function initTrace(ctx) {
     const eps = res.endpoints;
     if (!eps.length) return res.splices.length ? `<span class="muted">${esc(res.splices.map((x) => x.addr).join(', '))} (başka uç yok)</span>` : '<span class="muted">—</span>';
     const one = (x) => {
-      const nm = pinName(d, x.addr);
-      const ds = x.kind === 'pin' ? describe(d, x.conn).description : '';
-      return `<button class="link tr-go" data-addr="${esc(x.addr)}" title="${esc(ds)}">${esc(x.addr)}</button>${nm ? ` <span class="muted">(${esc(nm)})</span>` : ''}`;
+      const ds = nodeDesc(d, x);
+      return `<button class="link tr-go" data-addr="${esc(x.addr)}">${esc(x.addr)}</button>${ds && x.kind !== 'ground' ? ` <span class="trDesc">${esc(ds)}</span>` : x.kind === 'ground' ? ' <span class="tag ground">ŞASE</span>' : ''}`;
     };
     const via = res.splices.length ? ` <span class="muted">· ${esc(res.splices.map((x) => x.addr.replace(/^.*\//, '')).join(', '))} üzerinden</span>` : '';
-    return eps.slice(0, 3).map(one).join(', ') + (eps.length > 3 ? ` <span class="muted">+${eps.length - 3}</span>` : '') + via;
+    return one(eps[0]) + (eps.length > 1 ? ` <span class="muted">+${eps.length - 1}</span>` : '') + via;
   }
 
   function wireLabel(r) { return [r.code && `kod ${r.code}`, r.color, r.size, r.twisted && (r.twistPair ? `bükümlü çift ${r.twistPair}` : 'bükümlü')].filter(Boolean).join(' · '); }
+
+  // the path goes on in another open harness through a mating connector (MAIN C-M/CN1/5 -> CABIN M-C/CN1/5)
+  function crossFor(d, addr) {
+    const b = bridgeOf(addr);
+    if (!b || !b.pin) return '';
+    const far = HARNESS_NAMES[b.far] || b.far;
+    const o = (ctx.getDocs?.() || []).find((x) => x !== d && x.rows?.length && harnessOf(x.rows) === b.far);
+    if (!o) return `<div class="trCross muted">${esc(far)} açık değil; açarsanız iz oradan devam eder.</div>`;
+    if (!crossGraphs.has(o) || crossGraphs.get(o).rows !== o.rows || crossGraphs.get(o).near !== d.rows) crossGraphs.set(o, { rows: o.rows, near: d.rows, g: buildGraph(o.rows), map: bridgeConnMap(d.rows, o.rows, { table: loadBridgeTable(), nearCode: harnessCode(d.fileName), farCode: harnessCode(o.fileName) }) });
+    const mate = mateAddress({ ...b, conn: crossGraphs.get(o).map.get(b.conn) || b.conn }), r2 = trace(crossGraphs.get(o).g, mate, { throughGround: st.ground });
+    const ends = r2?.found && r2.endpoints.length
+      ? r2.endpoints.map((e) => { const ds = describe(o, e.conn || e.addr).description; return `<div>● <button class="link tr-cross" data-doc="${esc(o.fileName)}" data-addr="${esc(e.addr)}">${esc(e.addr)}</button>${ds ? ` <span class="trDesc">${esc(ds)}</span>` : ''}</div>`; }).join('')
+      : '<div class="muted">karşı tarafta bu pin boş</div>';
+    return `<div class="trCross"><span class="tag cross">GEÇİŞ → ${esc(far)}</span> <span class="muted">(${esc(o.fileName)})</span> ${esc(mate)}${ends}</div>`;
+  }
+
+  // end-to-end tree from the trace steps: a point, the wire to the next point, the next point… (branches indented)
+  function treeHtml(d, res) {
+    const kids = new Map();
+    for (const x of res.steps) if (x.parent) { if (!kids.has(x.parent)) kids.set(x.parent, []); kids.get(x.parent).push(x); }
+    const root = res.steps.find((x) => !x.parent);
+    const node = (x, depth) => {
+      const ch = (kids.get(x.key) || []).sort((a, b) => natural(a.addr, b.addr));
+      let h = depth ? `<div class="trNodeLine">${nodeHtml(d, x)}</div>${crossFor(d, x.addr)}` : '';
+      for (const c of ch) h += `<div class="trBranch"><div class="trWireLine">${wireHtml(d, c.row, { mm: true })}</div>${node(c, depth + 1)}</div>`;
+      return h;
+    };
+    return root ? node(root, 0) : '';
+  }
 
   function tracePanel(d, m) {
     if (!st.pin && !st.res) return '';
     const start = st.pin ? `${st.conn}/${st.pin}` : st.conn;
     const res = st.res;
-    // the path goes on in another open harness through a mating connector (MAIN C-M/CN1/5 -> CABIN M-C/CN1/5)
-    const crossFor = (addr) => {
-      const b = bridgeOf(addr);
-      if (!b || !b.pin) return '';
-      const o = (ctx.getDocs?.() || []).find((x) => x !== d && x.rows?.length && harnessOf(x.rows) === b.far);
-      if (!o) return `<div class="trCross muted">Karşı tesisat (${esc(HARNESS_NAMES[b.far] || b.far)}) açık değil; açarsanız iz oradan devam eder.</div>`;
-      if (!crossGraphs.has(o) || crossGraphs.get(o).rows !== o.rows || crossGraphs.get(o).near !== d.rows) crossGraphs.set(o, { rows: o.rows, near: d.rows, g: buildGraph(o.rows), map: bridgeConnMap(d.rows, o.rows, { table: loadBridgeTable(), nearCode: harnessCode(d.fileName), farCode: harnessCode(o.fileName) }) });
-      const mate = mateAddress({ ...b, conn: crossGraphs.get(o).map.get(b.conn) || b.conn }), r2 = trace(crossGraphs.get(o).g, mate, { throughGround: st.ground });
-      const ends = r2?.found ? r2.endpoints.map((e) => `<button class="link tr-cross" data-doc="${esc(o.fileName)}" data-addr="${esc(e.addr)}">${esc(e.addr)}</button>`).join(', ') : '<span class="muted">karşı tarafta bu pin boş</span>';
-      return `<div class="trCross">→ <b>${esc(o.fileName)}</b>: ${esc(mate)} → ${ends}</div>`;
-    };
-    const nm = st.pin ? pinoutOf(d, st.conn).get(st.pin)?.name || '' : '';
     const pot = potInfo(d, raw(m, start));
-    if (!res?.found) return `<div class="trPanel"><b>${esc(start)}</b>${nm ? ' · ' + esc(nm) : ''}<div class="muted">Buraya kablo bağlı değil (boş pin).</div>${crossFor(start)}</div>`;
-    const line = (x) => {
-      const path = pathTo(res, x.key);
-      const chain = path.map((p, i) => {
-        const wire = i > 0 ? `<span class="trWire">→ ${swatchHtml(p.row?.color, d.colorLegend)}${esc(wireLabel(p.row) || 'kablo')} →</span>` : '';
-        const label = p.kind === 'pin' ? `${p.conn.replace(/^.*\//, '')}/${p.pin}` : p.addr.replace(/^.*\//, '');
-        return `${wire}<span class="trNode k-${p.kind}" title="${esc(p.addr)}">${esc(label)}</span>`;
-      }).join(' ');
-      const ds = x.kind === 'pin' || x.kind === 'connector' ? describe(d, x.conn).description : x.kind === 'ground' ? 'şase' : '';
-      const pn = pinName(d, x.addr);
-      return `<div class="trEnd"><button class="link tr-go" data-addr="${esc(x.addr)}">${esc(x.addr)}</button>
-        ${ds ? `<span>${esc(ds)}</span>` : ''}${pn ? ` <span class="pinname">${esc(pn)}</span>` : ''}
-        <div class="trChain">${chain}</div>${crossFor(x.addr)}</div>`;
-    };
-    const stopped = res.stoppedAt.length ? `<div class="muted" style="margin-top:4px">Şasede durdu: ${esc(res.stoppedAt.join(', '))}. Diğer şase kablolarını da görmek için “Şaseden geç”i işaretleyin.</div>` : '';
+    if (!res?.found) return `<div class="trPanel"><div class="muted">Buraya kablo bağlı değil (boş pin).</div>${crossFor(d, start)}</div>`;
+    const startStep = res.steps.find((x) => !x.parent) || { addr: start, kind: 'pin', conn: st.conn, pin: st.pin };
+    const stopped = res.stoppedAt.length ? `<div class="muted" style="margin-top:4px">Şasede durdu (${esc(res.stoppedAt.join(', '))}). Devamı için “Şaseden geç”.</div>` : '';
     return `<div class="trPanel">
-      <div><b>${esc(start)}</b>${nm ? ` · <span class="pinname">${esc(nm)}</span>` : ''} ${pot ? potHtml(pot) : ''}
+      <div class="trSum">${nodeHtml(d, startStep, { link: false })} ${pot ? potHtml(pot) : ''}
         <span class="muted">· ${res.endpoints.length} uç, ${res.splices.length} splice, ${res.rows.length} kablo</span>
         <button class="mini" id="trZoomRoute" title="Rotayı çizimde göster">Çizimde göster</button></div>
-      ${crossFor(start)}
-      ${res.endpoints.length ? res.endpoints.map(line).join('') : '<div class="muted">Başka uç yok.</div>'}
-      ${res.splices.length ? `<div class="muted" style="margin-top:4px">Ekler: ${res.splices.map((x) => esc(x.addr) + (describe(d, x.conn || x.addr).description ? ' (' + esc(describe(d, x.conn || x.addr).description) + ')' : '')).join(', ')}</div>` : ''}
+      ${crossFor(d, start)}
+      <div class="trTree">${treeHtml(d, res) || '<div class="muted">Başka uç yok.</div>'}</div>
       ${stopped}</div>`;
   }
 
+  function crumbs() {
+    return `<div class="trCrumb"><button class="mini" id="trBack" title="Geri (Alt+←)">‹</button>
+      <button class="link" id="trHome">Liste</button>${st.conn ? ` › <button class="link" id="trConnCrumb">${esc(st.conn)}</button>` : ''}${st.pin ? ` › <b>${esc(st.pin)}</b>` : ''}</div>`;
+  }
+  function firstWire(res) {
+    const root = res?.steps.find((x) => !x.parent);
+    return root ? res.steps.filter((x) => x.parent === root.key).map((x) => x.row) : [];
+  }
   function renderConn(d, m) {
     const id = st.conn;
     const ds = describe(d, id);
@@ -194,34 +260,37 @@ export function initTrace(ctx) {
     const pout = pinoutOf(d, id);
     const pins = pinsOfConn(d, m, id);
     const wired = m.conns.get(id)?.pins || new Set();
-    const libUsed = [...pout.values()].some((v) => v.source === 'library');
-    const boxPins = [...pout.values()].filter((v) => v.source === 'box').length;
-    const head = `<div class="trHead">
-      <div><button class="mini" id="trBack">← Liste</button> <b style="font-size:15px">${esc(id)}</b>
-        ${ds.description ? `<span style="font-size:14px"> · ${esc(ds.description)}</span>` : '<span class="muted"> · açıklama bulunamadı (Konnektörler sekmesinden yazabilirsiniz)</span>'}
+    const head = `<div class="trHead">${crumbs()}
+      <div class="trTitle"><span class="trId">${esc(id)}</span>
+        ${ds.description ? `<span class="trTitleDesc">${esc(ds.description)}</span>` : '<button class="link" id="trAddDesc">Açıklama ekle</button>'}
+        ${ds.sourceLabel ? `<span class="trSrc" title="Kaynak: ${esc(ds.sourceLabel)}${ds.unsure ? ' (emin değil)' : ''}">?</span>` : ''}
         ${isOptionConn(id) ? '<span class="pill opt">Opsiyon</span>' : ''}
-        ${ds.sourceLabel ? `<span class="muted" title="Kaynak"> (${esc(ds.sourceLabel)}${ds.unsure ? ', emin değil' : ''})</span>` : ''}
-        ${pos(d, id) ? '<button class="mini" id="trLocate">Çizimde göster</button>' : ''}</div>
-      ${parts.length ? `<div class="trParts">${parts.map((p) => `<span class="partchip" title="${esc(p.text || '')}"><span class="muted">${esc(PART_ROLE_LABEL[p.role] || 'Parça no')}:</span> ${esc(p.pn)}</span>`).join('')}</div>`
-        : '<div class="muted">Çizimde bu konnektörün yanında parça numarası bulunamadı.</div>'}
-      <div class="muted">${wired.size} pin kullanılıyor · pinout: ${pout.size - boxPins} pin${libUsed ? ' (bir kısmı firma kütüphanesinden)' : ''}${boxPins ? (boxKind(id) === 'relay' ? ' · röleler 5 pinli SPDT (30 ortak, 85/86 bobin, 87 NO, 87a NC)' : ' · sigortada a giriş, b çıkış') : ''}</div></div>`;
+        <span class="spacer"></span>${pos(d, id) ? '<button class="mini" id="trLocate">Çizimde göster</button>' : ''}</div>
+      <div class="trParts">${parts.map((p) => `<span class="partchip" title="${esc(p.text || '')}"><span class="muted">${esc(PART_ROLE_LABEL[p.role] || 'Parça no')}:</span> ${esc(p.pn)}</span>`).join('')}
+        <span class="muted">${wired.size}${ds.pins ? '/' + esc(ds.pins) : ''} pin kullanılıyor</span></div></div>`;
+    const panel = tracePanel(d, m);
     const rows = pins.map((p) => {
       const addr = `${id}/${p}`;
       const used = wired.has(p);
       const e = pout.get(p);
-      const res = used ? traceOf(m, addr) : null;
+      const res = used ? (st.pin === p && st.res ? st.res : traceOf(m, addr)) : null;
       const pot = used ? potInfo(d, raw(m, addr)) : null;
-      const sel = st.pin === p ? ' sel' : '';
-      return `<tr data-pin="${esc(p)}" class="${sel}${used ? '' : ' unused'}"><td><b>${esc(p)}</b></td>
+      const sel = st.pin === p;
+      const ws = used ? firstWire(res) : [];
+      const tr = `<tr data-pin="${esc(p)}" class="${sel ? 'sel' : ''}${used ? '' : ' unused'}"><td class="num"><b>${sel ? '▾' : '▸'} ${esc(p)}</b></td>
         <td><input class="pinIn" data-pin="${esc(p)}" value="${esc(e?.source === 'box' ? '' : e?.name || '')}" placeholder="${e?.source === 'box' ? esc(e.name) + (used ? '' : ' · boş') : used ? 'pin adı / fonksiyon' : 'boş pin'}" title="${e?.source === 'library' ? 'Firma kütüphanesinden; değiştirirseniz sizin yazdığınız geçerli olur' : 'Yazıp Enter veya başka yere tıklayın'}"${e?.source === 'library' ? ' data-lib="1"' : ''}></td>
-        <td>${pot ? potHtml(pot) : ''}</td><td style="white-space:normal">${used ? endpointText(d, res) : '<span class="muted">kablo yok</span>'}</td></tr>`;
+        <td>${used ? (ws.length ? wireHtml(d, ws[0]) + (ws.length > 1 ? ` <span class="muted">+${ws.length - 1}</span>` : '') : '') : '<span class="muted">kablo yok</span>'} ${pot ? potHtml(pot) : ''}</td>
+        <td class="trTo">${used ? endpointText(d, res) : ''}</td></tr>`;
+      return sel && panel ? tr + `<tr class="trExp"><td colspan="4">${panel}</td></tr>` : tr;
     }).join('');
-    $('#trBox').innerHTML = head + boxPanel(d, id) + tracePanel(d, m) +
-      `<table class="grid trPins"><thead><tr><th style="width:44px">Pin</th><th style="width:34%">Pinout adı</th><th style="width:70px">Gerilim</th><th>Gittiği yer</th></tr></thead><tbody>${rows}</tbody></table>
+    const noPins = !pins.length && panel ? panel : '';
+    $('#trBox').innerHTML = head + boxPanel(d, id) + noPins +
+      `<table class="grid trPins"><thead><tr><th style="width:52px">Pin</th><th style="width:24%">Pinout adı</th><th style="width:30%">Kablo</th><th>Gittiği yer</th></tr></thead><tbody>${rows}</tbody></table>
       <details class="trPaste"><summary>Pinout'u toplu yapıştır (Excel'den iki sütun: pin, ad)</summary>
         <textarea id="trPasteText" rows="6" placeholder="1&#9;+12V BESLEME&#10;2&#9;GND&#10;3&#9;CAN H"></textarea>
         <div><button id="trPasteBtn" class="primary">Ekle</button> <label><input type="checkbox" id="trPasteReplace"> Bu konnektördeki eski girişleri sil</label>
         ${po.hasUserPinout(id) ? ' <button id="trClearBtn" class="mini">Yazdığım pinout\'u sil</button>' : ''}</div></details>`;
+    $('#pane-trace')?.querySelector('tr.trExp')?.scrollIntoView({ block: 'nearest' });
   }
 
   // ---------- library ----------
@@ -360,7 +429,8 @@ export function initTrace(ctx) {
   }
 
   // ---------- actions ----------
-  function selectConn(id, pin = null) {
+  function selectConn(id, pin = null, { noHist = false } = {}) {
+    if (!noHist && (st.conn || st.q) && (st.conn !== id || st.pin !== pin)) { st.hist.push({ conn: st.conn, pin: st.pin, q: st.q }); if (st.hist.length > 50) st.hist.shift(); }
     st.conn = id; st.pin = pin; st.res = null;
     const m = data();
     if (pin && m) st.res = traceOf(m, `${id}/${pin}`);
@@ -368,7 +438,25 @@ export function initTrace(ctx) {
     else if (m && !m.graph.pinsOf.has(id) && m.graph.nodes.has(addrKey(id))) st.res = traceOf(m, id);
     render(); applyPreview();
   }
+  function goBack() {
+    const h = st.hist.pop();
+    if (!h) { st.conn = null; st.pin = null; st.res = null; render(); applyPreview(); return; }
+    if (h.conn) selectConn(h.conn, h.pin, { noHist: true });
+    else { st.conn = null; st.pin = null; st.res = null; st.q = h.q || ''; $('#trSearch').value = st.q; render(); applyPreview(); }
+  }
+  function toList() { if (st.conn) st.hist.push({ conn: st.conn, pin: st.pin, q: st.q }); st.conn = null; st.pin = null; st.res = null; render(); applyPreview(); }
+  // open the trace under a pin row without redrawing the table (keeps focus in the pin name box)
+  function showExp(pin) {
+    const m = data(), box = $('#trBox');
+    st.pin = pin; st.res = m ? traceOf(m, `${st.conn}/${pin}`) : null;
+    box.querySelector('tr.trExp')?.remove();
+    box.querySelectorAll('tr[data-pin]').forEach((r) => { const on = r.dataset.pin === pin; r.classList.toggle('sel', on); const b = r.querySelector('td.num b'); if (b) b.textContent = `${on ? '▾' : '▸'} ${r.dataset.pin}`; });
+    const row = box.querySelector(`tr[data-pin="${CSS.escape(pin)}"]`);
+    if (row) { row.insertAdjacentHTML('afterend', `<tr class="trExp"><td colspan="4">${tracePanel(getCur(), m)}</td></tr>`); row.nextElementSibling.scrollIntoView({ block: 'nearest' }); }
+    applyPreview();
+  }
   function selectPin(pin) {
+    if (st.pin === pin) { st.pin = null; st.res = null; render(); applyPreview(); return; }   // second click closes it
     const m = data();
     st.pin = pin;
     st.res = m ? traceOf(m, `${st.conn}/${pin}`) : null;
@@ -490,7 +578,29 @@ export function initTrace(ctx) {
     if (st.conn) { st.conn = null; st.pin = null; st.res = null; applyPreview(); }
     if (d) render();
   });
-  $('#trSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); open(e.target.value); } });
+  $('#trSearch').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const h = st.firstHit;
+    if (h?.conn) selectConn(h.conn); else if (h?.addr) goAddr(h.addr); else open(e.target.value);
+  });
+  // keys while the tab is open: / search, Esc list, ↑/↓ pins, Alt+← back
+  document.addEventListener('keydown', (e) => {
+    if (!st.active) return;
+    const inField = e.target.closest?.('input, textarea, select, [contenteditable]');
+    if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goBack(); return; }
+    if (inField || document.querySelector('dialog[open]')) return;
+    if (e.key === '/') { e.preventDefault(); $('#trSearch').focus(); $('#trSearch').select(); }
+    else if (e.key === 'Escape' && st.conn) toList();
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && st.conn) {
+      const m = data(); if (!m) return;
+      const pins = pinsOfConn(getCur(), m, st.conn).filter((p) => m.conns.get(st.conn)?.pins.has(p));
+      if (!pins.length) return;
+      e.preventDefault();
+      const i = pins.indexOf(st.pin);
+      showExp(pins[Math.max(0, Math.min(pins.length - 1, i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)))]);
+    }
+  });
   $('#trGround').onchange = (e) => { st.ground = e.target.checked; if (st.conn) selectConn(st.conn, st.pin); else render(); };
   $('#trLibBtn').onclick = () => openLib();
   // ---------- transitions between harnesses (by harness code) ----------
@@ -563,6 +673,7 @@ export function initTrace(ctx) {
     } catch (err) { setStatus('Pinout okunamadı: ' + (err.message || err), true); }
   };
   pane.addEventListener('click', (e) => {
+    if (e.target.closest('.toolsList button')) e.target.closest('details').open = false;
     const cx = e.target.closest('.tr-cross');
     if (cx) { ctx.openInDoc?.(cx.dataset.doc, cx.dataset.addr); return; }
     const bc = e.target.closest('[data-pinsel]');
@@ -570,7 +681,10 @@ export function initTrace(ctx) {
     const go = e.target.closest('.tr-go');
     if (go) { goAddr(go.dataset.addr); return; }
     if (e.target.closest('#trUnlockBtn')) { openLib(); return; }
-    if (e.target.closest('#trBack')) { st.conn = null; st.pin = null; st.res = null; render(); applyPreview(); return; }
+    if (e.target.closest('#trBack')) { goBack(); return; }
+    if (e.target.closest('#trHome')) { toList(); return; }
+    if (e.target.closest('#trConnCrumb')) { if (st.pin) selectConn(st.conn); return; }
+    if (e.target.closest('#trAddDesc')) { ctx.showTab('summary'); return; }
     if (e.target.closest('#trLocate')) { const p = pos(getCur(), st.conn); if (p) preview.focus(p[0], p[1], 18); return; }
     if (e.target.closest('#trZoomRoute')) {
       const r = route(getCur(), st.res);
@@ -608,7 +722,7 @@ export function initTrace(ctx) {
     ctx.onBoxInfoChanged?.();
   });
   pane.addEventListener('focusout', (e) => { const inp = e.target.closest('.pinIn'); if (inp) savePin(inp); });
-  pane.addEventListener('focusin', (e) => { const inp = e.target.closest('.pinIn'); if (inp && st.pin !== inp.dataset.pin) { st.pin = inp.dataset.pin; const m = data(); st.res = m ? traceOf(m, `${st.conn}/${st.pin}`) : null; pane.querySelectorAll('tr[data-pin]').forEach((r) => r.classList.toggle('sel', r.dataset.pin === st.pin)); const tp = pane.querySelector('.trPanel'); const html = tracePanel(getCur(), m); if (tp) tp.outerHTML = html; else pane.querySelector('.trHead')?.insertAdjacentHTML('afterend', html); applyPreview(); } });
+  pane.addEventListener('focusin', (e) => { const inp = e.target.closest('.pinIn'); if (inp && st.pin !== inp.dataset.pin) showExp(inp.dataset.pin); });
 
   setTimeout(() => refreshSite(true), 300);
 
