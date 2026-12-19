@@ -7,7 +7,7 @@ export const FLRYB_DEFAULT = [
   { mm: 2.5, a: 25 }, { mm: 3, a: 30 }, { mm: 4, a: 30 }, { mm: 6, a: 40 }, { mm: 10, a: 60 },
   { mm: 16, a: 80 }, { mm: 25, a: 100 },
 ];
-export const FLRYB_NOTE = 'FLRY-B (ISO 6722, PVC, -40…+105 °C). Üretici veri sayfaları kesit başına akım vermiyor; akım demetteki kablo sayısına ve ortam sıcaklığına bağlı. Varsayılanlar genel bir kılavuzdur, firma ya da tedarikçi değerinizle değiştirin.';
+export const FLRYB_NOTE = 'FLRY-B (ISO 6722, PVC, -40…+105 °C). Üretici veri sayfaları kesit başına akım vermiyor; akım demetteki kablo sayısına ve ortam sıcaklığına bağlı. Varsayılan değerler genel bir kılavuzdur; bunları firmanızın ya da tedarikçinizin değerleriyle değiştirin.';
 export const FLRYB_REF = { text: '1,5 mm² tek kablo, açık havada, 30 °C: yaklaşık 22 A (UE Cable, IEC 60364-5-52 kılavuzu)', url: 'https://uecable.com/products/automotive-cables/iso-6722-flry-b-thin-wall-pvc-automotive-wire/flry-b-1-5-mm2/' };
 const KEY = 'tesisat.flryb.v1';
 const store = () => { try { return globalThis.localStorage || null; } catch (e) { return null; } };

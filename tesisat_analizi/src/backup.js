@@ -44,7 +44,7 @@ export function passwordStrength(pw) {
   const kinds = [/[a-zçğıöşü]/, /[A-ZÇĞİÖŞÜ]/, /\d/, /[^A-Za-z0-9çğıöşüÇĞİÖŞÜ]/].filter((r) => r.test(p)).length;
   const words = p.trim().split(/[\s\-_.]+/).filter((w) => w.length >= 3).length;
   if (!p) return { score: 0, text: '' };
-  if (p.length < 10) return { score: p.length < 8 ? 0 : 1, text: `${p.length} karakter. Bilgiler gizli değilse yeterli; dosya herkese açık durduğu için daha uzun parola tahmin edilmesini zorlaştırır.` };
+  if (p.length < 10) return { score: p.length < 8 ? 0 : 1, text: `${p.length} karakter. Bilgiler gizli değilse bu yeterli. Dosya herkese açık durduğu için daha uzun bir parolayı tahmin etmek daha zordur.` };
   if (p.length < 12 && kinds < 3) return { score: 2, text: 'Orta.' };
   if (p.length >= 16 || words >= 4 || kinds >= 3) return { score: 4, text: 'Güçlü.' };
   return { score: 3, text: 'İyi.' };

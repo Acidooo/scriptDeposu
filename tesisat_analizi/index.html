@@ -254,7 +254,8 @@
   <span id="status"></span>
   <span class="spacer"></span>
   <button id="compareBtn" data-tab="diff" title="İki tesisatı ya da revizyonu karşılaştır">Tesisat karşılaştırma <span class="badge" id="diffCount">0</span></button>
-  <button id="langBtn" class="mini">EN</button>
+  <!-- TR/EN düğmesi şimdilik kapalı (kullanıcı isteği, 20.12.2026); kod src/i18n.js içinde duruyor -->
+  <button id="langBtn" class="mini" hidden>EN</button>
   <button id="backupBtn" title="Düzenlemelerin şifreli yedeği">Yedek</button>
   <button id="exportBtn" disabled>Excel indir</button>
 </header>
@@ -265,7 +266,7 @@
     <div class="findPanel" id="findPanel" hidden>
       <div class="findRow"><input id="findInput" type="text" placeholder="Çizimde metin ara" autocomplete="off"><button class="mini" id="findClose" title="Kapat (Esc)">Kapat</button></div>
       <div class="findRow findOpts"><label title="Büyük/küçük harfe dikkat et"><input type="checkbox" id="findCase"> Aa</label>
-        <label title="Yalnız yazının tamamı aranan metne eşitse"><input type="checkbox" id="findWhole"> Tam eşleşme</label>
+        <label title="Yalnızca yazının tamamı aranan metinle aynıysa"><input type="checkbox" id="findWhole"> Tam eşleşme</label>
         <label title="Joker: * herhangi metin, ? tek karakter"><input type="checkbox" id="findWild"> * ? joker</label>
         <span class="spacer"></span><span id="findCount" class="muted"></span></div>
       <div id="findList" class="findList"></div>
@@ -278,7 +279,7 @@
         <p>DWG (R13–R2018, en iyisi R2000), DXF, vektör PDF ya da pin listesi olarak Excel (.xlsx) veya CSV.<br>Dosya bilgisayarınızdan çıkmaz; tüm okuma tarayıcıda yapılır. Birden fazla tesisat açabilirsiniz.</p>
         <button id="openBtn2" class="primary">Dosya seç…</button>
         <button id="mockBtn">Örnek veriyle dene</button>
-        <p class="cacheNote">Okunan DWG/DXF bu tarayıcıda saklanır, aynı dosya ikinci kez hemen açılır. <button id="clearCacheBtn" class="link">Önbelleği temizle</button></p>
+        <p class="cacheNote">Okunan DWG/DXF dosyaları bu tarayıcıda saklanır; aynı dosya ikinci kez hemen açılır. <button id="clearCacheBtn" class="link">Önbelleği temizle</button></p>
       </div>
     </div>
   </section>
@@ -385,14 +386,14 @@
 <dialog id="rulesDlg">
   <div class="dlgHead">
     <h3>Gerilim kuralları</h3>
-    <div class="muted">Bir kablo bir kurala uyunca bağlı olduğu bütün hat o gerilimi alır. Şase terminalleri (…/T200) GND, kablo kodundaki 12V / 5V / GND yazıları kendiliğinden okunur.
-      Renk ipucu zayıftır: sadece başka bilgisi olmayan hatlara uygulanır, kısa devre hatası vermez, uymayan renkleri uyarı olarak gösterir.
+    <div class="muted">Bir kablo bir kurala uyduğunda bağlı olduğu bütün hat o gerilimi alır. Şase terminalleri (…/T200) GND sayılır; kablo kodundaki 12V / 5V / GND yazıları kendiliğinden okunur.
+      Renk ipucu zayıftır: yalnızca başka bilgisi olmayan hatlara uygulanır, kısa devre hatası vermez, uymayan renkleri uyarı olarak gösterir.
       Desen: * herhangi metin, ? tek harf (ör. adres <b>*/T*</b>, kod <b>12V*</b>, renk <b>R</b>).</div>
   </div>
   <div class="dlgBody"><table class="grid" id="rulesTable"></table>
     <h4 style="margin:14px 0 4px">Kablo kodu gerekmeyen kablo tipleri</h4>
     <div class="muted" style="margin-bottom:4px">Bu tiplerde kablo kodu boşsa uyarı verilmez. Her satıra bir desen.</div>
-    <label style="display:block;margin-bottom:6px"><input type="checkbox" id="exemptJoints" checked> Splice ya da şase (T) noktasına giden kablolarda kod arama</label>
+    <label style="display:block;margin-bottom:6px"><input type="checkbox" id="exemptJoints" checked> Splice ya da şase (T) noktasına giden kablolarda kablo kodu arama</label>
     <textarea id="exemptText"></textarea>
     <button id="exemptReset" class="mini">Varsayılan listeye dön</button>
   </div>

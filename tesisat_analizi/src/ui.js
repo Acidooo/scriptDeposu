@@ -104,7 +104,7 @@ async function recompute() {
   d.rowKey = rowKey;
   let issues = [], summary = null;
   await modulesReady;
-  const opts = { ...conn.checkOptions(potRules), info: true, exemptTypes, exemptJoints, boxInfo: loadBoxInfo(), optionConns: loadOptionConns(), ampTable: loadAmpTable(), pinCounts: libPinCounts() };
+  const opts = { ...conn.checkOptions(potRules), info: true, exemptTypes, exemptJoints, boxInfo: loadBoxInfo(), optionConns: loadOptionConns(), ampTable: loadAmpTable(), pinCounts: libPinCounts(), drawingLabels: drawingLabels(d) };
   d.userDesc ||= conn.loadUserDescriptions(d.fileName);
   d.userDescEn ||= conn.loadUserDescriptions(d.fileName, true);
   // colour codes: the drawing's own legend ("R--KIRMIZI [RED]") when it has one, else the default
@@ -366,7 +366,7 @@ class Preview {
     canvas.addEventListener('pointercancel', endDrag);
     // double click: zoom to the table (or traced point / marked row) under the pointer, on empty space fit the drawing
     canvas.addEventListener('dblclick', (e) => { const b = this.itemBox(e.offsetX, e.offsetY); this.fit(b || this.bounds, b ? 0.06 : 0.04); });
-    canvas.title = 'Tekerlek: yakınlaştır / uzaklaştır · Sürükle (sol veya orta tuş): kaydır · Çift tıkla: tabloya yakınlaş, boş yerde tüm çizim';
+    canvas.title = 'Fare tekerleği: yakınlaştır / uzaklaştır · Sürükle (sol ya da orta tuş): kaydır · Çift tıkla: tabloya yaklaş; boş bir yere çift tıkla: tüm çizim';
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
   }
   resize() {
@@ -538,6 +538,16 @@ function nodeOf(a) {
   return parts.length > 2 ? parts.slice(0, -1).join('/') : t;
 }
 function descOfNode(d, name) { return conn.describe(name, d.userDesc, d.result.connectors, { lib: po.libConnInfo(name), userEn: d.userDescEn, en: isEn }); }
+// connector / splice / ground labels on the drawing, outside the pin tables (for the drawing vs pin list check)
+const LABEL_RE = /^[A-Z]{1,3}(?:-[A-Z]{1,3})?\/(?:CN\d+[A-Z]?|S\d+|T\d+)$/;
+function drawingLabels(d) {
+  if (d.labelCache && d.labelCache.tables === d.tables) return d.labelCache.list;
+  const boxes = (d.tables || []).filter((t) => t.bbox).map((t) => normBox(t.bbox));
+  const list = (d.result.texts || []).filter((t) => LABEL_RE.test(String(t.text).trim().toUpperCase()) && !boxes.some((b) => t.x >= b[0] && t.x <= b[2] && t.y >= b[1] && t.y <= b[3]))
+    .map((t) => ({ text: String(t.text).trim(), x: t.x, y: t.y }));
+  d.labelCache = { tables: d.tables, list };
+  return list;
+}
 // pin counts from the company connector list: { 'M/CN117': { max: 12, note: '12→9' } }
 function libPinCounts() {
   const info = po.loadLibrary()?.info; if (!info) return null;
@@ -783,6 +793,7 @@ $('#issueList').addEventListener('click', (e) => {
   const is = cur.issues[Number(el.dataset.n)];
   view.issueFocus = view.issueFocus === is ? null : is;
   renderIssues(); renderPins(); updateMarks();
+  if (view.issueFocus && is.at) { preview.focus(Number(is.at[0]), Number(is.at[1]), 18); return; }
   if (view.issueFocus) {
     const set = new Set(is.rowRefs.map(refKey));
     const pts = cur.rows.filter((r) => set.has(rowKey(r)) && Number.isFinite(Number(r.x)) && Number.isFinite(Number(r.y)));

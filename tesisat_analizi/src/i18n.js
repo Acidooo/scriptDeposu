@@ -2,7 +2,9 @@
 // below (static page text, buttons, column titles, labels) is shown in English, also when it is added later.
 // Messages built from data (check results, statuses) stay Turkish for now. "Splice" is the same in both.
 const KEY = 'tesisat.lang';
-export const LANG = (() => { try { return globalThis.localStorage?.getItem(KEY) === 'en' ? 'en' : 'tr'; } catch (e) { return 'tr'; } })();
+// The switch is hidden for now (user's wish): the page always shows Turkish. Set ENABLED = true to bring it back.
+const ENABLED = false;
+export const LANG = (() => { if (!ENABLED) return 'tr'; try { return globalThis.localStorage?.getItem(KEY) === 'en' ? 'en' : 'tr'; } catch (e) { return 'tr'; } })();
 export const isEn = LANG === 'en';
 /** pick the text for the current language */
 export const L = (tr, en) => (isEn && en ? en : tr);
@@ -15,7 +17,7 @@ export const EN = {
   'Tesisat dosyasını buraya sürükleyin': 'Drag a harness file here',
   'DWG (R13–R2018, en iyisi R2000), DXF, vektör PDF ya da pin listesi olarak Excel (.xlsx) veya CSV.': 'DWG (R13–R2018, best R2000), DXF, vector PDF, or a pin list as Excel (.xlsx) or CSV.',
   'Dosya bilgisayarınızdan çıkmaz; tüm okuma tarayıcıda yapılır. Birden fazla tesisat açabilirsiniz.': 'Files never leave your computer; everything is read in the browser. You can open several harnesses.',
-  'Dosya seç…': 'Choose file…', 'Örnek veriyle dene': 'Try sample data', 'Okunan DWG/DXF bu tarayıcıda saklanır, aynı dosya ikinci kez hemen açılır.': 'DWG/DXF files read are cached in this browser, so the same file opens instantly next time.',
+  'Dosya seç…': 'Choose file…', 'Örnek veriyle dene': 'Try sample data', 'Okunan DWG/DXF dosyaları bu tarayıcıda saklanır; aynı dosya ikinci kez hemen açılır.': 'DWG/DXF files read are cached in this browser, so the same file opens instantly next time.',
   'Önbelleği temizle': 'Clear cache', 'Bırakın, dosya okunacak': 'Drop to read the file', 'Sürükleyerek genişliği değiştirin': 'Drag to resize',
   'Pin listesi': 'Pin list', 'Tablolar': 'Tables', 'Kontroller': 'Checks', 'Konnektörler': 'Connectors', 'Revizyon': 'Revision', 'Tesisat karşılaştırma': 'Harness compare', 'İki tesisatı ya da revizyonu karşılaştır': 'Compare two harnesses or revisions', 'Pin izleme': 'Pin trace',
   'Ara (adres, renk, kod, gerilim, konnektör açıklaması…)': 'Search (address, colour, code, voltage, connector description…)', 'Tüm tablolar': 'All tables',
@@ -24,7 +26,7 @@ export const EN = {
   'Not': 'Note', 'Sorun': 'Issue', 'Hatalar': 'Errors', 'Uyarılar': 'Warnings', 'Bilgi': 'Info', 'Opsiyonlar': 'Options', 'Tüm kurallar': 'All rules',
   'Kodsuz kablo, gerilimi bilinmeyen pin gibi bilgi notları': 'Notes such as a wire without code or a pin with unknown voltage',
   'Kablo kodu gerekmeyen kablo tipleri': 'Wire types that need no wire code', 'Bu tiplerde kablo kodu boşsa uyarı verilmez. Her satıra bir desen.': 'No warning when these types have no wire code. One pattern per line.',
-  'Splice ya da şase (T) noktasına giden kablolarda kod arama': 'Do not require a code on wires to a splice or a ground (T) point', 'Varsayılan listeye dön': 'Back to the default list',
+  'Splice ya da şase (T) noktasına giden kablolarda kablo kodu arama': 'Do not require a code on wires to a splice or a ground (T) point', 'Varsayılan listeye dön': 'Back to the default list',
   'Boş pini olanlar': 'With empty pins', 'Açıklaması olmayanlar': 'Without description', 'CN no veya açıklama ara (Enter: çizimde göster)': 'Search CN no or description (Enter: show in drawing)',
   'Çizimde göster': 'Show in drawing', 'İki revizyonu karşılaştır': 'Compare two revisions', 'Eski': 'Old', 'Yeni': 'New', 'Eski ile yeniyi değiştir': 'Swap old and new',
   'Çizimde eski ve yeni revizyon arasında geç': 'Switch the drawing between old and new revision', "Farkı Excel'e indir": 'Download the difference as Excel',

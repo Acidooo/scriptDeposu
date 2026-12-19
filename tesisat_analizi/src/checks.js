@@ -41,9 +41,11 @@ import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.3.0';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
+  'label-prefix': 'Çizimdeki etiketin ön eki pin listesinden farklı',
+  'label-missing': 'Çizimdeki etiket pin listesinde yok',
   'box-pin-double': 'Sigorta/röle pininde 2 kablo',
   'box-pin-role': 'Sigorta/röle pin adı tanınmadı',
-  'fuse-wire': 'Sigorta, bağlı kablo için büyük',
+  'fuse-wire': 'Sigorta, bağlı kablonun kesitine göre büyük',
   'fuse-direction': 'Sigorta girişi (a) yük tarafı gibi görünüyor',
   'relay-diode': 'Diyotlu rölede bobin yönü ters',
   'bridge-open': 'Ara konnektör pini karşı tesisatta boş',
@@ -378,7 +380,7 @@ export function runChecks(rows, options = {}) {
       const detail = { addr: a, role: role ? role.name : '', wires: rs.map((r) => ({ code: s(r.code), color: s(r.color), size: s(r.size), other: s(r.from) === a ? s(r.to) : s(r.from) })) };
       const what = `${a} (${BOX_TR[p.box]}${role ? ', ' + role.name : ''})`;
       if (!role) push('warn', 'box-pin-role', `${what}: pin adı ${p.box === 'relay' ? 'röle düzenine (30, 85, 86, 87, 87a)' : 'sigorta düzenine (1a, 1b…)'} uymuyor`, rs, { detail });
-      if (rs.length > 2) push('error', 'pin-reused', `${what} pinine ${rs.length} kablo doğrudan bağlı; en fazla 2 olabilir, fazlası splice ile girmeli: ${rs.map(label).join(', ')}`, rs, { detail });
+      if (rs.length > 2) push('error', 'pin-reused', `${what} pinine ${rs.length} kablo doğrudan bağlı; en fazla 2 kablo doğrudan bağlanabilir, fazlası splice ile bağlanmalı: ${rs.map(label).join(', ')}`, rs, { detail });
       else if (rs.length === 2) push('info', 'box-pin-double', `${what} pinine 2 kablo bağlı (izinli): ${rs.map(label).join(', ')}`, rs, { detail });
     } else if (rs.length > 1 && p.kind === 'connector' && p.pin) {
       push('error', 'pin-reused', `${a} pini ${rs.length} kabloda kullanılıyor: ${rs.map(label).join(', ')}`, rs);
@@ -408,7 +410,7 @@ export function runChecks(rows, options = {}) {
   }
   for (const [c, rs] of byCode) {
     if (rs.length < 2) continue;
-    if (CABLE_SPEC_RE.test(c)) { push('info', 'cable-code', `"${c}" ${rs.length} kabloda: kablo tanımı gibi duruyor, kablo kodu sayılmadı`, rs); continue; }
+    if (CABLE_SPEC_RE.test(c)) { push('info', 'cable-code', `"${c}" ${rs.length} kabloda: kablo tanımına benziyor, kablo kodu sayılmadı`, rs); continue; }
     if (rs.length === 2 && (PAIR_CODE_RE.test(c) || (rs[0].tableId === rs[1].tableId && Math.abs(rs[0].rowIndex - rs[1].rowIndex) === 1
       && ((rs[0].twisted && rs[1].twisted) || rs.some(isShield))))) {
       push('info', 'pair-code', `"${c}" çiftin iki kablosunda: ${rs.map(label).join(', ')}`, rs); continue;
@@ -527,6 +529,7 @@ export function runChecks(rows, options = {}) {
   }
 
   pinCountChecks(rows, options.pinCounts, push);
+  labelChecks(rows, options.drawingLabels, push);
   markOptions(rows, issues, options.optionConns);
   const order = { error: 0, warn: 1, info: 2 };
   return issues.sort((a, b) => order[a.severity] - order[b.severity]);
@@ -648,6 +651,39 @@ function pinCountChecks(rows, pinCounts, push) {
     seen.get(key).rs.push(r);
   }
   for (const { node, n, c, rs } of seen.values()) push('warn', 'pin-over-count', `${node}/${n}: konnektör listesinde ${node} ${c.note || c.max} pinli, ${n}. pin yok`, rs);
+}
+
+// ---------------------------------------------------------------- drawing labels vs pin list
+// drawingLabels: [{ text, x, y }] = connector / splice / ground labels on the drawing (outside the pin tables).
+// A label whose point has no row in the pin list is a warning. When the same CN/S/T number exists in the list with
+// another prefix (drawing H/CN4, list M/CN4), those labels are reported together as one prefix mismatch.
+export const LABEL_RE = /^([A-Z]{1,3}(?:-[A-Z]{1,3})?)\/(CN\d+[A-Z]?|S\d+|T\d+)$/;
+function labelChecks(rows, labels, push) {
+  if (!labels?.length) return;
+  const nodes = new Set();
+  for (const r of rows) for (const a of [r.from, r.to]) { const p = parseAddress(a); if (p.node) nodes.add(p.node.toUpperCase()); }
+  if (!nodes.size) return;
+  const byTail = new Map();
+  for (const n of nodes) { const m = LABEL_RE.exec(n); if (m) { if (!byTail.has(m[2])) byTail.set(m[2], []); byTail.get(m[2]).push(n); } }
+  const seen = new Set(), groups = new Map();
+  for (const l of labels) {
+    const t = s(l.text).toUpperCase(), m = LABEL_RE.exec(t);
+    if (!m || nodes.has(t) || seen.has(t)) continue;
+    seen.add(t);
+    const alt = byTail.get(m[2]) || [];
+    if (alt.length === 1) {
+      const to = alt[0], k = `${m[1]}>${LABEL_RE.exec(to)[1]}`;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push({ label: t, to, x: l.x, y: l.y });
+    } else push('warn', 'label-missing', `Çizimde ${t} etiketi var, pin listesinde bu adres geçmiyor`, [], { at: [l.x, l.y], labels: [t] });
+  }
+  for (const list of groups.values()) {
+    list.sort((a, b) => natural(a.label, b.label));
+    const ex = list.slice(0, 3).map((x) => `${x.label} → ${x.to}`).join(', ');
+    const msg = list.length === 1 ? `Çizimde ${list[0].label} yazıyor, pin listesinde ${list[0].to} olarak geçiyor`
+      : `Çizimde ${list.length} etiket pin listesinden farklı ön ekle yazılmış (${ex}${list.length > 3 ? '…' : ''})`;
+    push('warn', 'label-prefix', msg, [], { at: [list[0].x, list[0].y], labels: list.map((x) => x.label) });
+  }
 }
 
 // ---------------------------------------------------------------- fuse boxes and relay modules

@@ -204,7 +204,7 @@ export function initTrace(ctx) {
     if (!b || !b.pin) return '';
     const far = HARNESS_NAMES[b.far] || b.far;
     const o = (ctx.getDocs?.() || []).find((x) => x !== d && x.rows?.length && harnessOf(x.rows) === b.far);
-    if (!o) return `<div class="trCross muted">${esc(far)} açık değil; açarsanız iz oradan devam eder.</div>`;
+    if (!o) return `<div class="trCross muted">${esc(far)} tesisatı açık değil; açarsanız iz orada devam eder.</div>`;
     if (!crossGraphs.has(o) || crossGraphs.get(o).rows !== o.rows || crossGraphs.get(o).near !== d.rows) crossGraphs.set(o, { rows: o.rows, near: d.rows, g: buildGraph(o.rows), map: bridgeConnMap(d.rows, o.rows, { table: loadBridgeTable(), nearCode: harnessCode(d.fileName), farCode: harnessCode(o.fileName) }) });
     const mate = mateAddress({ ...b, conn: crossGraphs.get(o).map.get(b.conn) || b.conn }), r2 = trace(crossGraphs.get(o).g, mate, { throughGround: st.ground });
     const ends = r2?.found && r2.endpoints.length
@@ -234,7 +234,7 @@ export function initTrace(ctx) {
     const pot = potInfo(d, raw(m, start));
     if (!res?.found) return `<div class="trPanel"><div class="muted">Buraya kablo bağlı değil (boş pin).</div>${crossFor(d, start)}</div>`;
     const startStep = res.steps.find((x) => !x.parent) || { addr: start, kind: 'pin', conn: st.conn, pin: st.pin };
-    const stopped = res.stoppedAt.length ? `<div class="muted" style="margin-top:4px">Şasede durdu (${esc(res.stoppedAt.join(', '))}). Devamı için “Şaseden geç”.</div>` : '';
+    const stopped = res.stoppedAt.length ? `<div class="muted" style="margin-top:4px">Şasede durdu (${esc(res.stoppedAt.join(', '))}). Devamını görmek için “Şaseden geç”i işaretleyin.</div>` : '';
     return `<div class="trPanel">
       <div class="trSum">${nodeHtml(d, startStep, { link: false })} ${pot ? potHtml(pot) : ''}
         <span class="muted">· ${res.endpoints.length} uç, ${res.splices.length} splice, ${res.rows.length} kablo</span>
@@ -278,7 +278,7 @@ export function initTrace(ctx) {
       const sel = st.pin === p;
       const ws = used ? firstWire(res) : [];
       const tr = `<tr data-pin="${esc(p)}" class="${sel ? 'sel' : ''}${used ? '' : ' unused'}"><td class="num"><b>${sel ? '▾' : '▸'} ${esc(p)}</b></td>
-        <td><input class="pinIn" data-pin="${esc(p)}" value="${esc(e?.source === 'box' ? '' : e?.name || '')}" placeholder="${e?.source === 'box' ? esc(e.name) + (used ? '' : ' · boş') : used ? 'pin adı / fonksiyon' : 'boş pin'}" title="${e?.source === 'library' ? 'Firma kütüphanesinden; değiştirirseniz sizin yazdığınız geçerli olur' : 'Yazıp Enter veya başka yere tıklayın'}"${e?.source === 'library' ? ' data-lib="1"' : ''}></td>
+        <td><input class="pinIn" data-pin="${esc(p)}" value="${esc(e?.source === 'box' ? '' : e?.name || '')}" placeholder="${e?.source === 'box' ? esc(e.name) + (used ? '' : ' · boş') : used ? 'pin adı / fonksiyon' : 'boş pin'}" title="${e?.source === 'library' ? 'Firma kütüphanesinden; değiştirirseniz sizin yazdığınız geçerli olur' : 'Yazın, sonra Enter’a basın ya da başka bir yere tıklayın'}"${e?.source === 'library' ? ' data-lib="1"' : ''}></td>
         <td>${used ? (ws.length ? wireHtml(d, ws[0]) + (ws.length > 1 ? ` <span class="muted">+${ws.length - 1}</span>` : '') : '') : '<span class="muted">kablo yok</span>'} ${pot ? potHtml(pot) : ''}</td>
         <td class="trTo">${used ? endpointText(d, res) : ''}</td></tr>`;
       return sel && panel ? tr + `<tr class="trExp"><td colspan="4">${panel}</td></tr>` : tr;
@@ -529,7 +529,7 @@ export function initTrace(ctx) {
         rows += `<tr class="${a.length || b.length ? '' : 'unused'}"><td><b>F${n}</b></td>
           <td><input class="boxIn" data-key="${esc(key(n))}" data-f="device" value="${esc(inf.device || '')}" placeholder="bağlı cihaz"></td>
           <td><select class="boxIn" data-key="${esc(key(n))}" data-f="amp">${FUSE_AMPS.map((v) => `<option value="${v}" ${String(inf.amp || '') === v ? 'selected' : ''}>${v ? v + ' A' : '—'}</option>`).join('')}</select>
-            ${over ? `<span class="pill bad" title="Çıkıştaki en ince kablo ${esc(String(min))} mm²; bu kesite genelde en fazla ${lim} A konur">kablo ince</span>` : ''}</td>
+            ${over ? `<span class="pill bad" title="Çıkıştaki en ince kablo ${esc(String(min))} mm²; FLRY-B tablosuna göre bu kesite en fazla ${lim} A sigorta konur">kablo ince</span>` : ''}</td>
           <td>${endsHtml(d, a)}</td><td>${endsHtml(d, b)}</td></tr>`;
       }
       const cards = [];
@@ -539,10 +539,10 @@ export function initTrace(ctx) {
         const over = Number(inf.amp) > 0 && lim != null && Number(inf.amp) > lim;
         const sw = (ws) => ws.map((w) => swatchHtml(w.color, d.colorLegend)).join('') || '<span class="muted">·</span>';
         const empty = !a.length && !b.length;
-        cards.push(`<button class="boxCard${empty ? ' empty' : ''}${over ? ' warn' : ''}" data-pinsel="${n}${a.length || !b.length ? 'a' : 'b'}" title="${esc(`F${n}${inf.device ? ' · ' + inf.device : ''}${over ? ` · ${inf.amp} A, çıkıştaki kablo için büyük` : ''}`)}">
+        cards.push(`<button class="boxCard${empty ? ' empty' : ''}${over ? ' warn' : ''}" data-pinsel="${n}${a.length || !b.length ? 'a' : 'b'}" title="${esc(`F${n}${inf.device ? ' · ' + inf.device : ''}${over ? ` · ${inf.amp} A, çıkıştaki kablonun kesitine göre büyük` : ''}`)}">
           <span class="bcRow">${sw(a)}</span><b>F${n}</b><span class="bcAmp">${inf.amp ? esc(inf.amp) + ' A' : '—'}</span><span class="bcDev">${esc(inf.device || '')}</span><span class="bcRow">${sw(b)}</span></button>`);
       }
-      const grid = `<div class="boxGrid">${cards.join('')}</div><div class="muted bcLegend">Üstte giriş (a), altta çıkış (b) kabloları · kesikli: boş yuva · turuncu: amper kablo için büyük · tıklayınca pin izleme</div>`;
+      const grid = `<div class="boxGrid">${cards.join('')}</div><div class="muted bcLegend">Üstte giriş (a), altta çıkış (b) kabloları · kesikli: boş yuva · turuncu: amper, kablonun kesitine göre büyük · tıklayınca pin izleme</div>`;
       return `<div class="boxPanel">${grid}<div class="muted">Sigorta kutusu: a giriş (besleme), b çıkış (yük). Cihaz ve amper bu tarayıcıda saklanır; amper, çıkıştaki en ince kabloya göre kontrol edilir.</div>
         <table class="grid"><thead><tr><th>No</th><th>Bağlı cihaz</th><th>Amper</th><th>Giriş (a)</th><th>Çıkış (b)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }

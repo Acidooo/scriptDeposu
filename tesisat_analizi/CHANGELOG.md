@@ -7,6 +7,9 @@ Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklen
 - Pine tıklayınca iz satırın altında açılır: uçtan uca ağaç; splice, şase, sigorta, röle ve tesisat geçişleri etiketli, her noktada açıklama.
 - Gezinme: Liste › konnektör › pin, geri (Alt+←), / ile arama, ↑/↓ ile pin, Esc ile liste. Araçlar tek menüde.
 - Çizimde metin arama (🔍 düğmesi ya da Ctrl+F): sonuç sayısı ve liste (hangi tabloda ya da hangi konnektörün yanında), tıklayınca o yazıya gider; Aa, tam eşleşme, * ? joker; Enter ile sonraki.
+- Yeni kontrol: çizimdeki konnektör/splice/şase etiketi pin listesinde yoksa uyarı; yalnız ön eki farklı olanlar (ör. H/CN4 → M/CN4) tek uyarıda toplanır, tıklayınca çizimde o etikete gider.
+- Türkçe yazılar dil bilgisi açısından düzeltildi; konnektör listesindeki adlar da (ör. "Valf" → "Valfi", "Müşir" → "Müşürü").
+- Türkçe/English düğmesi şimdilik gizlendi; sayfa Türkçe.
 - Arama kutularında × (temizle). Sol önizlemede Sığdır/+/− düğmeleri kaldırıldı. Renk açıklamasındaki çizgiler kalınlaştı.
 
 ## v1.2.2 – 19.12.2026
