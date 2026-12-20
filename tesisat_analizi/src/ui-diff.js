@@ -1,7 +1,7 @@
 // "Revizyon" tab: compare two open harness files (old / new) with diff.js.
 // Wired into ui.js through initDiff(ctx); all DOM for the tab lives here and in index.html (#pane-diff).
-import { fold } from './fold.js?v=v1.7.3';
-import { diffHarness, diffSheets, FIELD_LABEL } from './diff.js?v=v1.7.3';
+import { fold } from './fold.js?v=v1.7.4';
+import { diffHarness, diffSheets, FIELD_LABEL } from './diff.js?v=v1.7.4';
 
 const STATUS_LABEL = { added: 'Eklendi', removed: 'Silindi', changed: 'Değişti', same: 'Aynı' };
 const BY_LABEL = { code: 'kablo kodu ile eşleşti', ends: 'iki ucu ile eşleşti', oneEnd: 'tek ucu ile eşleşti', same: 'aynı kablo' };
@@ -32,8 +32,9 @@ export function initDiff(ctx) {
   const entries = (d) => [...d.changed, ...d.added, ...d.removed, ...(st.show.same ? d.same : [])];
 
   function renderSelects() {
-    const opts = (sel) => docs.map((d, i) => `<option value="${i}" ${d === sel ? 'selected' : ''}>${esc(d.fileName)}</option>`).join('') || '<option>Dosya yok</option>';
-    $('#diffOld').innerHTML = opts(st.old); $('#diffNew').innerHTML = opts(st.neu);
+    // the file chosen on one side is greyed out on the other, so old and new can never be the same file
+    const opts = (sel, other) => docs.map((d, i) => `<option value="${i}" ${d === sel ? 'selected' : ''}${docs.length > 1 && d === other ? ' disabled' : ''}>${esc(d.fileName)}${docs.length > 1 && d === other ? (other === st.old ? ' (eski)' : ' (yeni)') : ''}</option>`).join('') || '<option>Dosya yok</option>';
+    $('#diffOld').innerHTML = opts(st.old, st.neu); $('#diffNew').innerHTML = opts(st.neu, st.old);
     $('#diffOld').disabled = $('#diffNew').disabled = docs.length < 2;
   }
 
@@ -58,7 +59,7 @@ export function initDiff(ctx) {
       badge.textContent = '0'; badge.className = 'badge';
       for (const k of ['added', 'removed', 'changed', 'same']) $(`#dc-${k}`).textContent = '';
       box.innerHTML = `<div class="note info">${docs.length < 2
-        ? 'Karşılaştırmak için iki revizyonu açın (ör. Windchill\'den indirdiğiniz eski ve yeni dosya). Dosyaları birlikte sürükleyebilirsiniz.'
+        ? 'Karşılaştırmak için ikinci dosyayı açın (ör. aynı tesisatın eski ve yeni revizyonu). Dosyaları birlikte sürükleyebilirsiniz.'
         : 'Eski ve yeni için iki farklı dosya seçin.'}</div>`;
       return;
     }
@@ -104,8 +105,8 @@ export function initDiff(ctx) {
     else if (!r) setStatus(e.status === 'removed' ? 'Bu kablo yeni revizyonda yok.' : 'Bu kablo eski revizyonda yok.');
   }
 
-  $('#diffOld').onchange = (e) => { st.old = docs[Number(e.target.value)]; st.focus = null; render(); ctx.updateMarks(); };
-  $('#diffNew').onchange = (e) => { st.neu = docs[Number(e.target.value)]; st.focus = null; render(); ctx.updateMarks(); };
+  $('#diffOld').onchange = (e) => { if (docs[Number(e.target.value)] === st.neu) return render(); st.old = docs[Number(e.target.value)]; st.focus = null; render(); ctx.updateMarks(); };
+  $('#diffNew').onchange = (e) => { if (docs[Number(e.target.value)] === st.old) return render(); st.neu = docs[Number(e.target.value)]; st.focus = null; render(); ctx.updateMarks(); };
   $('#diffSwapBtn').onclick = () => { [st.old, st.neu] = [st.neu, st.old]; st.focus = null; render(); ctx.updateMarks(); };
   $('#diffSearch').oninput = (e) => { st.q = e.target.value.trim(); render(); };
   for (const k of ['added', 'removed', 'changed', 'same']) $(`#dshow-${k}`).onchange = (e) => { st.show[k] = e.target.checked; render(); ctx.updateMarks(); };

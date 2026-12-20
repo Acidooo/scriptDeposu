@@ -2,6 +2,10 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.7.4 – 20.12.2026
+- Revizyon karşılaştırmasında eski ve yeni için aynı dosya seçilemiyor: bir tarafta seçili dosya diğer listede soluk ve "(eski)/(yeni)" etiketli.
+- Tek dosya açıkken "Karşılaştırmak için ikinci dosyayı açın" mesajı.
+
 ## v1.7.3 – 20.12.2026
 - Sayfa ikonu (favicon) eklendi; konsoldaki favicon 404 kalktı.
 - Sitede yedek yokken yedek.enc.json için 404 isteği kalktı (sitede boş bir yer tutucu var).
