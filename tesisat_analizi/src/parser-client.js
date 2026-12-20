@@ -1,5 +1,5 @@
 // Main-thread front end for parser.worker.js. Drop-in for parser.js:
-//   import * as parser from './parser-client.js?v=v1.3.7';
+//   import * as parser from './parser-client.js?v=v1.3.8';
 //   const result = await parser.parseFile(buf, name, { onProgress });   // runs in a worker
 //   await parser.rebuildTable(result, 'T1', columns);                     // async here
 //   await parser.tableFromRegion(result, bbox, columns, title);
@@ -12,7 +12,7 @@
 
 export const COLUMN_KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
 
-const WORKER_URL = new URL('./parser.worker.js?v=v1.3.7', import.meta.url);
+const WORKER_URL = new URL('./parser.worker.js?v=v1.3.8', import.meta.url);
 const MAX_WORKERS = 6;
 
 export function poolSize() {
@@ -51,7 +51,7 @@ function canUseWorkers() {
 }
 
 async function mainThreadParser() {
-  if (!fallback) fallback = await import('./parser.js?v=v1.3.7');
+  if (!fallback) fallback = await import('./parser.js?v=v1.3.8');
   return fallback;
 }
 
