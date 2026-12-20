@@ -3,8 +3,8 @@
 // pdf.js does the heavy PDF parsing in its own Web Worker; this module only converts its output.
 // readPdf(bytes, {onProgress}) -> { drawing, warnings, pages }   (throws a Turkish Error for scanned / empty PDFs)
 
-const PDFJS_URL = new URL('../vendor/pdfjs/pdf.min.js?v=v1.6.0', import.meta.url).href;
-const PDFJS_WORKER_URL = new URL('../vendor/pdfjs/pdf.worker.min.js?v=v1.6.0', import.meta.url).href;
+const PDFJS_URL = new URL('../vendor/pdfjs/pdf.min.js?v=v1.6.1', import.meta.url).href;
+const PDFJS_WORKER_URL = new URL('../vendor/pdfjs/pdf.worker.min.js?v=v1.6.1', import.meta.url).href;
 const MAX_SEGMENTS = 600000;
 const CAP = 0.7; // CAD text height (cap height) ≈ 0.7 × PDF font size
 

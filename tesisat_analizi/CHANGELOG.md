@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.6.1 – 20.12.2026
+- Konnektör listesinden TC önekli satır kaldırıldı (yeni revizyonlarda TC yok).
+
 ## v1.6.0 – 20.12.2026
 - Her sekmenin altında o sekmede kullanılan renk, ton ve ikonların lejantı (yalnız görünenler).
 - Çizim lejantı gösterilene göre değişiyor: tablo çerçeveleri, halka renkleri (hata, uyarı, bilgi, karşılaştırma, arama, iz), Pin izleme noktaları, gösterilen yer.
