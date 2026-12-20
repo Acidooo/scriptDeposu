@@ -1,19 +1,19 @@
 // Page logic: file loading, drawing preview, pin table, column mapping, checks, Excel export.
-import { sniff, ACCEPT } from './formats.js?v=v1.3.12';
-import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.3.12';
-import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.3.12';
-import * as conn from './ui-conn.js?v=v1.3.12';
-import { initDiff } from './ui-diff.js?v=v1.3.12';
-import { initTrace } from './ui-trace.js?v=v1.3.12';
-import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.3.12';
-import { loadBoxInfo, loadOptionConns, isOptionConn, toggleOptionConn } from './boxinfo.js?v=v1.3.12';
-import { loadAmpTable } from './flryb.js?v=v1.3.12';
-import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.3.12';
-import { VERSION, RELEASED } from './version.js?v=v1.3.12';
-import { initBackup } from './ui-backup.js?v=v1.3.12';
-import * as po from './pinout.js?v=v1.3.12';
-import { isEn, setLang, translatePage } from './i18n.js?v=v1.3.12';
-import { rowKind, connIconHtml } from './connectors.js?v=v1.3.12';
+import { sniff, ACCEPT } from './formats.js?v=v1.4.0';
+import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.4.0';
+import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.4.0';
+import * as conn from './ui-conn.js?v=v1.4.0';
+import { initDiff } from './ui-diff.js?v=v1.4.0';
+import { initTrace } from './ui-trace.js?v=v1.4.0';
+import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.4.0';
+import { loadBoxInfo, loadOptionConns, isOptionConn, toggleOptionConn } from './boxinfo.js?v=v1.4.0';
+import { loadAmpTable } from './flryb.js?v=v1.4.0';
+import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.4.0';
+import { VERSION, RELEASED } from './version.js?v=v1.4.0';
+import { initBackup } from './ui-backup.js?v=v1.4.0';
+import * as po from './pinout.js?v=v1.4.0';
+import { isEn, setLang, translatePage } from './i18n.js?v=v1.4.0';
+import { rowKind, connIconHtml } from './connectors.js?v=v1.4.0';
 { const v = document.getElementById('appVersion'); if (v) { v.textContent = VERSION; v.title = `Sürüm ${VERSION} · ${RELEASED}`; } document.title += ` (${VERSION})`; }
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
@@ -29,9 +29,9 @@ const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 // ---------- optional modules (owned by other parts of the project) ----------
 let parser = null, checks = null;
 const modulesReady = (async () => {
-  try { parser = await import('./parser-client.js?v=v1.3.12'); } // runs the reader in Web Workers (one per file)
-  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.3.12'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
-  try { checks = await import('./checks.js?v=v1.3.12'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
+  try { parser = await import('./parser-client.js?v=v1.4.0'); } // runs the reader in Web Workers (one per file)
+  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.4.0'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
+  try { checks = await import('./checks.js?v=v1.4.0'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
   potRules = conn.loadRules(checks?.DEFAULT_COLOR_HINTS);
   exemptTypes = conn.loadExempt(checks?.DEFAULT_EXEMPT_TYPES);
 })();
@@ -239,7 +239,7 @@ async function openFiles(files) {
 // DWG/DXF go to the parser workers; PDF, Excel and CSV are turned into the same drawing shape here and
 // then run through the same table detection (parser.js analyzeDrawing).
 let localParserP = null;
-const localParser = () => (localParserP ||= import('./parser.js?v=v1.3.12'));
+const localParser = () => (localParserP ||= import('./parser.js?v=v1.4.0'));
 async function readByKind(info, buf, name, job) {
   const onProgress = (m) => { job.msg = m; renderJobs(); };
   if (info.kind === 'dwg' || info.kind === 'dxf') {
@@ -253,11 +253,11 @@ async function readByKind(info, buf, name, job) {
   const p = await localParser();
   let r;
   if (info.kind === 'pdf') {
-    const { readPdf } = await import('./pdf-reader.js?v=v1.3.12');
+    const { readPdf } = await import('./pdf-reader.js?v=v1.4.0');
     r = await readPdf(new Uint8Array(buf), { onProgress });
   } else {
     onProgress('Tablo okunuyor…');
-    const { readTableFile } = await import('./table-import.js?v=v1.3.12');
+    const { readTableFile } = await import('./table-import.js?v=v1.4.0');
     r = await readTableFile(new Uint8Array(buf), info.kind, name);
   }
   onProgress('Tablolar aranıyor…');
@@ -275,7 +275,7 @@ $('#clearCacheBtn').onclick = async () => {
   try { await parser?.clearCache?.(); setStatus('Önbellek temizlendi. Dosyalar bir sonraki açılışta yeniden okunacak.'); }
   catch (e) { setStatus('Önbellek temizlenemedi: ' + (e.message || e), true); }
 };
-$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.3.12'); addDoc('ornek-veri.dxf', mockResult()); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
+$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.4.0'); addDoc('ornek-veri.dxf', mockResult()); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
 
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragDepth++; document.body.classList.add('dragover'); } });
@@ -315,7 +315,7 @@ class Preview {
     this.worker = null;
     try {
       if (canvas.transferControlToOffscreen && typeof Worker !== 'undefined') {
-        const w = new Worker(new URL('./preview-worker.js?v=v1.3.12', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('./preview-worker.js?v=v1.4.0', import.meta.url), { type: 'module' });
         const off = canvas.transferControlToOffscreen();
         w.postMessage({ type: 'init', canvas: off }, [off]);
         w.onerror = (e) => console.error('Önizleme çalışanı hata verdi', e);
@@ -529,12 +529,58 @@ function selectTable(id, zoom = false) {
 })();
 
 // ---------- tabs ----------
+// ---------- page history (Geri / Alt+←): tab, Pin izleme connector and pin, selected issue ----------
+const navStack = [];
+let navRestoring = false;
+const activeTab = () => document.querySelector('.tabs button.active, #compareBtn.active')?.dataset.tab || 'pins';
+function pushNav() {
+  if (navRestoring || !cur) return;
+  const t = traceUI?.state?.() || {};
+  const top = navStack[navStack.length - 1], now = { tab: activeTab(), conn: t.conn, pin: t.pin, issueFocus: view.issueFocus };
+  if (top && top.tab === now.tab && top.conn === now.conn && top.pin === now.pin && top.issueFocus === now.issueFocus) return;
+  navStack.push(now);
+  if (navStack.length > 60) navStack.shift();
+  updateBackBtn();
+}
+function updateBackBtn() { const b = $('#navBack'); if (b) b.disabled = !navStack.length; }
+// after a jump into Pin izleme, Geri first undoes the steps taken inside that tab, then the jump itself
+function markJump() { const top = navStack[navStack.length - 1]; if (top) top.traceH = traceUI?.state?.().h ?? 0; }
+function jumpToAddr(addr) { pushNav(); traceUI?.open(addr); markJump(); }
+function navBack() {
+  const top = navStack[navStack.length - 1];
+  if (activeTab() === 'trace' && (traceUI?.state?.().h ?? 0) > (top?.traceH ?? -1) && traceUI?.back?.()) return;
+  const s = navStack.pop();
+  updateBackBtn();
+  if (!s) return;
+  navRestoring = true;
+  try {
+    view.issueFocus = s.issueFocus || null;
+    showTab(s.tab);
+    if (s.tab === 'trace' && s.conn) traceUI?.open(s.pin ? `${s.conn}/${s.pin}` : s.conn);
+    renderIssues(); renderPins(); updateMarks();
+  } finally { navRestoring = false; }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.altKey && e.key === 'ArrowLeft' && !document.querySelector('dialog[open]')) { e.preventDefault(); navBack(); }
+});
+// any address on the page opens in Pin izleme
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('.go-addr');
+  if (!b || !cur) return;
+  e.preventDefault(); e.stopPropagation();
+  jumpToAddr(b.dataset.addr);
+}, true);
+
 function showTab(name) {
+  const jump = name !== activeTab() && !navRestoring;
+  if (jump) pushNav();
   document.querySelectorAll('.tabs button, #compareBtn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${name}`));
   diffUI?.onTab(name); traceUI?.onTab(name); updateMarks();
+  if (jump) markJump();
 }
-document.querySelectorAll('.tabs button, #compareBtn').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+document.querySelectorAll('.tabs button[data-tab], #compareBtn').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+$('#navBack').onclick = navBack;
 
 // ---------- rendering ----------
 // connector part of an address ("M/CN12/1" -> "M/CN12") and its description
@@ -598,11 +644,25 @@ function renderTableFilter() {
   sel.innerHTML = '<option value="">Tüm tablolar</option>' + ts.map((t) => `<option value="${esc(t.id)}" ${String(t.id) === view.tableId ? 'selected' : ''}>${esc(t.title)}</option>`).join('');
 }
 
+// what you read first comes first: the two ends, the wire, its voltage and the problem; where it sits in the drawing last
 const PIN_COLS = [
-  { key: 'table', label: 'Tablo' }, { key: 'rowIndex', label: '#' },
-  ...KEYS.map((k) => ({ key: k, label: KEY_LABEL[k] })), { key: 'potential', label: 'Gerilim' },
-  { key: 'twisted', label: 'Twisted' }, { key: 'note', label: 'Not' }, { key: 'issue', label: 'Sorun' },
+  { key: 'from', label: KEY_LABEL.from }, { key: 'to', label: KEY_LABEL.to }, { key: 'color', label: KEY_LABEL.color },
+  { key: 'size', label: KEY_LABEL.size }, { key: 'code', label: KEY_LABEL.code }, { key: 'potential', label: 'Gerilim' },
+  { key: 'issue', label: 'Sorun' }, { key: 'table', label: 'Tablo' }, { key: 'rowIndex', label: '#' },
+  { key: 'type', label: KEY_LABEL.type }, { key: 'twisted', label: 'Twisted' }, { key: 'note', label: 'Not' },
 ];
+// a connector or pin address that opens it in Pin izleme (one handler for the whole page)
+function addrLink(a, label = a) {
+  const t = String(a ?? '').trim();
+  return t ? `<button class="link go-addr" data-addr="${esc(t)}" title="Pin izlemede aç">${esc(label)}</button>` : '';
+}
+const ADDR_IN_TEXT = /\b[A-Z]{1,3}(?:-[A-Z]{1,3})?\/(?:CN\d+[A-Z]?|S\d+|T\d+|F[A-H]|R[A-H])(?:\/[\w.]+)*/g;
+// a message with every address in it made clickable
+function linkAddrs(text) {
+  const t = String(text ?? ''); let out = '', last = 0;
+  for (const m of t.matchAll(ADDR_IN_TEXT)) { out += esc(t.slice(last, m.index)) + addrLink(m[0]); last = m.index + m[0].length; }
+  return out + esc(t.slice(last));
+}
 
 function visibleRows() {
   const d = cur;
@@ -633,7 +693,7 @@ function visibleRows() {
 }
 
 // Virtual list: only the rows in view (plus a margin) are in the page, so thousands of rows scroll smoothly.
-const ROW_H = 22;
+const ROW_H = 26;
 let pinList = [];
 let pinTitles = new Map();
 let lastPinSig = '';
@@ -652,7 +712,7 @@ function renderPins() {
   $('#pinFoot').textContent = `${pinList.length} / ${d.rows.length} satır`;
   $('#issueChip').innerHTML = view.issueFocus ? `<span class="chip">${view.issueFocus.pseudo ? 'Seçili' : 'Seçili sorun'}: ${esc(trim(view.issueFocus.message, 40))}<button title="Kaldır">×</button></span>` : '';
 }
-const PIN_W = { table: 120, rowIndex: 46, from: 130, to: 130, color: 64, size: 74, type: 84, code: 92, potential: 104, twisted: 64, note: 110, issue: 320 };
+const PIN_W = { table: 90, rowIndex: 40, from: 190, to: 190, color: 64, size: 74, type: 84, code: 80, potential: 96, twisted: 64, note: 110, issue: 260 };
 let lastWindow = '';
 function renderPinWindow(force = false) {
   const sc = $('#pinScroll');
@@ -661,24 +721,32 @@ function renderPinWindow(force = false) {
   const d = cur;
   const n = pinList.length;
   const vh = sc.clientHeight || 800;
-  const start = Math.max(0, Math.floor(sc.scrollTop / ROW_H) - 20);
+  let start = Math.max(0, Math.floor(sc.scrollTop / ROW_H) - 20);
+  start -= start % 2; // with the spacer row always first, row i keeps the same stripe while scrolling
   const end = Math.min(n, Math.ceil((sc.scrollTop + vh) / ROW_H) + 20);
   const key = `${start}:${end}:${n}`;
   if (!force && key === lastWindow) return;
   lastWindow = key;
-  let html = start ? `<tr class="spacer" style="height:${start * ROW_H}px"><td colspan="${PIN_COLS.length}"></td></tr>` : '';
+  let html = `<tr class="spacer" style="height:${start * ROW_H}px"><td colspan="${PIN_COLS.length}"></td></tr>`;
   for (let i = start; i < end; i++) {
     const r = pinList[i];
     const k = rowKey(r);
     const is = d.issueIndex.get(k);
     const cls = [is ? ({ error: 'err', warn: 'warn', info: 'info' }[is.severity] || 'warn') : '', view.selRow === k ? 'sel' : ''].join(' ');
-    html += `<tr class="${cls}" data-i="${i}"><td>${esc(pinTitles.get(String(r.tableId)))}</td><td>${esc(r.rowIndex)}</td>` +
-      KEYS.map((key) => {
-        const dsc = key === 'from' || key === 'to' ? descOfAddr(d, r[key]) : '';
-        const sw = key === 'color' ? swatchHtml(r.color, d.colorLegend) : '';
-        return `<td title="${esc(r[key])}${dsc ? esc(' — ' + dsc) : ''}">${sw}${esc(r[key])}${dsc ? '<span class="desc-dot"></span>' : ''}</td>`;
-      }).join('') + potCell(d.pot.byRow.get(k)) +
-      `<td>${r.twisted ? (r.twistPair ? `Evet · ${esc(r.twistPair)}` : 'Evet') : ''}</td><td title="${esc(r.note)}">${esc(r.note)}</td><td title="${esc(is?.messages.join('\n'))}">${is ? `<span class="sevdot ${is.severity}"></span>${esc(is.messages[0])}${is.messages.length > 1 ? ` (+${is.messages.length - 1})` : ''}` : ''}</td></tr>`;
+    const cell = (key) => {
+      if (key === 'from' || key === 'to') {
+        const dsc = descOfAddr(d, r[key]);
+        return `<td title="${esc(r[key])}${dsc ? esc(' — ' + dsc) : ''}">${addrLink(r[key])}${dsc ? ` <span class="addrDesc">${esc(dsc)}</span>` : ''}</td>`;
+      }
+      if (key === 'color') return `<td title="${esc(r.color)}">${swatchHtml(r.color, d.colorLegend)}${esc(r.color)}</td>`;
+      if (key === 'potential') return potCell(d.pot.byRow.get(k));
+      if (key === 'issue') return `<td title="${esc(is?.messages.join('\n'))}">${is ? `<span class="sevdot ${is.severity}"></span>${esc(is.messages[0])}${is.messages.length > 1 ? ` (+${is.messages.length - 1})` : ''}` : ''}</td>`;
+      if (key === 'table') return `<td>${esc(pinTitles.get(String(r.tableId)))}</td>`;
+      if (key === 'rowIndex') return `<td class="num">${esc(r.rowIndex)}</td>`;
+      if (key === 'twisted') return `<td>${r.twisted ? (r.twistPair ? `Evet · ${esc(r.twistPair)}` : 'Evet') : ''}</td>`;
+      return `<td title="${esc(r[key])}">${esc(r[key])}</td>`;
+    };
+    html += `<tr class="${cls}" data-i="${i}">` + PIN_COLS.map((c) => cell(c.key)).join('') + '</tr>';
   }
   if (end < n) html += `<tr class="spacer" style="height:${(n - end) * ROW_H}px"><td colspan="${PIN_COLS.length}"></td></tr>`;
   tbody.innerHTML = html;
@@ -778,23 +846,51 @@ function renderIssues() {
   const list = d.issues.filter((i) => shownSev(i.severity) && (!view.rule || i.rule === view.rule));
   const order = list.slice().sort((a, b) => (SEV_RANK[a.severity] ?? 1) - (SEV_RANK[b.severity] ?? 1));
   const MAX = 1000;
-  box.innerHTML = order.slice(0, MAX).map((i) => {
+  const item = (i) => {
     const n = d.issues.indexOf(i);
-    return `<div class="issue ${view.issueFocus === i ? 'sel' : ''}" data-n="${n}"><span class="sevdot ${i.severity}"></span>${esc(i.message)}
-      <div class="rule">${{ error: 'Hata', info: 'Bilgi' }[i.severity] || 'Uyarı'}${i.rule ? ' · ' + esc(ruleLabel(i.rule)) : ''} · ${(i.rowRefs || []).length} satır</div>${view.issueFocus === i && i.detail ? issueDetail(d, i.detail) : ''}</div>`;
+    const first = (String(i.message).match(ADDR_IN_TEXT) || [])[0] || i.detail?.addr || '';
+    return `<div class="issue ${view.issueFocus === i ? 'sel' : ''}" data-n="${n}"><div class="issueMain"><span class="sevdot ${i.severity}"></span><span>${linkAddrs(i.message)}</span></div>
+      <div class="issueFoot"><span class="rule">${(i.rowRefs || []).length} satır</span><span class="spacer"></span>
+        <button class="mini" data-act="show" title="Çizimde göster">Çizimde</button><button class="mini" data-act="rows" title="Pin listesinde bu satırları göster">Satırlar</button>${first ? `<button class="mini" data-act="trace" data-addr="${esc(first)}" title="${esc(first)} Pin izlemede">Pin izleme</button>` : ''}</div>
+      ${view.issueFocus === i && i.detail ? issueDetail(d, i.detail) : ''}</div>`;
+  };
+  // one group per rule, errors first; a rule that hits most rows of one table points at that table's columns
+  const groups = new Map();
+  for (const i of order.slice(0, MAX)) { const k = i.rule || '-'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); }
+  view.groupOpen ||= {};
+  box.innerHTML = [...groups].map(([rule, its]) => {
+    const sev = its[0].severity;
+    const open = view.groupOpen[rule] ?? (sev === 'error' || groups.size === 1 || its.includes(view.issueFocus));
+    const byTable = new Map();
+    for (const i of its) for (const r of i.rowRefs || []) byTable.set(String(r.tableId), (byTable.get(String(r.tableId)) || 0) + 1);
+    const [tid, cnt] = [...byTable].sort((a, b) => b[1] - a[1])[0] || [];
+    const t = tid != null && d.tables.find((x) => String(x.id) === tid);
+    const hint = its.length >= 10 && t && cnt >= its.length * 0.6 && /kesit|renk|tip|color|size|type/i.test(rule + ' ' + ruleLabel(rule))
+      ? `<span class="igHint">${esc(t.title)}: sütunlar karışmış olabilir <button class="mini" data-map="${esc(tid)}">Sütunları eşle</button></span>` : '';
+    return `<details class="igroup" data-rule="${esc(rule)}" ${open ? 'open' : ''}><summary><span class="sevdot ${sev}"></span><b>${esc(rule === '-' ? 'Diğer' : ruleLabel(rule))}</b><span class="badge">${its.length}</span>${hint}</summary>${its.map(item).join('')}</details>`;
   }).join('') + (order.length > MAX ? `<div class="note">İlk ${MAX} sorun gösteriliyor (${order.length}). Kural seçerek daraltın.</div>` : '')
     || '<div class="note info">Filtreye uyan sorun yok.</div>';
 }
+$('#issueList').addEventListener('toggle', (e) => { const g = e.target.closest?.('.igroup'); if (g) (view.groupOpen ||= {})[g.dataset.rule] = g.open; }, true);
 // one pin's wires (fuse box / relay module pins): role, code, colour, size, other end, and a link to the pin trace
 function issueDetail(d, x) {
-  const rows = x.wires.map((w) => `<tr><td>${esc(w.code || '—')}</td><td>${swatchHtml(w.color, d.colorLegend)} ${esc(w.color)}</td><td>${esc(w.size)}</td><td>${esc(w.other)}</td></tr>`).join('');
+  const rows = x.wires.map((w) => `<tr><td>${esc(w.code || '—')}</td><td>${swatchHtml(w.color, d.colorLegend)} ${esc(w.color)}</td><td>${esc(w.size)}</td><td>${addrLink(w.other)}</td></tr>`).join('');
   return `<div class="issueDetail"><div><b>${esc(x.addr)}</b>${x.role ? ' · ' + esc(x.role) : ''} <button class="mini" data-trace="${esc(x.addr)}">Pin izlemede aç</button></div>
     <table class="grid"><thead><tr><th>Kod</th><th>Renk</th><th>Kesit</th><th>Karşı uç</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 $('#ruleFilter').onchange = (e) => { view.rule = e.target.value; renderIssues(); };
 $('#issueList').addEventListener('click', (e) => {
   const tb = e.target.closest('[data-trace]');
-  if (tb) { traceUI?.open(tb.dataset.trace); return; }
+  if (tb) { jumpToAddr(tb.dataset.trace); return; }
+  const mb = e.target.closest('[data-map]');
+  if (mb) { e.preventDefault(); openMapping(mb.dataset.map); return; }
+  const ab = e.target.closest('[data-act]');
+  if (ab && e.target.closest('.issue')) {
+    const is = cur.issues[Number(e.target.closest('.issue').dataset.n)];
+    if (ab.dataset.act === 'trace') { jumpToAddr(ab.dataset.addr); return; }
+    if (ab.dataset.act === 'rows') { view.issueFocus = is; renderIssues(); renderPins(); updateMarks(); showTab('pins'); return; }
+    view.issueFocus = null; // 'show': select it and show it in the drawing, as a click on the row does
+  }
   if (e.target.closest('.issueDetail')) return;
   const el = e.target.closest('.issue');
   if (!el) return;
@@ -1315,7 +1411,7 @@ function buildXlsxOffThread(doc) {
     extraSheets: [...(diffUI?.sheetsFor(doc) || []), ...(traceUI?.sheetsFor(doc) || [])],
   };
   try {
-    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.3.12', import.meta.url), { type: 'module' });
+    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.4.0', import.meta.url), { type: 'module' });
   } catch (e) { exportWorker = null; }
   if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(localPayload(payload))));
   return new Promise((resolve, reject) => {

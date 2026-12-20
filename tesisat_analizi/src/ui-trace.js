@@ -1,14 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.12';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml } from './connectors.js?v=v1.3.12';
-import * as po from './pinout.js?v=v1.3.12';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.12';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.12';
-import { readCells } from './table-import.js?v=v1.3.12';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.12';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.12';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.4.0';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml } from './connectors.js?v=v1.4.0';
+import * as po from './pinout.js?v=v1.4.0';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.4.0';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.4.0';
+import { readCells } from './table-import.js?v=v1.4.0';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.4.0';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.4.0';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -604,7 +604,6 @@ export function initTrace(ctx) {
   document.addEventListener('keydown', (e) => {
     if (!st.active) return;
     const inField = e.target.closest?.('input, textarea, select, [contenteditable]');
-    if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goBack(); return; }
     if (inField || document.querySelector('dialog[open]')) return;
     if (e.key === '/') { e.preventDefault(); $('#trSearch').focus(); $('#trSearch').select(); }
     else if (e.key === 'Escape' && st.conn) toList();
@@ -746,6 +745,10 @@ export function initTrace(ctx) {
 
   return {
     open,
+    /** where the tab stands (for the page's Geri) */
+    state: () => ({ conn: st.conn, pin: st.pin, h: st.hist.length }),
+    /** one step back inside the tab, when it has its own history; false when it has none */
+    back() { if (!st.active || !st.hist.length) return false; goBack(); return true; },
     onTab(name) { st.active = name === 'trace'; if (st.active) render(); applyPreview(); },
     onDocsChanged() { syncDoc(); st.memo = null; if (st.active) { if (st.conn) selectConn(st.conn, st.pin); else render(); } applyPreview(); },
     /** Marks for the preview while this tab shows a traced pin: the wire-list rows on its path. */

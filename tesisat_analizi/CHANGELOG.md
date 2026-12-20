@@ -2,6 +2,13 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.4.0 – 20.12.2026
+- Adresler her yerde tıklanabilir: Pin listesi, Hatalar mesajları ve sorun ayrıntısı; tıklayınca Pin izlemede açılıyor.
+- Hatalar kurala göre gruplu (hatalar açık, uyarılar kapalı başlıyor); her satırda "Çizimde / Satırlar / Pin izleme" düğmeleri. Bir kural tek tabloda yoğunlaşıyorsa "sütunlar karışmış olabilir" notu ve "Sütunları eşle" düğmesi çıkıyor.
+- Sekme çubuğunda "‹ Geri" düğmesi ve Alt+←: bir önceki görünüme (sekme, konnektör, pin, seçili sorun) dönüyor.
+- Pin listesi sütun sırası: adresler, renk, kesit, kod, gerilim ve sorun önde; konnektör açıklaması adresin yanında.
+- Ortak tasarım ölçüleri: boşluklar, yazı boyları (10 px yazılar 11 px oldu), 26 px satır yüksekliği, açık zebra çizgili tablolar.
+
 ## v1.3.12 – 20.12.2026
 - Bütün tabloların sütun başlıkları ortalandı.
 
