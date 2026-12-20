@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.6.6 – 20.12.2026
+- C/CN19 Cam Fıskiye Motoru (Yan) de opsiyon olarak işaretlendi.
+
 ## v1.6.5 – 20.12.2026
 - Opsiyon bilgisi firma konnektör listesinden geliyor (Smartlink, ÇST anahtarı); Konnektörler'deki "opsiyon" düğmesi kaldırıldı.
 
