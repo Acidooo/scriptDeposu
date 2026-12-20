@@ -92,6 +92,7 @@
   table.grid tr.err td { background: var(--err-bg); }
   table.grid tr.warn td { background: var(--warn-bg); }
   /* connector lists: splice, fuse box and relay module rows each get a light tint (see through, so they read on any background) */
+  .descBtns { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 3px; white-space: nowrap; }
   .kIcon { display: inline-block; min-width: 14px; text-align: center; margin-right: 4px; padding: 0 3px; border-radius: 4px; font-weight: 700; font-size: 11px; line-height: 16px; }
   .kIcon.k-bridge { background: #d6e4ff; color: #0040c0; }
   .kIcon.k-splice { background: rgba(140, 90, 220, 0.22); color: #5b2bb0; }
@@ -418,6 +419,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.3.10"></script>
+<script type="module" src="./src/ui.js?v=v1.3.11"></script>
 </body>
 </html>

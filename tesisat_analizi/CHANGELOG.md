@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.3.11 – 20.12.2026
+- Konnektörler listesinde "düzenle / pinler / opsiyon" düğmeleri her satırda açıklamanın altında, yan yana duruyor.
+
 ## v1.3.10 – 20.12.2026
 - Splice (◆), sigorta kutusu (▬) ve röle modülü (▣) de listelerde ve Pin izleme başlığında kendi renginde ikonla gösteriliyor.
 
