@@ -36,8 +36,8 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
-import { boxPinRole } from './connectors.js?v=v1.6.7';
-import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.6.7';
+import { boxPinRole } from './connectors.js?v=v1.7.0';
+import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.7.0';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
@@ -52,6 +52,7 @@ export const RULES = {
   'bridge-mismatch': 'Ara konnektörde iki tarafın rengi/kesiti farklı',
   'bridge-diff': 'Ara konnektörde kablo kodu değişiyor (bilgi)',
   'bridge-potential': 'Ara konnektörde iki tarafın voltajı farklı',
+  'pin-role-voltage': 'Kablonun voltajı pinin işleviyle uyuşmuyor (pinout)',
   'duplicate-code': 'Aynı kablo kodu birden fazla satırda',
   'shared-code': 'Aynı kod tek hatta birden fazla kabloda (sinyal adı olabilir)',
   'missing-address': 'Adres eksik',

@@ -1,8 +1,8 @@
 // "Yedek" dialog: download an encrypted backup of all edits, open one (from the site's data/ folder or a file),
 // and merge it into this browser after the user picks what to take. Uses the pinout library's key pair:
 // sealing needs only the public key; opening needs the password (or the key remembered on this device).
-import * as bk from './backup.js?v=v1.6.7';
-import * as po from './pinout.js?v=v1.6.7';
+import * as bk from './backup.js?v=v1.7.0';
+import * as po from './pinout.js?v=v1.7.0';
 
 const DATA_BASE = 'data/';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

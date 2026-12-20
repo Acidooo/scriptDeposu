@@ -2,6 +2,10 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.7.0 – 20.12.2026
+- MCU ve TCU (Bosch Rexroth BODAS RC27-18/40) A ve K konnektörlerinin pin işlevleri firma kütüphanesinde (12V, GND, kontak, sensör beslemeleri, girişler, çıkışlar, CAN).
+- Yeni kontrol: pinin işlevi (GND, 12V, kontak, 5V/10V sensör beslemesi) kablosunun voltajıyla uyuşmuyorsa uyarı.
+
 ## v1.6.7 – 20.12.2026
 - Aramalar Türkçe harflerden bağımsız: "sile" SILECEK'i, "şase" SASE'yi, "konnektör" KONNEKTOR'u buluyor (ı/i, ş/s, ğ/g, ç/c, ö/o, ü/u aynı).
 
