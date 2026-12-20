@@ -2,10 +2,12 @@
 // Wires join their two ends; a splice (M/S12) and a pin with several wires pass the path on;
 // a chassis point (M/T200) ends the path unless throughGround is set, because every ground wire meets there.
 // No DOM, no imports beyond connectors.js, so it runs in a worker or in Node.
-import { parseAddress } from './connectors.js?v=v1.4.1';
+import { parseAddress } from './connectors.js?v=v1.4.2';
 
 const s = (v) => (v == null ? '' : String(v).trim());
-export const addrKey = (a) => s(a).replace(/\s+/g, '').toLocaleUpperCase('tr-TR');
+// "C/CN12-3" (dash gives the pin) is the same pin as "C/CN12/3".
+const DASH_PIN_KEY = /\/((?:CN|X)[A-Z]{0,2}\d+[A-Z]?)-([A-Z0-9]{1,4})$/i;
+export const addrKey = (a) => s(a).replace(/\s+/g, '').replace(DASH_PIN_KEY, '/$1/$2').toLocaleUpperCase('tr-TR');
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 
 /** Kind of one address: 'pin' (connector pin), 'splice', 'ground', 'connector' (connector without a pin), 'other'. */

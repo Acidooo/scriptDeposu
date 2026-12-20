@@ -1,7 +1,7 @@
 // Paints the drawing preview on an OffscreenCanvas, off the page's main thread.
 // While the user zooms or pans (view.interactive), a heavy drawing is shown as a scaled copy of the last
 // full frame, and painted in full once the movement pauses, so the wheel stays smooth on large drawings.
-import { paint } from './draw.js?v=v1.4.1';
+import { paint } from './draw.js?v=v1.4.2';
 
 let canvas = null, ctx = null, scene = null, view = null, pending = false;
 let snap = null, snapView = null, lastPaintMs = 0, idleTimer = 0, snapping = false;

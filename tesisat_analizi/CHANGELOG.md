@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.4.2 – 20.12.2026
+- Tireli pin adresleri (CN12-3 = pin 3) Pin izlemede ve konnektör sayfasında kablosuyla görünüyor.
+
 ## v1.4.1 – 20.12.2026
 - Programın ve sayfanın adı "Harness Explorer" oldu (adres aynı).
 
