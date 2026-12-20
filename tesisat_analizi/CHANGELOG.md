@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.7.2 – 20.12.2026
+- Her tesisatın açılma bilgisi (süre, önbellekten mi, saat) kendisiyle saklanıyor; tesisat değişince onunki görünüyor.
+
 ## v1.7.1 – 20.12.2026
 - Pin işlevi her yerde: pin listesinde adresin yanında, Hatalar'da, Konnektörler pin kutucuğunda, çizimde adresin üzerine gelince ve Excel'de (iki yeni sütun).
 
