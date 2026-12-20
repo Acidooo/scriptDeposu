@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.7.5 – 20.12.2026
+- Açılış kutusu sadeleşti: başlık, tek satır, iki düğme, en altta küçük önbellek notu.
+- DWG sürümleri, R2000 önerisi ve birden fazla tesisat bilgisi "?" yardımına taşındı.
+- Sağdaki boş durum kutuları aynı dilde; Pin izlemeye de "Örnek veriyle dene" düğmesi eklendi.
+
 ## v1.7.4 – 20.12.2026
 - Revizyon karşılaştırmasında eski ve yeni için aynı dosya seçilemiyor: bir tarafta seçili dosya diğer listede soluk ve "(eski)/(yeni)" etiketli.
 - Tek dosya açıkken "Karşılaştırmak için ikinci dosyayı açın" mesajı.

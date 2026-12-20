@@ -1,15 +1,15 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { fold } from './fold.js?v=v1.7.4';
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.7.4';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml } from './connectors.js?v=v1.7.4';
-import * as po from './pinout.js?v=v1.7.4';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.7.4';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.7.4';
-import { readCells } from './table-import.js?v=v1.7.4';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.7.4';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.7.4';
+import { fold } from './fold.js?v=v1.7.5';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.7.5';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml } from './connectors.js?v=v1.7.5';
+import * as po from './pinout.js?v=v1.7.5';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.7.5';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.7.5';
+import { readCells } from './table-import.js?v=v1.7.5';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.7.5';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.7.5';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -107,7 +107,7 @@ export function initTrace(ctx) {
     const d = getCur();
     syncDoc();
     renderLibNote();
-    if (!d) { box.innerHTML = '<div class="emptyState"><b>Henüz açık dosya yok</b><span>Bir çizim açınca konnektörleri ve her pinin gittiği yeri burada izleyebilirsiniz.</span></div>'; return; }
+    if (!d) { box.innerHTML = '<div class="emptyState"><b>Henüz açık dosya yok</b><span>Pin izleme için tesisat dosyasını soldaki alana sürükleyin.</span><button class="mini" data-act="sample">Örnek veriyle dene</button></div>'; return; }
     const m = data();
     // datalist: every connector with its description
     const ids = [...m.conns.keys()].filter((id) => id.includes("/")).sort(natural); // a word like KOAKSIYEL in an address column is not a connector

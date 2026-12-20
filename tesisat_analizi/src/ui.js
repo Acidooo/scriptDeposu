@@ -1,21 +1,21 @@
 // Page logic: file loading, drawing preview, pin table, column mapping, checks, Excel export.
-import { sniff, ACCEPT } from './formats.js?v=v1.7.4';
-import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.7.4';
-import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.7.4';
-import * as conn from './ui-conn.js?v=v1.7.4';
-import { initDiff } from './ui-diff.js?v=v1.7.4';
-import { initTrace } from './ui-trace.js?v=v1.7.4';
-import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.7.4';
-import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.7.4';
-import { loadAmpTable } from './flryb.js?v=v1.7.4';
-import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.7.4';
-import { VERSION, RELEASED } from './version.js?v=v1.7.4';
-import { initBackup } from './ui-backup.js?v=v1.7.4';
-import * as po from './pinout.js?v=v1.7.4';
-import { isEn, setLang, translatePage } from './i18n.js?v=v1.7.4';
-import { rowKind, connIconHtml, isBridgeConn, parseAddress } from './connectors.js?v=v1.7.4';
-import { initLegends, drawLegendHtml } from './legend.js?v=v1.7.4';
-import { fold, foldKeepCase } from './fold.js?v=v1.7.4';
+import { sniff, ACCEPT } from './formats.js?v=v1.7.5';
+import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.7.5';
+import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.7.5';
+import * as conn from './ui-conn.js?v=v1.7.5';
+import { initDiff } from './ui-diff.js?v=v1.7.5';
+import { initTrace } from './ui-trace.js?v=v1.7.5';
+import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.7.5';
+import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.7.5';
+import { loadAmpTable } from './flryb.js?v=v1.7.5';
+import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.7.5';
+import { VERSION, RELEASED } from './version.js?v=v1.7.5';
+import { initBackup } from './ui-backup.js?v=v1.7.5';
+import * as po from './pinout.js?v=v1.7.5';
+import { isEn, setLang, translatePage } from './i18n.js?v=v1.7.5';
+import { rowKind, connIconHtml, isBridgeConn, parseAddress } from './connectors.js?v=v1.7.5';
+import { initLegends, drawLegendHtml } from './legend.js?v=v1.7.5';
+import { fold, foldKeepCase } from './fold.js?v=v1.7.5';
 { const v = document.getElementById('appVersion'); if (v) { v.textContent = VERSION; v.title = `Sürüm ${VERSION} · ${RELEASED}`; } document.title += ` (${VERSION})`; }
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
@@ -31,9 +31,9 @@ const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 // ---------- optional modules (owned by other parts of the project) ----------
 let parser = null, checks = null;
 const modulesReady = (async () => {
-  try { parser = await import('./parser-client.js?v=v1.7.4'); } // runs the reader in Web Workers (one per file)
-  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.7.4'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
-  try { checks = await import('./checks.js?v=v1.7.4'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
+  try { parser = await import('./parser-client.js?v=v1.7.5'); } // runs the reader in Web Workers (one per file)
+  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.7.5'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
+  try { checks = await import('./checks.js?v=v1.7.5'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
   potRules = conn.loadRules(checks?.DEFAULT_COLOR_HINTS);
   exemptTypes = conn.loadExempt(checks?.DEFAULT_EXEMPT_TYPES);
 })();
@@ -282,7 +282,7 @@ async function openFiles(files) {
 // DWG/DXF go to the parser workers; PDF, Excel and CSV are turned into the same drawing shape here and
 // then run through the same table detection (parser.js analyzeDrawing).
 let localParserP = null;
-const localParser = () => (localParserP ||= import('./parser.js?v=v1.7.4'));
+const localParser = () => (localParserP ||= import('./parser.js?v=v1.7.5'));
 async function readByKind(info, buf, name, job) {
   const onProgress = (m) => { job.msg = m; renderJobs(); };
   if (info.kind === 'dwg' || info.kind === 'dxf') {
@@ -296,11 +296,11 @@ async function readByKind(info, buf, name, job) {
   const p = await localParser();
   let r;
   if (info.kind === 'pdf') {
-    const { readPdf } = await import('./pdf-reader.js?v=v1.7.4');
+    const { readPdf } = await import('./pdf-reader.js?v=v1.7.5');
     r = await readPdf(new Uint8Array(buf), { onProgress });
   } else {
     onProgress('Tablo okunuyor…');
-    const { readTableFile } = await import('./table-import.js?v=v1.7.4');
+    const { readTableFile } = await import('./table-import.js?v=v1.7.5');
     r = await readTableFile(new Uint8Array(buf), info.kind, name);
   }
   onProgress('Tablolar aranıyor…');
@@ -318,7 +318,7 @@ $('#clearCacheBtn').onclick = async () => {
   try { await parser?.clearCache?.(); setStatus('Önbellek temizlendi. Dosyalar bir sonraki açılışta yeniden okunacak.'); }
   catch (e) { setStatus('Önbellek temizlenemedi: ' + (e.message || e), true); }
 };
-$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.7.4'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
+$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.7.5'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
 
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragDepth++; document.body.classList.add('dragover'); } });
@@ -359,7 +359,7 @@ class Preview {
     this.worker = null;
     try {
       if (canvas.transferControlToOffscreen && typeof Worker !== 'undefined') {
-        const w = new Worker(new URL('./preview-worker.js?v=v1.7.4', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('./preview-worker.js?v=v1.7.5', import.meta.url), { type: 'module' });
         const off = canvas.transferControlToOffscreen();
         w.postMessage({ type: 'init', canvas: off }, [off]);
         w.onerror = (e) => console.error('Önizleme çalışanı hata verdi', e);
@@ -646,7 +646,15 @@ function openHelp() {
   if (!dlg) {
     dlg = document.createElement('dialog'); dlg.id = 'helpDlg'; dlg.className = 'helpDlg';
     const row = (k, t) => `<tr><td>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join(' ')}</td><td>${t}</td></tr>`;
-    dlg.innerHTML = `<div class="dlgHead"><b>Klavye kısayolları</b><button class="mini" data-close>Kapat</button></div>
+    dlg.innerHTML = `<div class="dlgHead"><b>Yardım</b><button class="mini" data-close>Kapat</button></div>
+      <p style="margin:0 0 6px"><b>Dosyalar</b></p>
+      <ul style="margin:0 0 10px;padding-left:18px">
+        <li>DWG sürümleri R13–R2018 okunur; en iyi sonuç R2000 ile kaydedilen dosyada alınır.</li>
+        <li>DXF, vektör PDF ve pin listesi olarak Excel (.xlsx) ya da CSV de açılır.</li>
+        <li>Birden fazla tesisat açabilirsiniz; üstteki listeden aralarında geçilir.</li>
+        <li>Dosya bilgisayarınızdan çıkmaz, tüm okuma tarayıcıda yapılır.</li>
+      </ul>
+      <p style="margin:0 0 6px"><b>Klavye kısayolları</b></p>
       <table class="helpKeys"><tbody>
       ${row('1 2 3 4 5', 'Tablolar, Pin listesi, Hatalar, Konnektörler, Pin izleme')}
       ${row('/', 'Açık sekmenin arama kutusu')}
@@ -1078,7 +1086,7 @@ function potSummary(d, n) {
 // what an empty tab says before any file is open
 // what the type guess needs: the node's pins and its description
 function kindInfo(n) { return { pins: (n.pins || []).map((p) => p.pin), description: descOfNode(cur, n.name)?.description || '' }; }
-function emptyState(what) { return `<div class="emptyState"><b>Henüz açık dosya yok</b><span>${what} için soldaki alana bir DWG, DXF, PDF ya da Excel bırakın ya da “Dosya aç…”a basın.</span><button class="mini" data-act="sample">Örnek veriyle dene</button></div>`; }
+function emptyState(what) { return `<div class="emptyState"><b>Henüz açık dosya yok</b><span>${what} için tesisat dosyasını soldaki alana sürükleyin.</span><button class="mini" data-act="sample">Örnek veriyle dene</button></div>`; }
 document.addEventListener('click', (e) => { if (e.target.closest?.('.emptyState [data-act="sample"]')) $('#mockBtn')?.click(); });
 
 function renderSummary() {
@@ -1550,7 +1558,7 @@ function buildXlsxOffThread(doc) {
     extraSheets: [...(diffUI?.sheetsFor(doc) || []), ...(traceUI?.sheetsFor(doc) || [])],
   };
   try {
-    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.7.4', import.meta.url), { type: 'module' });
+    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.7.5', import.meta.url), { type: 'module' });
   } catch (e) { exportWorker = null; }
   if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(localPayload(payload))));
   return new Promise((resolve, reject) => {
