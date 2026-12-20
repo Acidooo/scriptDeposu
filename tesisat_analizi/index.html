@@ -100,6 +100,9 @@
   table.grid td { padding: 3px 6px; border-bottom: 1px solid #dde1e6; white-space: nowrap; height: var(--row-h); }
   table.grid tbody tr:where(:nth-child(even)) td { background: var(--zebra); } /* before the status tints, which win */
   table.grid td.num { text-align: center; font-variant-numeric: tabular-nums; }
+  /* faint column separators */
+  table.grid th + th, table.grid td + td { border-left: 1px solid rgba(0, 0, 0, .055); }
+  table.grid th + th { border-left-color: rgba(0, 0, 0, .08); }
   #pinTable { table-layout: fixed; }
   #pinTable td { height: var(--row-h); padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
   #pinTable tr.spacer td { padding: 0; border: 0; height: auto; }
@@ -351,10 +354,10 @@
 
     <div class="pane active" id="pane-pins">
       <div class="toolbar">
-        <input id="search" type="text" placeholder="Ara (adres, renk, kod, gerilim, konnektör açıklaması…)" style="flex:1;min-width:160px">
+        <input id="search" type="text" placeholder="Ara (adres, renk, kod, voltaj, konnektör açıklaması…)" style="flex:1;min-width:160px">
         <select id="tableFilter"><option value="">Tüm tablolar</option></select>
         <label><input type="checkbox" id="onlyIssues"> Sadece sorunlu</label>
-        <button id="rulesBtn" title="12V / 5V / GND kurallarını ve renk ipuçlarını düzenle">Gerilim kuralları</button>
+        <button id="rulesBtn" title="12V / 5V / GND kurallarını ve renk ipuçlarını düzenle">Voltaj kuralları</button>
         <span id="issueChip"></span>
       </div>
       <div class="scroll" id="pinScroll"><table class="grid" id="pinTable"></table></div>
@@ -373,7 +376,7 @@
       <div class="toolbar">
         <label><input type="checkbox" id="showErr" checked> Hatalar</label>
         <label><input type="checkbox" id="showWarn" checked> Uyarılar</label>
-        <label title="Kodsuz kablo, gerilimi bilinmeyen pin gibi bilgi notları"><input type="checkbox" id="showInfo"> Bilgi <span class="muted" id="infoCount"></span></label>
+        <label title="Kodsuz kablo, voltajı bilinmeyen pin gibi bilgi notları"><input type="checkbox" id="showInfo"> Bilgi <span class="muted" id="infoCount"></span></label>
         <select id="ruleFilter"><option value="">Tüm kurallar</option></select>
         <span class="muted" id="checksSource"></span>
       </div>
@@ -385,7 +388,7 @@
         <label><input type="checkbox" id="sumOnlyGaps"> Boş pini olanlar</label>
         <label><input type="checkbox" id="sumOnlyNoDesc"> Açıklaması olmayanlar</label>
         <label><input type="checkbox" id="sumOnlyOpt"> Opsiyonlar</label>
-        <button id="sumRulesBtn">Gerilim kuralları</button></div>
+        <button id="sumRulesBtn">Voltaj kuralları</button></div>
       <div class="toolbar muted" id="sumInfo" style="padding:4px 8px"></div>
       <div class="scroll" id="summaryBox"></div>
     </div>
@@ -441,8 +444,8 @@
 
 <dialog id="rulesDlg">
   <div class="dlgHead">
-    <h3>Gerilim kuralları</h3>
-    <div class="muted">Bir kablo bir kurala uyduğunda bağlı olduğu bütün hat o gerilimi alır. Şase terminalleri (…/T200) GND sayılır; kablo kodundaki 12V / 5V / GND yazıları kendiliğinden okunur.
+    <h3>Voltaj kuralları</h3>
+    <div class="muted">Bir kablo bir kurala uyduğunda bağlı olduğu bütün hat o voltajı alır. Şase terminalleri (…/T200) GND sayılır; kablo kodundaki 12V / 5V / GND yazıları kendiliğinden okunur.
       Renk ipucu zayıftır: yalnızca başka bilgisi olmayan hatlara uygulanır, kısa devre hatası vermez, uymayan renkleri uyarı olarak gösterir.
       Desen: * herhangi metin, ? tek harf (ör. adres <b>*/T*</b>, kod <b>12V*</b>, renk <b>R</b>).</div>
   </div>
@@ -463,6 +466,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.6.2"></script>
+<script type="module" src="./src/ui.js?v=v1.6.3"></script>
 </body>
 </html>

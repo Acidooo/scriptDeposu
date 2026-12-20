@@ -4,7 +4,7 @@
 // (pinouts.pub.json, no password needed), and only the password-locked private key (pinouts.key.json) opens it.
 // So one password covers both, and new files can be made for the user without knowing it. Only ciphertext is published.
 // The page looks for data/yedek.enc.json next to itself and offers to open it.
-import { sealToPub, openSealed, makeKeyFiles } from './pinout.js?v=v1.6.2';
+import { sealToPub, openSealed, makeKeyFiles } from './pinout.js?v=v1.6.3';
 export const BACKUP_FILE = 'yedek.enc.json';
 export const BACKUP_FORMAT = 'harness-edits';
 const PREFIXES = ['harness.', 'tesisat.'];
@@ -20,7 +20,7 @@ export function labelOf(k) {
   if (k.startsWith('harness.desc.')) return `Konnektör açıklamaları: ${k.slice(13)}`;
   if (k.startsWith('harness.descEn.')) return `Konnektör açıklamaları (EN): ${k.slice(15)}`;
   const names = {
-    'harness.pinout.v1': 'Girilen pinout\'lar', 'harness.potentialRules.v2': 'Gerilim kuralları', 'harness.exemptTypes': 'Muaf kablo tipleri',
+    'harness.pinout.v1': 'Girilen pinout\'lar', 'harness.potentialRules.v2': 'Voltaj kuralları', 'harness.exemptTypes': 'Muaf kablo tipleri',
     'harness.exemptJoints': 'Splice/şase muafiyeti', 'tesisat.boxinfo.v1': 'Sigorta cihaz/amper, röle diyot', 'tesisat.optionconns.v1': 'Opsiyon konnektörleri',
     'tesisat.bridges.v1': 'Tesisat geçişleri', 'tesisat.flryb.v1': 'FLRY-B tablosu',
   };

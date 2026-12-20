@@ -19,11 +19,11 @@ const SEV_DOTS = [
 const POTS = [
   ['.pot-hi:not(.weak)', chip('<span class="pot pot-hi">12V</span>', 'besleme')],
   ['.pot-gnd:not(.weak)', chip('<span class="pot pot-gnd">GND</span>', 'şase')],
-  ['.pot-lo:not(.weak)', chip('<span class="pot pot-lo">5V</span>', 'düşük gerilim')],
+  ['.pot-lo:not(.weak)', chip('<span class="pot pot-lo">5V</span>', 'düşük voltaj')],
   ['.pot-sw:not(.weak)', chip('<span class="pot pot-sw">K15</span>', 'anahtarlı')],
   ['.pot-other:not(.weak)', chip('<span class="pot pot-other">CAN</span>', 'diğer')],
   ['.pot.weak', chip('<span class="pot pot-hi weak">12V</span>', 'kesik çizgi: yalnız kablo renginden tahmin')],
-  ['.pot-bad', chip('<span class="pot pot-bad">?</span>', 'gerilim çelişiyor')],
+  ['.pot-bad', chip('<span class="pot pot-bad">?</span>', 'voltaj çelişiyor')],
 ];
 const KINDS = [
   ['tr.rk-splice', row('rgba(140, 90, 220, 0.18)', 'splice satırı')],
@@ -44,7 +44,7 @@ const CATALOG = {
   ],
   checks: [...SEV_DOTS],
   summary: [...KINDS, ['.pinchip.multi', chip('<span class="pinchip multi">3</span>', 'pinde birden fazla kablo')],
-    ['.pinchip[class*="p-pot-"]', chip('<span class="pinchip p-pot-hi">1</span>', 'alt çizgi: pinin gerilimi')]],
+    ['.pinchip[class*="p-pot-"]', chip('<span class="pinchip p-pot-hi">1</span>', 'alt çizgi: pinin voltajı')]],
   trace: [...KINDS, ...SEV_ROWS, ...SEV_DOTS.slice(0, 3), SWATCH, ...POTS,
     ['.trIco.k-ground, .tag.ground', chip('<span class="tag ground">ŞASE</span>', 'şase noktası')],
     ['.tag.fuse', chip('<span class="tag fuse">SİGORTA</span>', 'sigorta pini')],

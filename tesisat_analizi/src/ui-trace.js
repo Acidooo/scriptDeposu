@@ -1,14 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.6.2';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml } from './connectors.js?v=v1.6.2';
-import * as po from './pinout.js?v=v1.6.2';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.6.2';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.6.2';
-import { readCells } from './table-import.js?v=v1.6.2';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.6.2';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.6.2';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.6.3';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml } from './connectors.js?v=v1.6.3';
+import * as po from './pinout.js?v=v1.6.3';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.6.3';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.6.3';
+import { readCells } from './table-import.js?v=v1.6.3';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.6.3';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.6.3';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -206,7 +206,7 @@ export function initTrace(ctx) {
     return one(eps[0]) + (eps.length > 1 ? ` <span class="muted">+${eps.length - 1}</span>` : '') + via;
   }
 
-  function wireLabel(r) { return [r.code && `kod ${r.code}`, r.color, r.size, r.twisted && (r.twistPair ? `bükümlü çift ${r.twistPair}` : 'bükümlü')].filter(Boolean).join(' · '); }
+  function wireLabel(r) { return [r.code && `kod ${r.code}`, r.color, r.size, r.twisted && (r.twistPair ? `twisted kablo çifti ${r.twistPair}` : 'twisted kablo')].filter(Boolean).join(' · '); }
 
   // the path goes on in another open harness through a mating connector (MAIN C-M/CN1/5 -> CABIN M-C/CN1/5)
   function crossFor(d, addr) {
@@ -783,7 +783,7 @@ export function initTrace(ctx) {
       st.memo = null;
       const m = data();
       if (!m || getCur() !== d) return [];
-      const out = [['Konnektör', 'Açıklama', 'Pin', 'Pinout adı', 'Kaynak', 'Gerilim', 'Gittiği yer']];
+      const out = [['Konnektör', 'Açıklama', 'Pin', 'Pinout adı', 'Kaynak', 'Voltaj', 'Gittiği yer']];
       for (const id of [...m.conns.keys()].sort(natural)) {
         const pout = pinoutOf(d, id);
         if (!pout.size) continue;

@@ -221,7 +221,7 @@ export function buildXlsx(sheets) {
 }
 
 // ---------- Harness workbook ----------
-const ROW_HEAD = ['1. Adres', '2. Adres', 'Renk', 'Kesit', 'Kablo tipi', 'Kablo kodu', 'Gerilim', 'Gerilim kaynağı', 'Twisted', 'Not', '1. Adres açıklaması', '2. Adres açıklaması'];
+const ROW_HEAD = ['1. Adres', '2. Adres', 'Renk', 'Kesit', 'Kablo tipi', 'Kablo kodu', 'Voltaj', 'Voltaj kaynağı', 'Twisted', 'Not', '1. Adres açıklaması', '2. Adres açıklaması'];
 const potCell = (i) => (!i ? '' : i.conflict ? `${i.label} (çakışma)` : i.label);
 const whyCell = (i) => (!i ? '' : i.conflict ? 'kısa devre olabilir' : i.why || '');
 function rowCellsFn(doc) {
@@ -292,7 +292,7 @@ export function summaryRows(summary, extra = null) {
       if (!(n.pins || []).length) { const i = potAddr.get(n.name); return i ? potCell(i) + (i.weak && !i.conflict ? ' (renk)' : '') : ''; }
       return (n.pins || []).map((p) => { const i = pinPot(p); return i ? `${p.pin}: ${potCell(i)}${i.weak && !i.conflict ? ' (renk)' : ''}` : ''; }).filter(Boolean).join(', ');
     };
-    return [['Ad', 'Açıklama', 'Tür', 'Gerilim', 'Kablo sayısı', 'Pin sayısı', 'Kullanılan pinler', 'En büyük pin', 'Boş pinler', 'Birden fazla kablolu pinler'],
+    return [['Ad', 'Açıklama', 'Tür', 'Voltaj', 'Kablo sayısı', 'Pin sayısı', 'Kullanılan pinler', 'En büyük pin', 'Boş pinler', 'Birden fazla kablolu pinler'],
       ...summary.map((n) => [n.name, desc[n.name] || '', KIND_TR[n.box || n.kind] || n.kind || '', potOf(n), n.wireCount ?? '', n.pinCount ?? (n.pins || []).length,
         (n.pins || []).map((p) => p.pin).join(', '), n.maxPin ?? '', (n.missingPins || []).join(', '),
         (n.pins || []).filter((p) => (p.rowRefs || []).length > 1).map((p) => p.pin).join(', ')])];

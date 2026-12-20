@@ -13,7 +13,7 @@
 //                                         colorMismatch:[{rowRef, color, expected}] }
 //                        why: 'rule' | 'terminal' | 'code' | 'color'. Colour is only a hint (weak:true when the
 //                        potential comes from colour alone); it never overrides the others and never makes a short.
-//   DEFAULT_COLOR_HINTS -> [{ color, potential }]  solid colours only: R = 12V, BL (black here, not blue) = GND
+//   DEFAULT_COLOR_HINTS -> [{ color, potential }]  R = 12V, BL (black here, not blue) = GND, WR / RW (red-white) = 5V
 //                        pass options.colorHints (array, or false to switch off) to runChecks/summary/checkFiles
 //   PotentialRule = { field: 'address'|'code'|'color', pattern: string, potential: string, note? }
 //                        pattern: glob (* any, ? one char, case-insensitive) or /regex/flags
@@ -36,8 +36,8 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
-import { boxPinRole } from './connectors.js?v=v1.6.2';
-import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.6.2';
+import { boxPinRole } from './connectors.js?v=v1.6.3';
+import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.6.3';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
@@ -51,7 +51,7 @@ export const RULES = {
   'bridge-open': 'Ara konnektör pini karşı tesisatta boş',
   'bridge-mismatch': 'Ara konnektörde iki tarafın rengi/kesiti farklı',
   'bridge-diff': 'Ara konnektörde kablo kodu değişiyor (bilgi)',
-  'bridge-potential': 'Ara konnektörde iki tarafın gerilimi farklı',
+  'bridge-potential': 'Ara konnektörde iki tarafın voltajı farklı',
   'duplicate-code': 'Aynı kablo kodu birden fazla satırda',
   'shared-code': 'Aynı kod tek hatta birden fazla kabloda (sinyal adı olabilir)',
   'missing-address': 'Adres eksik',
@@ -64,15 +64,15 @@ export const RULES = {
   'unknown-color': 'Bilinmeyen renk kodu',
   'duplicate-wire': 'Aynı iki nokta arasında birden fazla kablo',
   'splice-single': 'Splice üzerinde tek kablo var',
-  'twisted-unpaired': 'Bükümlü (twisted) kablo çifti eksik',
-  'twisted-mismatch': 'Bükümlü çiftin kesitleri farklı',
+  'twisted-unpaired': 'Twisted kablo çifti eksik',
+  'twisted-mismatch': 'Twisted kablo çiftinin kesitleri farklı',
   'pins-bridged': 'Aynı konnektörde iki pin birbirine bağlı (kısa devre?)',
-  'potential-short': 'Aynı hatta iki farklı gerilim (kısa devre)',
-  'potential-splice': 'Splice üzerinden iki farklı gerilim birleşiyor',
-  'potential-color': 'Kablo rengi beklenen gerilimle uyuşmuyor',
-  'potential-unknown': 'Konnektör pinlerinin gerilimi bilinmiyor (bilgi)',
+  'potential-short': 'Aynı hatta iki farklı voltaj (kısa devre)',
+  'potential-splice': 'Splice üzerinden iki farklı voltaj birleşiyor',
+  'potential-color': 'Kablo rengi beklenen voltajla uyuşmuyor',
+  'potential-unknown': 'Konnektör pinlerinin voltajı bilinmiyor (bilgi)',
   'shield-end': 'Ekran (shield) ucu adres yerine yazılmış (bilgi)',
-  'pair-code': 'Bükümlü / koaksiyel çiftin iki kablosu aynı kodu taşıyor (bilgi)',
+  'pair-code': 'Twisted / koaksiyel çiftin iki kablosu aynı kodu taşıyor (bilgi)',
   'cable-code': 'Kod sütununda kablo tanımı var, kablo kodu değil (bilgi)',
   'box-bridged': 'Sigorta kutusu / röle modülünde pinler aynı beslemede (bilgi)',
 };
@@ -233,6 +233,7 @@ function compileRules(rules) {
 export const DEFAULT_COLOR_HINTS = [
   { color: 'R', potential: '12V' }, { color: 'KIRMIZI', potential: '12V' }, { color: 'RED', potential: '12V' },
   { color: 'BL', potential: 'GND' }, { color: 'SIYAH', potential: 'GND' }, { color: 'BLACK', potential: 'GND' },
+  { color: 'WR', potential: '5V' }, { color: 'RW', potential: '5V' },   // red-white = 5V (user's rule)
 ];
 
 function colorHintMap(hints) {
@@ -444,9 +445,9 @@ export function runChecks(rows, options = {}) {
     byPairCode.get(k).push(r);
   }
   for (const rs of byPairCode.values()) {
-    if (rs.length !== 2) { push('warn', 'twisted-unpaired', `Bükümlü çift ${s(rs[0].code)}: ${rs.length} kablo var, 2 olmalı (${rs.map(label).join(', ')})`, rs); continue; }
+    if (rs.length !== 2) { push('warn', 'twisted-unpaired', `Twisted kablo çifti ${s(rs[0].code)}: ${rs.length} kablo var, 2 olmalı (${rs.map(label).join(', ')})`, rs); continue; }
     const a = parseSize(rs[0].size), b = parseSize(rs[1].size);
-    if (a != null && b != null && !Number.isNaN(a) && !Number.isNaN(b) && a !== b) push('warn', 'twisted-mismatch', `Bükümlü çift ${s(rs[0].code)} kesitleri farklı: ${s(rs[0].size)} / ${s(rs[1].size)}`, rs);
+    if (a != null && b != null && !Number.isNaN(a) && !Number.isNaN(b) && a !== b) push('warn', 'twisted-mismatch', `Twisted kablo çifti ${s(rs[0].code)} kesitleri farklı: ${s(rs[0].size)} / ${s(rs[1].size)}`, rs);
   }
   // twisted rows marked by a note come in pairs of neighbouring rows of one table
   const byTable = new Map();
@@ -459,11 +460,11 @@ export function runChecks(rows, options = {}) {
     rs.sort((a, b) => a.rowIndex - b.rowIndex);
     let run = [];
     const flush = () => {
-      if (run.length % 2 === 1) push('warn', 'twisted-unpaired', `Bükümlü kablo çifti eksik: ${run.map(label).join(', ')}`, run);
+      if (run.length % 2 === 1) push('warn', 'twisted-unpaired', `Twisted kablo çifti eksik: ${run.map(label).join(', ')}`, run);
       for (let i = 0; i + 1 < run.length; i += 2) {
         const a = parseSize(run[i].size), b = parseSize(run[i + 1].size);
         if (a != null && b != null && !Number.isNaN(a) && !Number.isNaN(b) && a !== b) {
-          push('warn', 'twisted-mismatch', `Bükümlü çiftin kesitleri farklı: ${s(run[i].size)} / ${s(run[i + 1].size)}`, [run[i], run[i + 1]]);
+          push('warn', 'twisted-mismatch', `Twisted kablo çiftinin kesitleri farklı: ${s(run[i].size)} / ${s(run[i + 1].size)}`, [run[i], run[i + 1]]);
         }
       }
       run = [];
@@ -501,14 +502,14 @@ export function runChecks(rows, options = {}) {
     const rs = rowsOfNet.get(n.id) || [];
     if (n.conflict) {
       const why = n.potentials.map((p) => `${p} (${n.sources.filter((x) => x.potential === p).map((x) => x.detail).slice(0, 3).join(', ')})`).join(' ve ');
-      if (n.splices.length) push('error', 'potential-splice', `${n.splices.join(', ')} splice üzerinden iki farklı gerilim birleşiyor: ${why}`, rs);
-      else push('error', 'potential-short', `Aynı hatta iki farklı gerilim, kısa devre: ${why}`, rs);
+      if (n.splices.length) push('error', 'potential-splice', `${n.splices.join(', ')} splice üzerinden iki farklı voltaj birleşiyor: ${why}`, rs);
+      else push('error', 'potential-short', `Aynı hatta iki farklı voltaj, kısa devre: ${why}`, rs);
     }
     if (n.colorMismatch.length) {
       const mm = n.colorMismatch.map((m) => `${m.color} (${m.expected} beklenirdi)`);
       const rowsMm = n.colorMismatch.map((m) => rows.find((r) => r.tableId === m.rowRef.tableId && r.rowIndex === m.rowRef.rowIndex)).filter(Boolean);
       const head = n.potentials.length === 1 ? `Hat ${n.potentials[0]}` : 'Hatta farklı renkler';
-      push('warn', 'potential-color', `${head}, renge göre beklenen gerilimle uyuşmuyor: ${[...new Set(mm)].join(', ')} (${rowsMm.map(label).slice(0, 3).join(', ')}${rowsMm.length > 3 ? '…' : ''})`, rowsMm);
+      push('warn', 'potential-color', `${head}, renge göre beklenen voltajla uyuşmuyor: ${[...new Set(mm)].join(', ')} (${rowsMm.map(label).slice(0, 3).join(', ')}${rowsMm.length > 3 ? '…' : ''})`, rowsMm);
     }
   }
   if (options.info) {
@@ -524,7 +525,7 @@ export function runChecks(rows, options = {}) {
       }
     }
     for (const [conn, u] of [...unknown].sort((a, b) => natural(a[0], b[0]))) {
-      push('info', 'potential-unknown', `${conn}: ${u.pins.length} pinin gerilimi bilinmiyor (${u.pins.sort(natural).slice(0, 12).join(', ')}${u.pins.length > 12 ? '…' : ''})`, u.rows);
+      push('info', 'potential-unknown', `${conn}: ${u.pins.length} pinin voltajı bilinmiyor (${u.pins.sort(natural).slice(0, 12).join(', ')}${u.pins.length > 12 ? '…' : ''})`, u.rows);
     }
   }
 

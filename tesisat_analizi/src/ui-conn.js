@@ -41,7 +41,10 @@ export function describe(name, userMap, connectors, { lib = null, userEn = null,
 // ---------- voltage rules ----------
 const RULES_KEY = 'harness.potentialRules.v2';
 export const FIELD_LABEL = { address: 'Adres', code: 'Kablo kodu', color: 'Renk' };
-const FALLBACK_HINTS = [{ color: 'R', potential: '12V' }, { color: 'BL', potential: 'GND' }];
+const FALLBACK_HINTS = [{ color: 'R', potential: '12V' }, { color: 'BL', potential: 'GND' }, { color: 'WR', potential: '5V' }, { color: 'RW', potential: '5V' }];
+// colour hints added after people had saved their own rules: added to saved rules once, unless already there
+const LATER_HINTS = [{ color: 'WR', potential: '5V' }, { color: 'RW', potential: '5V' }];
+const LATER_KEY = 'harness.potentialRules.added5V';
 
 /** Rules as the panel shows them: [{ kind:'rule'|'hint', field, pattern, potential, enabled }] */
 export function defaultRules(defaultHints) {
@@ -51,8 +54,15 @@ export function defaultRules(defaultHints) {
 export function loadRules(defaultHints) {
   try {
     const v = JSON.parse(store()?.getItem(RULES_KEY) || 'null');
-    if (Array.isArray(v)) return v.filter((r) => r && FIELD_LABEL[r.field]).map((r) => ({ kind: r.kind === 'hint' ? 'hint' : 'rule', field: r.field,
-      pattern: s(r.pattern), potential: s(r.potential), enabled: r.enabled !== false }));
+    if (Array.isArray(v)) {
+      const out = v.filter((r) => r && FIELD_LABEL[r.field]).map((r) => ({ kind: r.kind === 'hint' ? 'hint' : 'rule', field: r.field,
+        pattern: s(r.pattern), potential: s(r.potential), enabled: r.enabled !== false }));
+      if (!store()?.getItem(LATER_KEY)) {
+        for (const h of LATER_HINTS) if (!out.some((r) => r.kind === 'hint' && s(r.pattern).toUpperCase() === h.color)) out.push({ kind: 'hint', field: 'color', pattern: h.color, potential: h.potential, enabled: true });
+        saveRules(out); store()?.setItem(LATER_KEY, '1');
+      }
+      return out;
+    }
   } catch (e) { /* use defaults */ }
   return defaultRules(defaultHints);
 }
@@ -115,7 +125,7 @@ export function potentialIndex(pot, rows, rowKey) {
     const why = srcs[0]?.why || '';
     info.set(n.id, { label, potential: n.potential, potentials: n.potentials || [], why, weak: !!n.weak, conflict, netId: n.id,
       title: srcs.map((x) => `${x.potential}: ${x.detail} (${WHY_LABEL[x.why] || x.why})`).join('\n') +
-        (n.weak ? '\nSadece kablo rengine göre tahmin.' : '') + (conflict ? '\nAynı hatta iki farklı gerilim: kısa devre olabilir.' : '') });
+        (n.weak ? '\nSadece kablo rengine göre tahmin.' : '') + (conflict ? '\nAynı hatta iki farklı voltaj: kısa devre olabilir.' : '') });
   }
   const netOf = (r) => pot.byAddress?.[s(r.from)] ?? pot.byAddress?.[s(r.to)];
   for (const r of rows || []) { const i = info.get(netOf(r)); if (i) byRow.set(rowKey(r), i); }

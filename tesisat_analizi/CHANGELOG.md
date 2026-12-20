@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.6.3 – 20.12.2026
+- "Bükümlü" yerine "twisted kablo", "gerilim" yerine "voltaj" yazılıyor (başlıklar, Hatalar, lejant, Excel).
+- Kırmızı-beyaz (WR / RW) kablolar renkten 5V tahmini alıyor.
+- Tablolarda çok hafif dikey sütun çizgileri.
+
 ## v1.6.2 – 20.12.2026
 - Konnektör listesine M/FA (Sigorta Kutusu FA) eklendi; eski TC/ adresleri artık M/ ile yazılıyor.
 
