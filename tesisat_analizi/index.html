@@ -304,6 +304,19 @@
   button.pot.potBtn { cursor: pointer; font-family: inherit; } button.pot.potBtn:hover { filter: brightness(1.12); box-shadow: 0 0 0 2px rgba(0,87,255,.25); }
   button.pot.potBtn small { font-weight: 500; opacity: .85; }
   .pinFn { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; margin-left: 3px; padding: 0 4px; border-radius: 3px; font-size: var(--fs-xs); line-height: 15px; color: #0a5a54; background: rgba(20, 160, 150, .13); }
+  /* controller pin function groups (pinfn.js) */
+  .pfDot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-left: 4px; vertical-align: 0; }
+  .pinFn.pf-v12, .pinname.pf-v12, input.pinIn.pf-v12 { border-left: 3px solid #ff0022; } .pfDot.pf-v12 { background: #ff0022; } .pinchip.pfc-v12 { border-top: 3px solid #ff0022; }
+  .pinFn.pf-pgnd, .pinname.pf-pgnd, input.pinIn.pf-pgnd { border-left: 3px solid #000000; } .pfDot.pf-pgnd { background: #000000; } .pinchip.pfc-pgnd { border-top: 3px solid #000000; }
+  .pinFn.pf-sgnd, .pinname.pf-sgnd, input.pinIn.pf-sgnd { border-left: 3px solid #6b6b6b; } .pfDot.pf-sgnd { background: #6b6b6b; } .pinchip.pfc-sgnd { border-top: 3px solid #6b6b6b; }
+  .pinFn.pf-vss, .pinname.pf-vss, input.pinIn.pf-vss { border-left: 3px solid #ffc400; } .pfDot.pf-vss { background: #ffc400; } .pinchip.pfc-vss { border-top: 3px solid #ffc400; }
+  .pinFn.pf-in, .pinname.pf-in, input.pinIn.pf-in { border-left: 3px solid #0057ff; } .pfDot.pf-in { background: #0057ff; } .pinchip.pfc-in { border-top: 3px solid #0057ff; }
+  .pinFn.pf-hs, .pinname.pf-hs, input.pinIn.pf-hs { border-left: 3px solid #ff7a00; } .pfDot.pf-hs { background: #ff7a00; } .pinchip.pfc-hs { border-top: 3px solid #ff7a00; }
+  .pinFn.pf-ls, .pinname.pf-ls, input.pinIn.pf-ls { border-left: 3px solid #b000ff; } .pfDot.pf-ls { background: #b000ff; } .pinchip.pfc-ls { border-top: 3px solid #b000ff; }
+  .pinFn.pf-aout, .pinname.pf-aout, input.pinIn.pf-aout { border-left: 3px solid #a0522d; } .pfDot.pf-aout { background: #a0522d; } .pinchip.pfc-aout { border-top: 3px solid #a0522d; }
+  .pinFn.pf-bus, .pinname.pf-bus, input.pinIn.pf-bus { border-left: 3px solid #00a651; } .pfDot.pf-bus { background: #00a651; } .pinchip.pfc-bus { border-top: 3px solid #00a651; }
+  .pinFn.pf-nc, .pinname.pf-nc, input.pinIn.pf-nc { border-left: 3px solid #c8c8c8; } .pfDot.pf-nc { background: #c8c8c8; } .pinchip.pfc-nc { border-top: 3px solid #c8c8c8; }
+  .pfDot.pf-nc { background: transparent; border: 1px dashed #999; }
 </style>
 </head>
 <body>
@@ -472,6 +485,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.8.0"></script>
+<script type="module" src="./src/ui.js?v=v1.8.1"></script>
 </body>
 </html>

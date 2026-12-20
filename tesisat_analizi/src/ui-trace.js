@@ -1,15 +1,16 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { fold } from './fold.js?v=v1.8.0';
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.8.0';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.8.0';
-import * as po from './pinout.js?v=v1.8.0';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.8.0';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.8.0';
-import { readCells } from './table-import.js?v=v1.8.0';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.8.0';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.8.0';
+import { fold } from './fold.js?v=v1.8.1';
+import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.8.1';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.8.1';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.8.1';
+import * as po from './pinout.js?v=v1.8.1';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.8.1';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.8.1';
+import { readCells } from './table-import.js?v=v1.8.1';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.8.1';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.8.1';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -155,7 +156,7 @@ export function initTrace(ctx) {
     st.firstHit = conns[0] ? { conn: conns[0] } : pins[0] ? { addr: pins[0].addr } : wires[0] ? { addr: wires[0].from } : null;
     const html =
       grp('Konnektörler', conns.length, `<table class="grid trList"><tbody>${conns.slice(0, MAX).map((id) => connRow(d, m, id)).join('')}</tbody></table>`) +
-      grp('Pinler', pins.length, `<table class="grid trList"><tbody>${pins.slice(0, MAX).map((p) => `<tr class="tr-go" data-addr="${esc(p.addr)}" style="cursor:pointer"><td><b>${esc(p.addr)}</b></td><td>${p.nm ? `<span class="pinname">${esc(p.nm)}</span>` : ''}</td><td class="trDesc">${esc(p.ds)}</td></tr>`).join('')}</tbody></table>`) +
+      grp('Pinler', pins.length, `<table class="grid trList"><tbody>${pins.slice(0, MAX).map((p) => `<tr class="tr-go" data-addr="${esc(p.addr)}" style="cursor:pointer"><td><b>${esc(p.addr)}</b></td><td>${p.nm ? `<span class="pinname pf-${pinGroup(p.nm)}">${esc(p.nm)}</span>` : ''}</td><td class="trDesc">${esc(p.ds)}</td></tr>`).join('')}</tbody></table>`) +
       grp('Kablo kodları', wires.length, `<table class="grid trList"><tbody>${wires.slice(0, MAX).map((r) => `<tr class="tr-go" data-addr="${esc(r.from)}" style="cursor:pointer"><td><b>#${esc(r.code)}</b></td><td>${wireHtml(d, r)}</td><td>${esc(r.from)} → ${esc(r.to)}</td></tr>`).join('')}</tbody></table>`);
     $('#trBox').innerHTML = html || '<div class="note info">Eşleşen konnektör, pin ya da kablo kodu yok.</div>';
   }
@@ -193,7 +194,7 @@ export function initTrace(ctx) {
     const ds = nodeDesc(d, x), pn = pinName(d, x.addr);
     const icon = x.kind === 'splice' ? '⊥' : x.kind === 'ground' ? '⏚' : bridgeOf(x.addr) ? '⇄' : '●';
     const addr = link ? `<button class="link tr-go" data-addr="${esc(x.addr)}">${esc(x.addr)}</button>` : `<b>${esc(x.addr)}</b>`;
-    return `<span class="trIco k-${esc(x.kind)}">${icon}</span> ${addr} ${nodeTag(d, x)}${ds && x.kind !== 'ground' ? ` <span class="trDesc">${esc(ds)}</span>` : ''}${pn && !nodeTag(d, x).includes('tag fuse') && !nodeTag(d, x).includes('tag relay') ? ` <span class="pinname">${esc(pn)}</span>` : ''}`;
+    return `<span class="trIco k-${esc(x.kind)}">${icon}</span> ${addr} ${nodeTag(d, x)}${ds && x.kind !== 'ground' ? ` <span class="trDesc">${esc(ds)}</span>` : ''}${pn && !nodeTag(d, x).includes('tag fuse') && !nodeTag(d, x).includes('tag relay') ? ` <span class="pinname pf-${pinGroup(pn)}">${esc(pn)}</span>` : ''}`;
   }
 
   function endpointText(d, res) {
@@ -311,8 +312,8 @@ export function initTrace(ctx) {
       const pot = used ? potInfo(d, raw(m, addr)) : null;
       const sel = st.pin === p;
       const ws = used ? firstWire(res) : [];
-      const tr = `<tr data-pin="${esc(p)}" class="${sel ? 'sel' : ''}${used ? '' : ' unused'}"><td class="num"><b>${sel ? '▾' : '▸'} ${esc(p)}</b>${(() => { const iss = used && pinIssue.get(addrKey(addr)); return iss ? ` <span class="pinDot ${esc(iss.severity)}" title="${esc([...new Set(iss.messages)].join('\n'))}"></span>` : ''; })()}</td>
-        <td><input class="pinIn" data-pin="${esc(p)}" value="${esc(e?.source === 'box' ? '' : e?.name || '')}" placeholder="${e?.source === 'box' ? esc(e.name) + (used ? '' : ' · boş') : used ? 'pin adı / fonksiyon' : 'boş pin'}" title="${e?.source === 'library' ? 'Firma kütüphanesinden; değiştirirseniz sizin yazdığınız geçerli olur' : 'Yazın, sonra Enter’a basın ya da başka bir yere tıklayın'}"${e?.source === 'library' ? ' data-lib="1"' : ''}></td>
+      const tr = `<tr data-pin="${esc(p)}" class="${sel ? 'sel' : ''}${used ? '' : ' unused'}"><td class="num"><b>${sel ? '▾' : '▸'} ${esc(p)}</b>${(() => { const g = pinGroup(e?.name); return g ? `<span class="pfDot pf-${g}" title="${esc(pinGroupLabel(g))}"></span>` : ''; })()}${(() => { const iss = used && pinIssue.get(addrKey(addr)); return iss ? ` <span class="pinDot ${esc(iss.severity)}" title="${esc([...new Set(iss.messages)].join('\n'))}"></span>` : ''; })()}</td>
+        <td><input class="pinIn${pinGroup(e?.name) ? ' pf-' + pinGroup(e?.name) : ''}" data-pin="${esc(p)}" value="${esc(e?.source === 'box' ? '' : e?.name || '')}" placeholder="${e?.source === 'box' ? esc(e.name) + (used ? '' : ' · boş') : used ? 'pin adı / fonksiyon' : 'boş pin'}" title="${e?.source === 'library' ? 'Firma kütüphanesinden; değiştirirseniz sizin yazdığınız geçerli olur' : 'Yazın, sonra Enter’a basın ya da başka bir yere tıklayın'}"${e?.source === 'library' ? ' data-lib="1"' : ''}></td>
         <td>${used ? (ws.length ? wireHtml(d, ws[0]) + (ws.length > 1 ? ` <span class="muted">+${ws.length - 1}</span>` : '') : '') : '<span class="muted">kablo yok</span>'} ${pot ? potHtml(pot) : ''}</td>
         <td class="trTo">${used ? endpointText(d, res) : ''}</td></tr>`;
       return sel && panel ? tr + `<tr class="trExp"><td colspan="4">${panel}</td></tr>` : tr;

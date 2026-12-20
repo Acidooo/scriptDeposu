@@ -37,20 +37,26 @@ const KINDS = [
 const SWATCH = ['.wsw', chip('<span class="wsw" style="background:#00b830"></span><span class="wsw" style="background:linear-gradient(135deg,#ffd600 50%,#00b830 50%)"></span>', 'kablo rengi (iki renkli: çizgili)')];
 
 const PINFN = ['.pinFn', chip('<span class="pinFn">Besleme 12V</span>', 'pinin işlevi (pinout)')];
+// controller pin groups (pinfn.js): one item per colour, shown only when the tab has such a pin
+const PF = [['v12', '#ff0022', '12V besleme / kontak'], ['pgnd', '#000000', 'güç GND'], ['sgnd', '#6b6b6b', 'sinyal / sensör GND'],
+  ['vss', '#ffc400', 'sensör besleme 5V / 10V'], ['in', '#0057ff', 'giriş'], ['hs', '#ff7a00', 'HS çıkış'], ['ls', '#b000ff', 'LS çıkış'],
+  ['aout', '#a0522d', 'PWM / analog çıkış'], ['bus', '#00a651', 'CAN / LIN / Ethernet'], ['nc', '#c8c8c8', 'kullanılmıyor']]
+  .map(([k, c, label]) => [`.pf-${k}, .pfc-${k}`, `<span class="lg"><i class="lgDot" style="background:${c};border-radius:2px${k === 'nc' ? ';border:1px dashed #999;background:transparent' : ''}"></i>pin: ${label}</span>`]);
 const CATALOG = {
-  pins: [...SEV_ROWS, ...SEV_DOTS, SWATCH, ...POTS, PINFN],
+  pins: [...SEV_ROWS, ...SEV_DOTS, SWATCH, ...POTS, PINFN, ...PF],
   tables: [
     ['.card:not(.low)', row('#00b830', 'tablo bulundu')],
     ['.card.low', row('var(--warn)', 'tablo kontrol edilmeli')],
   ],
-  checks: [...SEV_DOTS, PINFN],
+  checks: [...SEV_DOTS, PINFN, ...PF],
   summary: [...KINDS, ['.pinchip.multi', chip('<span class="pinchip multi">3</span>', 'pinde birden fazla kablo')],
-    ['.pinchip[class*="p-pot-"]', chip('<span class="pinchip p-pot-hi">1</span>', 'alt çizgi: pinin voltajı')]],
+    ['.pinchip[class*="p-pot-"]', chip('<span class="pinchip p-pot-hi">1</span>', 'alt çizgi: pinin voltajı')],
+    ['.pinchip[class*="pfc-"]', chip('<span class="pinchip pfc-hs">1</span>', 'üst çizgi: pinin işlevi')], ...PF],
   trace: [...KINDS, ...SEV_ROWS, ...SEV_DOTS.slice(0, 3), SWATCH, ...POTS,
     ['.trIco.k-ground, .tag.ground', chip('<span class="tag ground">ŞASE</span>', 'şase noktası')],
     ['.tag.fuse', chip('<span class="tag fuse">SİGORTA</span>', 'sigorta pini')],
     ['.tag.relay', chip('<span class="tag relay">RÖLE</span>', 'röle pini')],
-    ['.relayCard.warn', row('var(--warn-bg)', 'rölede 30 ile 87 aynı yere gidiyor')]],
+    ['.relayCard.warn', row('var(--warn-bg)', 'rölede 30 ile 87 aynı yere gidiyor')], ...PF],
   diff: [
     ['.dtag.added', chip('<span class="dtag added">eklendi</span>', 'yeni revizyonda var')],
     ['.dtag.removed', chip('<span class="dtag removed">silindi</span>', 'eski revizyonda vardı')],
