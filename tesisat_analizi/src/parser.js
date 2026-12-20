@@ -2,9 +2,9 @@
 // finds wire list ("pin list") tables by their header words and returns rows.
 // Runs in the browser and in Node (ES module, no build step). See CONTRACT.md.
 
-import { findConnectors } from './connectors.js?v=v1.7.2';
+import { findConnectors } from './connectors.js?v=v1.7.3';
 
-const LIBREDWG_URL = new URL('../vendor/libredwg/dist/libredwg-web.js?v=v1.7.2', import.meta.url).href;
+const LIBREDWG_URL = new URL('../vendor/libredwg/dist/libredwg-web.js?v=v1.7.3', import.meta.url).href;
 
 // ---------------------------------------------------------------- public API
 
@@ -169,12 +169,39 @@ async function getLibreDwg() {
   return libPromise;
 }
 
+// LibreDWG reports problems only as a bit mask written to console.warn ("Open dwg file with error code: N").
+// Catch that line while reading: non-critical bits (below 128) go to the console as info, critical ones become a
+// Turkish warning on the page.
+const DWG_ERR_BITS = [
+  [1, 'CRC uyuşmazlığı'], [2, 'henüz desteklenmeyen bölüm'], [4, 'tanınmayan nesne sınıfı'], [8, 'geçersiz nesne türü'],
+  [16, 'geçersiz tutamaç'], [32, 'geçersiz ek veri (EED)'], [64, 'sınır dışı değer'], [128, 'sınıf tablosu yok'],
+  [256, 'bölüm bulunamadı'], [512, 'sayfa bulunamadı'], [1024, 'okuyucu iç hatası'], [2048, 'geçersiz DWG'],
+  [4096, 'dosya okuma hatası'], [8192, 'bellek yetmedi'],
+];
+export function explainDwgError(code) {
+  const parts = DWG_ERR_BITS.filter(([b]) => code & b).map(([, t]) => t);
+  const critical = code >= 128;
+  const text = critical
+    ? `Dosya okunurken ciddi bir sorun bildirildi (kod ${code}: ${parts.join(', ')}). Çizim eksik ya da hatalı okunmuş olabilir; dosyayı CAD programında açıp yeniden kaydetmeyi deneyin.`
+    : `DWG okuyucu bilgisi: kod ${code} (${parts.join(', ')}). Kritik değil, bazı özel nesneler atlandı; dosya normal okundu.`;
+  return { code, critical, parts, text };
+}
+function readWithCode(lib, bytes, type, warnings) {
+  let code = 0;
+  const orig = console.warn;
+  console.warn = (...a) => { if (typeof a[0] === 'string' && /error code/i.test(a[0]) && typeof a[1] === 'number') code = a[1]; else orig.apply(console, a); };
+  let data;
+  try { data = lib.dwg_read_data(bytes, type); } finally { console.warn = orig; }
+  if (code) { const e = explainDwgError(code); if (e.critical) warnings.push(e.text); else console.info(e.text); }
+  return data;
+}
+
 async function readDwg(bytes, warnings) {
   const { mod, lib } = await getLibreDwg();
   const ver = String.fromCharCode(...bytes.slice(0, 6));
   const supported = ['AC1012', 'AC1014', 'AC1015', 'AC1018', 'AC1021', 'AC1024', 'AC1027', 'AC1032'];
   if (!supported.includes(ver)) warnings.push(`DWG sürümü ${ver} beklenmeyen bir sürüm, okuma eksik olabilir.`);
-  const data = lib.dwg_read_data(bytes, mod.Dwg_File_Type.DWG);
+  const data = readWithCode(lib, bytes, mod.Dwg_File_Type.DWG, warnings);
   if (!data) throw new Error('DWG dosyası açılamadı.');
   let db;
   try { db = lib.convert(data); } finally { try { lib.dwg_free(data); } catch (e) { /* ignore */ } }
@@ -183,7 +210,7 @@ async function readDwg(bytes, warnings) {
 
 async function readDxfWithLibreDwg(bytes, warnings) {
   const { mod, lib } = await getLibreDwg();
-  const data = lib.dwg_read_data(bytes, mod.Dwg_File_Type.DXF);
+  const data = readWithCode(lib, bytes, mod.Dwg_File_Type.DXF, warnings);
   if (!data) throw new Error('DXF dosyası açılamadı.');
   let db;
   try { db = lib.convert(data); } finally { try { lib.dwg_free(data); } catch (e) { /* ignore */ } }

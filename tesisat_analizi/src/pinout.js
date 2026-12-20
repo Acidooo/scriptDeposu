@@ -298,9 +298,17 @@ export async function sha256Hex(text) {
  *  { pub, key, enc, hash, state } with state 'none' (no key yet), 'empty' (key, no library),
  *  'ready' (library already open in this browser) or 'locked' (password needed).
  */
+// The three site files are fetched once per page load, even when several parts of the page ask at the same time.
+const siteFiles = new Map();
+function fetchSiteFiles(base) {
+  if (!siteFiles.has(base)) {
+    const get = async (name) => { try { const r = await fetch(base + name, { cache: 'no-cache' }); return r.ok ? await r.text() : null; } catch (e) { return null; } };
+    siteFiles.set(base, Promise.all([get('pinouts.pub.json'), get('pinouts.key.json'), get('pinouts.enc')]));
+  }
+  return siteFiles.get(base);
+}
 export async function checkSiteLibrary(base = 'data/') {
-  const get = async (name) => { try { const r = await fetch(base + name, { cache: 'no-cache' }); return r.ok ? await r.text() : null; } catch (e) { return null; } };
-  const [pub, key, enc] = await Promise.all([get('pinouts.pub.json'), get('pinouts.key.json'), get('pinouts.enc')]);
+  const [pub, key, enc] = await fetchSiteFiles(base);
   const ok = (t, f) => t && t.slice(0, 200).includes(`"${f}"`);
   const out = { pub: ok(pub, 'harness-pinouts-pub') ? pub : null, key: ok(key, 'harness-pinouts-key') ? key : null, enc: ok(enc, 'harness-pinouts') ? enc : null };
   if (!out.key) return { ...out, state: 'none' };

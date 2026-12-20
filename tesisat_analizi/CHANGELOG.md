@@ -2,6 +2,12 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.7.3 – 20.12.2026
+- Sayfa ikonu (favicon) eklendi; konsoldaki favicon 404 kalktı.
+- Sitede yedek yokken yedek.enc.json için 404 isteği kalktı (sitede boş bir yer tutucu var).
+- Kütüphane dosyaları (anahtar, şifreli liste) açılışta bir kez indiriliyor; önceden ikişer kez iniyordu.
+- DWG okuyucunun "error code" uyarısı çözüldü: kritik olmayan kodlar konsolda bilgi olarak Türkçe açıklanıyor, kritik olanlar sayfada uyarı olarak çıkıyor.
+
 ## v1.7.2 – 20.12.2026
 - Her tesisatın açılma bilgisi (süre, önbellekten mi, saat) kendisiyle saklanıyor; tesisat değişince onunki görünüyor.
 
