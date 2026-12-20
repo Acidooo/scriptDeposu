@@ -1,14 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.6.4';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml } from './connectors.js?v=v1.6.4';
-import * as po from './pinout.js?v=v1.6.4';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.6.4';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.6.4';
-import { readCells } from './table-import.js?v=v1.6.4';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.6.4';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.6.4';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.6.5';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml } from './connectors.js?v=v1.6.5';
+import * as po from './pinout.js?v=v1.6.5';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.6.5';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.6.5';
+import { readCells } from './table-import.js?v=v1.6.5';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.6.5';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.6.5';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -274,7 +274,7 @@ export function initTrace(ctx) {
       <div class="trTitle">${connIconHtml(id, { pins: [...wired], description: ds.description })}<span class="trId">${esc(id)}</span>
         ${ds.description ? `<span class="trTitleDesc">${esc(ds.description)}</span>` : '<button class="link" id="trAddDesc">Açıklama ekle</button>'}${ds.note ? ` <span class="muted" title="Çizimdeki not">${esc(ds.note)}</span>` : ''}
         ${ds.sourceLabel ? `<span class="trSrc" title="Kaynak: ${esc(ds.sourceLabel)}${ds.unsure ? ' (emin değil)' : ''}">?</span>` : ''}
-        ${isOptionConn(id) ? '<span class="pill opt">Opsiyon</span>' : ''}
+        ${isOptionConn(id, po.libOptionConns()) ? '<span class="pill opt">Opsiyon</span>' : ''}
         <span class="spacer"></span>${pos(d, id) ? '<button class="mini" id="trLocate">Çizimde göster</button>' : ''}</div>
       <div class="trParts">${parts.map((p) => `<span class="partchip" title="${esc(p.text || '')}"><span class="muted">${esc(PART_ROLE_LABEL[p.role] || 'Parça no')}:</span> ${esc(p.pn)}</span>`).join('')}
         <span class="muted">${wired.size}${ds.pins ? '/' + esc(ds.pins) : ''} pin kullanılıyor</span></div></div>`;
