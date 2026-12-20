@@ -298,6 +298,8 @@
   @keyframes jobShine { from { background-position: -60px 0; } to { background-position: 300px 0; } }
   body.loading::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 50; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: topLoad 1.2s ease-in-out infinite; }
   @keyframes topLoad { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+  button.pot.potBtn { cursor: pointer; font-family: inherit; } button.pot.potBtn:hover { filter: brightness(1.12); box-shadow: 0 0 0 2px rgba(0,87,255,.25); }
+  button.pot.potBtn small { font-weight: 500; opacity: .85; }
 </style>
 </head>
 <body>
@@ -466,6 +468,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.6.3"></script>
+<script type="module" src="./src/ui.js?v=v1.6.4"></script>
 </body>
 </html>

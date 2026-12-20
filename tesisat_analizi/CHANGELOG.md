@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.6.4 – 20.12.2026
+- Konnektörler'de voltaj rozetinin üzerine gelince o voltajdaki pinler ve kesin/tahmin bilgisi görünüyor; tıklayınca Pin izlemede açılıyor.
+
 ## v1.6.3 – 20.12.2026
 - "Bükümlü" yerine "twisted kablo", "gerilim" yerine "voltaj" yazılıyor (başlıklar, Hatalar, lejant, Excel).
 - Kırmızı-beyaz (WR / RW) kablolar renkten 5V tahmini alıyor.
