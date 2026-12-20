@@ -15,6 +15,13 @@ const CONNECTOR_LETTERS = new Set(['CN', 'X', 'J', 'P', 'K', 'KN', 'CON', 'CONN'
 const SPLICE_LETTERS = new Set(['S', 'SP', 'SPL', 'EK']);
 // user's naming: FA, FB, FC, FD = fuse boxes; RA, RB, RC, RD = relay modules (E..H kept for larger machines)
 export const BOX_RE = /^([FR])([A-H])$/;
+/** Row tint for connector lists: 'splice' | 'fuse' | 'relay' | '' (from the id's last part: S12, FA, RB). */
+export function rowKind(id) {
+  const last = String(id || '').split('/').pop().toUpperCase();
+  if (/^S\d+$/.test(last)) return 'splice';
+  const b = BOX_RE.exec(last);
+  return b ? (b[1] === 'F' ? 'fuse' : 'relay') : '';
+}
 export const BOX_LABEL = { fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
 /** Description a splice or chassis point gets when the drawing names nothing else (the UI hides it next to its own tag). */
 export const KIND_DESC = { splice: 'Splice', ground: 'Şase' };

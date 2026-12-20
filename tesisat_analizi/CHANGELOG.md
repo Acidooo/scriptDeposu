@@ -2,6 +2,10 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.3.5 – 20.12.2026
+- Konnektör listelerinde (Konnektörler ve Pin izleme) splice, sigorta kutusu ve röle modülü satırları ayrı renk tonuyla gösteriliyor.
+- Firma listesinde C/CN4 ve C/CN5 adı MCU oldu.
+
 ## v1.3.4 – 20.12.2026
 - Tesisat değişince sayfa başlığı, dosya seçicinin yanındaki satır ve Pin izleme yeni tesisata göre güncelleniyor.
 
