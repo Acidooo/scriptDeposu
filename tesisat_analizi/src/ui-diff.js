@@ -1,6 +1,7 @@
 // "Revizyon" tab: compare two open harness files (old / new) with diff.js.
 // Wired into ui.js through initDiff(ctx); all DOM for the tab lives here and in index.html (#pane-diff).
-import { diffHarness, diffSheets, FIELD_LABEL } from './diff.js?v=v1.6.6';
+import { fold } from './fold.js?v=v1.6.7';
+import { diffHarness, diffSheets, FIELD_LABEL } from './diff.js?v=v1.6.7';
 
 const STATUS_LABEL = { added: 'Eklendi', removed: 'Silindi', changed: 'Değişti', same: 'Aynı' };
 const BY_LABEL = { code: 'kablo kodu ile eşleşti', ends: 'iki ucu ile eşleşti', oneEnd: 'tek ucu ile eşleşti', same: 'aynı kablo' };
@@ -65,8 +66,8 @@ export function initDiff(ctx) {
     const n = s.added + s.removed + s.changed;
     badge.textContent = n; badge.className = 'badge' + (n ? ' warn' : ' ok');
     for (const k of ['added', 'removed', 'changed', 'same']) $(`#dc-${k}`).textContent = `(${s[k]})`;
-    const q = st.q.toLocaleLowerCase('tr');
-    const match = (e) => !q || [e.old, e.new].some((r) => r && COLS.some((k) => String(r[k] ?? '').toLocaleLowerCase('tr').includes(q)));
+    const q = fold(st.q);
+    const match = (e) => !q || [e.old, e.new].some((r) => r && COLS.some((k) => fold(r[k]).includes(q)));
     const list = entries(d).filter((e) => st.show[e.status] && match(e));
     const c = d.connectors;
     const connHtml = (c.added.length || c.removed.length || c.changed.length) ? `<details class="dconn" ${c.added.length + c.removed.length ? 'open' : ''}><summary>Konnektör / nokta: ${c.added.length} eklendi, ${c.removed.length} kaldırıldı, ${c.changed.length} pin değişikliği</summary>

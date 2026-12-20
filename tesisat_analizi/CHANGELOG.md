@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.6.7 – 20.12.2026
+- Aramalar Türkçe harflerden bağımsız: "sile" SILECEK'i, "şase" SASE'yi, "konnektör" KONNEKTOR'u buluyor (ı/i, ş/s, ğ/g, ç/c, ö/o, ü/u aynı).
+
 ## v1.6.6 – 20.12.2026
 - C/CN19 Cam Fıskiye Motoru (Yan) de opsiyon olarak işaretlendi.
 
