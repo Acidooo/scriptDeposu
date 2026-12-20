@@ -1,14 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.4.2';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml } from './connectors.js?v=v1.4.2';
-import * as po from './pinout.js?v=v1.4.2';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.4.2';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.4.2';
-import { readCells } from './table-import.js?v=v1.4.2';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.4.2';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.4.2';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.5.0';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml } from './connectors.js?v=v1.5.0';
+import * as po from './pinout.js?v=v1.5.0';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.5.0';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.5.0';
+import { readCells } from './table-import.js?v=v1.5.0';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.5.0';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.5.0';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -106,7 +106,7 @@ export function initTrace(ctx) {
     const d = getCur();
     syncDoc();
     renderLibNote();
-    if (!d) { box.innerHTML = '<div class="note info">Bir çizim açın; konnektörleri ve pinlerini burada izleyebilirsiniz.</div>'; return; }
+    if (!d) { box.innerHTML = '<div class="emptyState"><b>Henüz açık dosya yok</b><span>Bir çizim açınca konnektörleri ve her pinin gittiği yeri burada izleyebilirsiniz.</span></div>'; return; }
     const m = data();
     // datalist: every connector with its description
     const ids = [...m.conns.keys()].filter((id) => id.includes("/")).sort(natural); // a word like KOAKSIYEL in an address column is not a connector
@@ -278,6 +278,17 @@ export function initTrace(ctx) {
       <div class="trParts">${parts.map((p) => `<span class="partchip" title="${esc(p.text || '')}"><span class="muted">${esc(PART_ROLE_LABEL[p.role] || 'Parça no')}:</span> ${esc(p.pn)}</span>`).join('')}
         <span class="muted">${wired.size}${ds.pins ? '/' + esc(ds.pins) : ''} pin kullanılıyor</span></div></div>`;
     const panel = tracePanel(d, m);
+    // worst issue on the wires at each pin, for the dot in the pin column
+    const RANK = { error: 0, warn: 1, info: 2 }, pinIssue = new Map();
+    if (d.issueIndex?.size) for (const r of d.rows || []) {
+      const e = d.issueIndex.get(`${r.tableId}\u0001${r.rowIndex}`);
+      if (!e) continue;
+      for (const a of [r.from, r.to]) {
+        if (!a) continue;
+        const k = addrKey(a), o = pinIssue.get(k);
+        if (!o || RANK[e.severity] < RANK[o.severity]) pinIssue.set(k, { severity: e.severity, messages: e.messages });
+      }
+    }
     const rows = pins.map((p) => {
       const addr = `${id}/${p}`;
       const used = wired.has(p);
@@ -286,7 +297,7 @@ export function initTrace(ctx) {
       const pot = used ? potInfo(d, raw(m, addr)) : null;
       const sel = st.pin === p;
       const ws = used ? firstWire(res) : [];
-      const tr = `<tr data-pin="${esc(p)}" class="${sel ? 'sel' : ''}${used ? '' : ' unused'}"><td class="num"><b>${sel ? '▾' : '▸'} ${esc(p)}</b></td>
+      const tr = `<tr data-pin="${esc(p)}" class="${sel ? 'sel' : ''}${used ? '' : ' unused'}"><td class="num"><b>${sel ? '▾' : '▸'} ${esc(p)}</b>${(() => { const iss = used && pinIssue.get(addrKey(addr)); return iss ? ` <span class="pinDot ${esc(iss.severity)}" title="${esc([...new Set(iss.messages)].join('\n'))}"></span>` : ''; })()}</td>
         <td><input class="pinIn" data-pin="${esc(p)}" value="${esc(e?.source === 'box' ? '' : e?.name || '')}" placeholder="${e?.source === 'box' ? esc(e.name) + (used ? '' : ' · boş') : used ? 'pin adı / fonksiyon' : 'boş pin'}" title="${e?.source === 'library' ? 'Firma kütüphanesinden; değiştirirseniz sizin yazdığınız geçerli olur' : 'Yazın, sonra Enter’a basın ya da başka bir yere tıklayın'}"${e?.source === 'library' ? ' data-lib="1"' : ''}></td>
         <td>${used ? (ws.length ? wireHtml(d, ws[0]) + (ws.length > 1 ? ` <span class="muted">+${ws.length - 1}</span>` : '') : '') : '<span class="muted">kablo yok</span>'} ${pot ? potHtml(pot) : ''}</td>
         <td class="trTo">${used ? endpointText(d, res) : ''}</td></tr>`;
@@ -323,7 +334,15 @@ export function initTrace(ctx) {
       }
     }
     render();
-    if (autoAsk && st.site.state === 'locked' && !sessionStorage.getItem('harness.libAsked')) { sessionStorage.setItem('harness.libAsked', '1'); openLib(); }
+    if (autoAsk) { st.askLib = true; maybeAskLib(); }
+  }
+  // ask for the library password once per session, and only once a file is open (not over the empty start screen)
+  function maybeAskLib() {
+    if (!st.askLib || st.site?.state !== 'locked') return;
+    if (!(ctx.getDocs?.() || []).some((x) => x.rows?.length)) return;
+    st.askLib = false;
+    if (sessionStorage.getItem('harness.libAsked')) return;
+    sessionStorage.setItem('harness.libAsked', '1'); openLib();
   }
 
   function libDialog() {
@@ -750,7 +769,7 @@ export function initTrace(ctx) {
     /** one step back inside the tab, when it has its own history; false when it has none */
     back() { if (!st.active || !st.hist.length) return false; goBack(); return true; },
     onTab(name) { st.active = name === 'trace'; if (st.active) render(); applyPreview(); },
-    onDocsChanged() { syncDoc(); st.memo = null; if (st.active) { if (st.conn) selectConn(st.conn, st.pin); else render(); } applyPreview(); },
+    onDocsChanged() { maybeAskLib(); syncDoc(); st.memo = null; if (st.active) { if (st.conn) selectConn(st.conn, st.pin); else render(); } applyPreview(); },
     /** Marks for the preview while this tab shows a traced pin: the wire-list rows on its path. */
     marksFor(d) {
       if (!st.active || !st.res?.found || d !== getCur()) return null;

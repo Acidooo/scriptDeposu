@@ -2,6 +2,14 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.5.0 – 20.12.2026
+- Kütüphane parolası sayfa açılınca değil, ilk dosya açıldıktan sonra soruluyor.
+- Klavye kısayolları: 1–5 sekmeler, / arama, ? yardım (başlıkta ? düğmesi).
+- Boş sekmelerde ne yapılacağını söyleyen mesaj ve "Örnek veriyle dene" düğmesi.
+- Konnektörler listesinde adın yanında "izle ›" ile Pin izlemeye geçiş.
+- Pin izlemede sorunu olan pinin yanında renkli nokta (üzerine gelince sorun yazıyor).
+- Dosya okunurken ilerleme çubuğu ve sayfanın üstünde yükleme şeridi.
+
 ## v1.4.2 – 20.12.2026
 - Tireli pin adresleri (CN12-3 = pin 3) Pin izlemede ve konnektör sayfasında kablosuyla görünüyor.
 

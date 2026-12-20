@@ -270,6 +270,22 @@
   .trPaste textarea { width: 100%; box-sizing: border-box; font: 12px ui-monospace, monospace; margin: 6px 0; }
   .trForm { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin: 6px 0 10px; }
   .note.warn { background: var(--warn-bg); }
+  .helpDlg { max-width: 520px; }
+  .helpKeys td { padding: 4px 8px; vertical-align: top; font-size: var(--fs-sm); }
+  .helpKeys td:first-child { white-space: nowrap; }
+  kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--field); font: 600 11px/16px ui-monospace, monospace; text-align: center; }
+  .emptyState { display: flex; flex-direction: column; align-items: center; gap: var(--s2); margin: 48px auto; max-width: 360px; padding: var(--s4); text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); }
+  .emptyState b { color: var(--text); font-size: var(--fs); }
+  .goTrace { font-size: var(--fs-xs); margin-left: var(--s1); opacity: .75; }
+  .goTrace:hover { opacity: 1; }
+  .pinDot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; vertical-align: middle; background: var(--warn); }
+  .pinDot.error { background: var(--err); }
+  .pinDot.info { background: var(--accent); }
+  .jobBar { height: 4px; margin-top: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .jobBar i { display: block; height: 100%; background: var(--accent); transition: width .4s ease; background-image: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); background-size: 60px 100%; background-repeat: no-repeat; animation: jobShine 1.1s linear infinite; }
+  @keyframes jobShine { from { background-position: -60px 0; } to { background-position: 300px 0; } }
+  body.loading::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 50; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: topLoad 1.2s ease-in-out infinite; }
+  @keyframes topLoad { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 </style>
 </head>
 <body>
@@ -282,6 +298,7 @@
   <button id="closeDocBtn" disabled title="Seçili tesisatı listeden kaldır">Kapat</button>
   <span id="status"></span>
   <span class="spacer"></span>
+  <button id="helpBtn" class="mini" title="Klavye kısayolları (?)" aria-label="Yardım">?</button>
   <button id="compareBtn" data-tab="diff" title="İki tesisatı ya da revizyonu karşılaştır">Tesisat karşılaştırma <span class="badge" id="diffCount">0</span></button>
   <!-- TR/EN düğmesi şimdilik kapalı (kullanıcı isteği, 20.12.2026); kod src/i18n.js içinde duruyor -->
   <button id="langBtn" class="mini" hidden>EN</button>
@@ -437,6 +454,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.4.2"></script>
+<script type="module" src="./src/ui.js?v=v1.5.0"></script>
 </body>
 </html>
