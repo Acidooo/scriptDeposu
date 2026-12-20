@@ -169,7 +169,9 @@
   .relayCard.empty { border-style: dashed; background: transparent; }
   .relayCard.diode { border-color: #e0a800; }
   .rcHead { display: flex; align-items: center; justify-content: space-between; }
-  .rcLine { font-size: 11px; line-height: 1.5; } .bcT { white-space: nowrap; } .bcT b { color: var(--muted); font-weight: 600; }
+  .rcLine { font-size: 11px; line-height: 1.5; display: flex; flex-direction: column; } .bcT { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bcT b { color: var(--muted); font-weight: 600; display: inline-block; min-width: 2.4em; }
+  .relayCard.warn { border-color: var(--warn); background: var(--warn-bg); }
+  .relayCard .pill.bad { white-space: normal; font-size: 10px; }
   .pill.unk { background: transparent; border: 1px dashed var(--line); color: var(--muted); font-weight: 400; }
   .boxPanel { padding: 6px 8px 10px; border-bottom: 1px solid var(--line); }
   .boxPanel table { margin-top: 6px; }
@@ -411,6 +413,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.3.6"></script>
+<script type="module" src="./src/ui.js?v=v1.3.7"></script>
 </body>
 </html>

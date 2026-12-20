@@ -1,14 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.6';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind } from './connectors.js?v=v1.3.6';
-import * as po from './pinout.js?v=v1.3.6';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.6';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.6';
-import { readCells } from './table-import.js?v=v1.3.6';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.6';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.6';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.7';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind } from './connectors.js?v=v1.3.7';
+import * as po from './pinout.js?v=v1.3.7';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.7';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.7';
+import { readCells } from './table-import.js?v=v1.3.7';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.7';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.7';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -569,11 +569,17 @@ export function initTrace(ctx) {
     for (let n = 1; n <= max; n++) {
       const inf = info[key(n)] || {}, dz = DIODE[inf.diode];
       const t = (term) => wiresAt(d, `${id}/${n}/${term}`);
-      const part = (term, arrow) => { const ws = t(term); return ws.length ? `<span class="bcT"><b>${term}</b>${arrow}${ws.map((w) => swatchHtml(w.color, d.colorLegend) + esc(shortA(w.other))).join(', ')}</span>` : ''; };
+      // one line per pin, 86 85 30 87 87a in that order; an unused 87a says so
+      const part = (term, arrow) => { const ws = t(term); return `<span class="bcT"><b>${term}</b>${ws.length ? arrow + ws.map((w) => swatchHtml(w.color, d.colorLegend) + esc(shortA(w.other))).join(', ') : ': <span class="muted">boş</span>'}</span>`; };
       const used = ['30', '85', '86', '87', '87a'].some((x) => t(x).length);
-      cards.push(`<button class="relayCard${used ? '' : ' empty'}${inf.diode === 'yes' ? ' diode' : ''}" data-pinsel="${n}/86">
+      // the contact's two ends on the same point (30 and 87, or 30 and 87a) would short the relay out
+      const ends = (term) => new Set(t(term).map((w) => String(w.other || '').toUpperCase()).filter(Boolean));
+      const e30 = ends('30'), same = ['87', '87a'].filter((x) => [...ends(x)].some((o) => e30.has(o)));
+      const warn = same.length ? `30 ve ${same.join(', ')} aynı yere gidiyor: kontak kısa devre olur` : '';
+      cards.push(`<button class="relayCard${used ? '' : ' empty'}${inf.diode === 'yes' ? ' diode' : ''}${warn ? ' warn' : ''}" data-pinsel="${n}/86"${warn ? ` title="${esc(warn)}"` : ''}>
         <span class="rcHead"><b>R${n}</b>${dz ? `<span class="pill ${dz[1]}">${dz[0]}</span>` : '<span class="pill unk">diyot ?</span>'}</span>
-        <span class="rcLine">${[part('86', ' ← '), part('85', ' ← '), part('30', ' ← '), part('87', ' → '), part('87a', ' → ')].filter(Boolean).join(' · ') || '<span class="muted">boş</span>'}</span></button>`);
+        ${used ? `<span class="rcLine">${[part('86', ' ← '), part('85', ' ← '), part('30', ' ← '), part('87', ' → '), part('87a', ' → ')].join('')}</span>` : '<span class="rcLine muted">boş</span>'}
+        ${warn ? `<span class="pill bad">${esc(warn)}</span>` : ''}</button>`);
     }
     return `<div class="boxPanel"><div class="relayGrid">${cards.join('')}</div><div class="muted">Röleler 5 pinli SPDT: 30 ortak, 85/86 bobin, 87 normalde açık, 87a normalde kapalı. Diyotlu rölede 86 artı, 85 eksi olmalı; seçim bu tarayıcıda saklanır.</div>
       <table class="grid"><thead><tr><th>No</th><th>Diyot</th><th>30 ortak</th><th>85 bobin</th><th>86 bobin</th><th>87 NO</th><th>87a NC</th></tr></thead><tbody>${rows}</tbody></table></div>`;

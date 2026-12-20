@@ -2,6 +2,10 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.3.7 – 20.12.2026
+- Röle kartlarında her pin (86, 85, 30, 87, 87a) kendi satırında; bağlı olmayan pin "boş" yazıyor.
+- 30 ile 87 (ya da 87a) aynı yere gidiyorsa röle kartı turuncu olup uyarı gösteriyor.
+
 ## v1.3.6 – 20.12.2026
 - "Çizimde göster" düğmeleri artık çizimde o yere yakınlaşıp ortalıyor ve işaretliyor. Pin izlemedeki rota görünümü pin listesi tablosunu katmadan yalnız rotaya sığıyor.
 - "Kontroller" sekmesinin adı "Hatalar" oldu (Excel sayfası da).
