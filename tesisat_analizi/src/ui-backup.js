@@ -1,8 +1,8 @@
 // "Yedek" dialog: download an encrypted backup of all edits, open one (from the site's data/ folder or a file),
 // and merge it into this browser after the user picks what to take. Uses the pinout library's key pair:
 // sealing needs only the public key; opening needs the password (or the key remembered on this device).
-import * as bk from './backup.js?v=v1.8.1';
-import * as po from './pinout.js?v=v1.8.1';
+import * as bk from './backup.js?v=v1.8.2';
+import * as po from './pinout.js?v=v1.8.2';
 
 const DATA_BASE = 'data/';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -59,7 +59,7 @@ export function initBackup({ button }) {
             <label><input type="checkbox" id="bkRemember" checked> Bu cihazda hatırla</label></div>`) : '<p class="muted">Yedeği açmak için önce anahtar gerekir.</p>'}
         <div class="bkRow"><button id="bkOpen"${siteText && K ? '' : ' disabled'}>Sitedeki yedeği aç</button> <span class="muted" id="bkMsg"></span></div>`;
     dlg.innerHTML = `<div class="dlgHead"><b>Düzenlemelerin yedeği</b><button class="mini" data-close>Kapat</button></div>
-      <div class="dlgBody" style="padding:10px 14px">
+      <div class="dlgBody">
         <p class="muted">Konnektör açıklamaları, pinout'lar, voltaj kuralları, sigorta/röle bilgileri, opsiyonlar, geçişler ve FLRY-B tablosu bu tarayıcıda saklanır. Yedek hepsini şifreli tek dosyada toplar.</p>
         <p><b>Bu tarayıcıda:</b> ${countLine()}</p>
         ${K ? makeHtml : setupHtml}${openHtml}${diffHtml}</div>`;

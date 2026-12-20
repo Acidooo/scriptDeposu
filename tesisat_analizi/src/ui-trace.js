@@ -1,16 +1,16 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { fold } from './fold.js?v=v1.8.1';
-import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.8.1';
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.8.1';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.8.1';
-import * as po from './pinout.js?v=v1.8.1';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.8.1';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.8.1';
-import { readCells } from './table-import.js?v=v1.8.1';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.8.1';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.8.1';
+import { fold } from './fold.js?v=v1.8.2';
+import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.8.2';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.8.2';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.8.2';
+import * as po from './pinout.js?v=v1.8.2';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.8.2';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.8.2';
+import { readCells } from './table-import.js?v=v1.8.2';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.8.2';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.8.2';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -366,7 +366,7 @@ export function initTrace(ctx) {
     dlg = document.createElement('dialog');
     dlg.id = 'trLibDlg';
     dlg.innerHTML = `<div class="dlgHead"><b>Firma pinout kütüphanesi</b><button class="mini" data-close>Kapat</button></div>
-      <div class="dlgBody" style="padding:10px 14px;max-width:560px">
+      <div class="dlgBody" style="max-width:560px">
         <div id="trLibState"></div>
         <form id="trUnlockForm" class="trForm" hidden>
           <input type="text" autocomplete="username" value="pinout-kutuphanesi" hidden>
@@ -673,7 +673,7 @@ export function initTrace(ctx) {
     const table = loadBridgeTable();
     const inp = (v, f, i) => `<input class="brIn" data-i="${i}" data-f="${f}" value="${esc(v || '')}" style="width:120px">`;
     dlg.innerHTML = `<div class="dlgHead"><b>Tesisatlar arası geçişler</b><button class="mini" data-close>Kapat</button></div>
-      <div class="dlgBody" style="padding:10px 14px">
+      <div class="dlgBody">
         <p class="muted">Açık dosyalarda bulunan eşler. Numarası iki tarafta farklı olan geçişleri aşağıdaki tabloya tesisat koduyla yazın; tablo bu tarayıcıda saklanır ve otomatik eşleştirmenin önüne geçer.</p>
         <table class="grid"><thead><tr><th>Tesisat</th><th>Konnektör</th><th>Karşı tesisat</th><th>Konnektör</th><th>Nasıl bulundu</th></tr></thead><tbody>
           ${found.map((r) => `<tr>${r.map((c) => `<td>${esc(c || '')}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="5" class="muted">İki tesisat birlikte açık değil ya da ara konnektör yok.</td></tr>'}</tbody></table>
@@ -693,7 +693,7 @@ export function initTrace(ctx) {
     const t = loadAmpTable(), custom = isCustomAmpTable();
     const num = (v, f, i) => `<input type="number" step="any" min="0" class="ampIn" data-i="${i}" data-f="${f}" value="${esc(String(v))}" style="width:90px">`;
     dlg.innerHTML = `<div class="dlgHead"><b>FLRY-B kesit / sigorta tablosu</b><button class="mini" data-close>Kapat</button></div>
-      <div class="dlgBody" style="padding:10px 14px">
+      <div class="dlgBody">
         <p class="muted">${esc(FLRYB_NOTE)}</p>
         <p class="muted">Tek ölçülü değer: ${esc(FLRYB_REF.text)}. <a href="${esc(FLRYB_REF.url)}" target="_blank" rel="noopener noreferrer">Kaynak</a></p>
         <p class="muted">Sigorta uyarısı bu tabloyu kullanır: sigortanın amperi, çıkıştaki (b) en ince kablonun kesitine yazılan değerden büyükse uyarı verir. ${custom ? '<b>Kendi değerleriniz kullanılıyor.</b>' : 'Varsayılan değerler kullanılıyor.'}</p>

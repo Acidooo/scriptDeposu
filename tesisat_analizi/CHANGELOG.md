@@ -2,6 +2,10 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.8.2 – 20.12.2026
+- Pencereler düzenlendi: başlık ve alt çubuk sabit, içerik kaydırılabilir, yükseklik ekrana göre; tüm pencerelerde aynı iç boşluk.
+- Yardım penceresi bölümlere ayrıldı (Dosyalar, Klavye kısayolları, Çizim ve gezinme); kısayol tablosu hizalı.
+
 ## v1.8.1 – 20.12.2026
 - MCU/TCU pinlerinde işleve göre renk: 12V besleme/kontak kırmızı, güç GND siyah, sinyal GND gri, sensör besleme 5V/10V sarı, giriş mavi, HS çıkış turuncu, LS çıkış mor, PWM/analog çıkış kahverengi, CAN/LIN/Ethernet yeşil, kullanılmıyor kesikli gri.
 - Renkler pin işlevi etiketlerinde (sol çizgi), Konnektörler pin kutucuklarında (üst çizgi) ve Pin izleme pin satırlarında (kare) görünüyor; ilgili sekmelerin lejantında listeleniyor.
