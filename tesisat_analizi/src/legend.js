@@ -30,7 +30,7 @@ const KINDS = [
   ['tr.rk-fuse', row('rgba(230, 140, 20, 0.22)', 'sigorta kutusu')],
   ['tr.rk-relay', row('rgba(20, 160, 150, 0.2)', 'röle modülü')],
   ['.kIcon.k-bridge', chip('<span class="kIcon k-bridge">⇄</span>', 'tesisat geçişi')],
-  ['.kIcon.k-splice', chip('<span class="kIcon k-splice">◆</span>', 'splice')],
+  ['.kIcon.k-splice', chip('<span class="kIcon k-splice">⊥</span>', 'splice')],
   ['.kIcon.k-fuse', chip('<span class="kIcon k-fuse">▬</span>', 'sigorta')],
   ['.kIcon.k-relay', chip('<span class="kIcon k-relay">▣</span>', 'röle')],
 ];
@@ -111,7 +111,7 @@ export function drawLegendHtml(v) {
     out.push('<b>Pin izleme:</b>');
     if (pts.some((p) => p.kind === 'start')) out.push(PT('#00c8c8', 'başlangıç'));
     if (pts.some((p) => p.kind !== 'start' && p.kind !== 'splice' && p.kind !== 'ground')) out.push(PT('#00b830', 'konnektör'));
-    if (pts.some((p) => p.kind === 'splice')) out.push(PT('#b000ff', 'splice'));
+    if (pts.some((p) => p.kind === 'splice')) out.push('<span class="lg"><b style="color:#b000ff;display:inline-block;width:12px;text-align:center">⊥</b>splice</span>');
     if (pts.some((p) => p.kind === 'ground')) out.push(PT('#1a1a1a', 'şase'));
     out.push(`<span class="lg"><i class="lgLine"></i>kablo yolu, kendi renginde</span>`);
   }

@@ -19,7 +19,7 @@ export const BOX_RE = /^([FR])([A-H])$/;
 export function isBridgeConn(id) { return /^[A-Z]{1,3}-[A-Z]{1,3}\/CN\d/i.test(String(id || '')); }
 const ICONS = {
   bridge: ['⇄', 'Tesisat geçişi: başka bir tesisata bağlanan konnektör'],
-  splice: ['◆', 'Splice'], fuse: ['▬', 'Sigorta'], relay: ['▣', 'Röle'],
+  splice: ['⊥', 'Splice'], fuse: ['▬', 'Sigorta'], relay: ['▣', 'Röle'],
 };
 /** Small icon before a name in connector lists: transition, splice, fuse box or relay module; '' for others. */
 export function connIconHtml(id, info) {

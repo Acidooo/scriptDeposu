@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.7.6 – 20.12.2026
+- Splice işareti ◆ yerine ters T (⊥): listelerde, Pin izlemede, lejantlarda ve çizimdeki rota noktalarında (mor).
+
 ## v1.7.5 – 20.12.2026
 - Açılış kutusu sadeleşti: başlık, tek satır, iki düğme, en altta küçük önbellek notu.
 - DWG sürümleri, R2000 önerisi ve birden fazla tesisat bilgisi "?" yardımına taşındı.

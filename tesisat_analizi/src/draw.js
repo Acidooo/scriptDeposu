@@ -163,7 +163,12 @@ function paintRoute(ctx, r, X, Y) {
   for (const p of r.pts || []) {
     const sx = X(p.x), sy = Y(p.y), start = p.kind === 'start';
     ctx.fillStyle = start ? '#00c8c8' : p.kind === 'splice' ? '#b000ff' : p.kind === 'ground' ? '#1a1a1a' : '#00b830';
-    ctx.beginPath(); ctx.arc(sx, sy, start ? 8 : 6, 0, Math.PI * 2); ctx.fill();
+    if (p.kind === 'splice') {
+      // splice = inverted T (⊥) in purple, white halo so it stays visible on the drawing
+      const T = () => { ctx.beginPath(); ctx.moveTo(sx, sy - 7); ctx.lineTo(sx, sy + 6); ctx.moveTo(sx - 7, sy + 6); ctx.lineTo(sx + 7, sy + 6); };
+      ctx.lineCap = 'square'; T(); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 7; ctx.stroke();
+      T(); ctx.strokeStyle = '#b000ff'; ctx.lineWidth = 3.5; ctx.stroke(); ctx.lineCap = 'round';
+    } else { ctx.beginPath(); ctx.arc(sx, sy, start ? 8 : 6, 0, Math.PI * 2); ctx.fill(); }
     if (p.label) {
       const w = ctx.measureText(p.label).width;
       ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(sx + 9, sy - 9, w + 6, 16);
