@@ -2,6 +2,10 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.8.0 – 20.12.2026
+- Röle sürüş kontrolü: MCU/TCU HS ve LS çıkışları splice'lar üzerinden röleye kadar izleniyor. HS karşısı GND, LS karşısı +12V; bobinin iki ucu da artı ya da eksiyse hata. Diyotlu rölede 86 artı, 85 eksi; ters bağlıysa hata, diyot bilgisi yoksa uyarı, diyotsuzsa bilgi. Çıkış kontak pinine (30, 87, 87a) giderse hata.
+- Sonuçlar Hatalar'da "Röle sürüş kontrolü" grubunda, röle kartında rozet olarak ve Pin izlemede çıkış ya da röle pini açılınca görünüyor.
+
 ## v1.7.7 – 20.12.2026
 - Pin izleme listesi Konnektörler'le aynı sırada: geçişler, sigorta kutuları, röleler, CN'ler (numara sırası), C-C kamera geçişleri, en altta splice'lar. İki liste tek ortak sıralama işlevini kullanıyor.
 

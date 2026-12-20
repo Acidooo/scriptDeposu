@@ -1,15 +1,15 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { fold } from './fold.js?v=v1.7.7';
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.7.7';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.7.7';
-import * as po from './pinout.js?v=v1.7.7';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.7.7';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.7.7';
-import { readCells } from './table-import.js?v=v1.7.7';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.7.7';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.7.7';
+import { fold } from './fold.js?v=v1.8.0';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.8.0';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.8.0';
+import * as po from './pinout.js?v=v1.8.0';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.8.0';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.8.0';
+import { readCells } from './table-import.js?v=v1.8.0';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.8.0';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.8.0';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -251,9 +251,20 @@ export function initTrace(ctx) {
       <div class="trSum">${nodeHtml(d, startStep, { link: false })} ${pot ? potHtml(pot) : ''}
         <span class="muted">· ${res.endpoints.length} uç, ${res.splices.length} splice, ${res.rows.length} kablo</span>
         <button class="mini" id="trZoomRoute" title="Rotayı çizimde göster">Çizimde göster</button></div>
-      ${crossFor(d, start)}
+      ${crossFor(d, start)}${driveFor(d, start)}
       <div class="trTree">${treeHtml(d, res) || '<div class="muted">Başka uç yok.</div>'}</div>
       ${stopped}</div>`;
+  }
+
+  // relay drive results (relaydrive.js) that name this pin: an MCU/TCU output or a relay pin
+  function driveFor(d, start) {
+    const rel = d.relayDrive?.relays; if (!rel) return '';
+    const re = new RegExp(`(^|[\\s(←,])${start.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[\\s:,)])`, 'i');
+    const seen = new Set(), out = [];
+    for (const list of rel.values()) for (const x of list) if (!seen.has(x.text) && re.test(x.text)) { seen.add(x.text); out.push(x); }
+    if (!out.length) return '';
+    const CLS = { error: 'note', warn: 'note', info: 'note info', ok: 'note info' };
+    return `<div class="trDrive">${out.map((x) => `<div class="${CLS[x.severity] || 'note'}"><b>Röle sürüşü:</b> ${esc(x.text)}</div>`).join('')}</div>`;
   }
 
   function crumbs() {
@@ -598,10 +609,16 @@ export function initTrace(ctx) {
       const ends = (term) => new Set(t(term).map((w) => String(w.other || '').toUpperCase()).filter(Boolean));
       const e30 = ends('30'), same = ['87', '87a'].filter((x) => [...ends(x)].some((o) => e30.has(o)));
       const warn = same.length ? `30 ve ${same.join(', ')} aynı yere gidiyor: kontak kısa devre olur` : '';
+      // MCU/TCU output drive check (relaydrive.js), worst result first
+      const RANK = { error: 0, warn: 1, info: 2, ok: 3 };
+      const drv = (d.relayDrive?.relays.get(String(key(n)).replace(/\s+/g, '').toLocaleUpperCase('tr-TR')) || []).slice().sort((p, q) => RANK[p.severity] - RANK[q.severity]);
+      const DRV = { error: ['bad', 'Sürüş hatası'], warn: ['warnp', 'Sürüş: kontrol edin'], info: ['ok', 'HS/LS sürüş doğru'], ok: ['ok', 'Sürüş doğru'] };
+      const dv = drv[0] && DRV[drv[0].severity];
+      const drvPill = dv ? `<span class="pill ${dv[0]}" title="${esc(drv.map((x) => x.text).join('\n'))}">${dv[1]}</span>` : '';
       cards.push(`<button class="relayCard${used ? '' : ' empty'}${inf.diode === 'yes' ? ' diode' : ''}${warn ? ' warn' : ''}" data-pinsel="${n}/86"${warn ? ` title="${esc(warn)}"` : ''}>
         <span class="rcHead"><b>R${n}</b>${dz ? `<span class="pill ${dz[1]}">${dz[0]}</span>` : '<span class="pill unk">diyot ?</span>'}</span>
         ${used ? `<span class="rcLine">${[part('86', ' ← '), part('85', ' ← '), part('30', ' ← '), part('87', ' → '), part('87a', ' → ')].join('')}</span>` : '<span class="rcLine muted">boş</span>'}
-        ${warn ? `<span class="pill bad">${esc(warn)}</span>` : ''}</button>`);
+        ${warn ? `<span class="pill bad">${esc(warn)}</span>` : ''}${drvPill}${drv[0] && drv[0].severity !== 'ok' && drv[0].severity !== 'info' ? `<span class="rcLine rcDrv">${esc(drv[0].text.replace(/^.*?: (?=[^:]*$)/, ''))}</span>` : ''}</button>`);
     }
     return `<div class="boxPanel"><div class="relayGrid">${cards.join('')}</div><div class="muted">Röleler 5 pinli SPDT: 30 ortak, 85/86 bobin, 87 normalde açık, 87a normalde kapalı. Diyotlu rölede 86 artı, 85 eksi olmalı; seçim bu tarayıcıda saklanır.</div>
       <table class="grid"><thead><tr><th>No</th><th>Diyot</th><th>30 ortak</th><th>85 bobin</th><th>86 bobin</th><th>87 NO</th><th>87a NC</th></tr></thead><tbody>${rows}</tbody></table></div>`;
