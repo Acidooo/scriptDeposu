@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.6.2 – 20.12.2026
+- Konnektör listesine M/FA (Sigorta Kutusu FA) eklendi; eski TC/ adresleri artık M/ ile yazılıyor.
+
 ## v1.6.1 – 20.12.2026
 - Konnektör listesinden TC önekli satır kaldırıldı (yeni revizyonlarda TC yok).
 
