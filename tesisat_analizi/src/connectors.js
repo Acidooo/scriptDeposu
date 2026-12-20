@@ -15,6 +15,8 @@ const CONNECTOR_LETTERS = new Set(['CN', 'X', 'J', 'P', 'K', 'KN', 'CON', 'CONN'
 const SPLICE_LETTERS = new Set(['S', 'SP', 'SPL', 'EK']);
 // user's naming: FA, FB, FC, FD = fuse boxes; RA, RB, RC, RD = relay modules (E..H kept for larger machines)
 export const BOX_RE = /^([FR])([A-H])$/;
+/** A connector between two harnesses ("C-M/CN1", "SC-C/CN7"). */
+export function isBridgeConn(id) { return /^[A-Z]{1,3}-[A-Z]{1,3}\/CN\d/i.test(String(id || '')); }
 /** Row tint for connector lists: 'splice' | 'fuse' | 'relay' | '' (from the id's last part: S12, FA, RB). */
 export function rowKind(id) {
   const last = String(id || '').split('/').pop().toUpperCase();
@@ -384,6 +386,8 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
   for (const id of [...ids].sort(natural)) {
     const u = used.get(id);
     const f = found.get(id);
+    // an example in a drawing note ("ÖRN: C/CN1") is not a connector unless the pin list uses it
+    if (!u && f && /\bORN(EK)?\b/.test(norm(f.label || ''))) continue;
     const a = parseAddress(id) || { short: id, prefix: '', kind: 'other' };
     const kind = (u && u.kind) || a.kind;
     let description = f && f.description ? f.description : (BOX_LABEL[kind] ? `${BOX_LABEL[kind]} ${id.split("/").pop()}` : '');

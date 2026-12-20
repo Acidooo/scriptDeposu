@@ -1,19 +1,20 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.8';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind } from './connectors.js?v=v1.3.8';
-import * as po from './pinout.js?v=v1.3.8';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.8';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.8';
-import { readCells } from './table-import.js?v=v1.3.8';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.8';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.8';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.9';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, isBridgeConn } from './connectors.js?v=v1.3.9';
+import * as po from './pinout.js?v=v1.3.9';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.9';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.9';
+import { readCells } from './table-import.js?v=v1.3.9';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.9';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.9';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
 const LIB_BASE = 'data/';
 
+const BRIDGE_ICON = '<span class="brIcon" title="Tesisat geçişi: başka bir tesisata bağlanan konnektör">⇄</span>';
 export function initTrace(ctx) {
   const { getCur, preview, esc, setStatus, saveBytes, describe, potInfo, potHtml, showTab, updateMarks } = ctx;
   const $ = (s) => document.querySelector(s);
@@ -161,7 +162,7 @@ export function initTrace(ctx) {
     const ds = describe(d, id), parts = partsOf(d, id);
     const used = m.conns.get(id)?.pins.size || 0;
     const rk = rowKind(id);
-    return `<tr data-conn="${esc(id)}"${rk ? ` class="rk-${rk}"` : ''} style="cursor:pointer"><td><b>${esc(id)}</b></td><td class="trDesc">${ds.description ? esc(ds.description) : '<span class="muted">—</span>'}${ds.note ? ` <span class="muted">· ${esc(ds.note)}</span>` : ''}</td>
+    return `<tr data-conn="${esc(id)}"${rk ? ` class="rk-${rk}"` : ''} style="cursor:pointer"><td>${isBridgeConn(id) ? BRIDGE_ICON : ''}<b>${esc(id)}</b></td><td class="trDesc">${ds.description ? esc(ds.description) : '<span class="muted">—</span>'}${ds.note ? ` <span class="muted">· ${esc(ds.note)}</span>` : ''}</td>
       <td class="muted">${esc(parts.slice(0, 2).map((p) => p.pn).join(', '))}${parts.length > 2 ? '…' : ''}</td><td class="num">${used || ''}${ds.pins ? `<span class="muted">/${esc(ds.pins)}</span>` : ''}</td></tr>`;
   }
 
@@ -270,7 +271,7 @@ export function initTrace(ctx) {
     const pins = pinsOfConn(d, m, id);
     const wired = m.conns.get(id)?.pins || new Set();
     const head = `<div class="trHead">${crumbs()}
-      <div class="trTitle"><span class="trId">${esc(id)}</span>
+      <div class="trTitle">${isBridgeConn(id) ? BRIDGE_ICON : ''}<span class="trId">${esc(id)}</span>
         ${ds.description ? `<span class="trTitleDesc">${esc(ds.description)}</span>` : '<button class="link" id="trAddDesc">Açıklama ekle</button>'}${ds.note ? ` <span class="muted" title="Çizimdeki not">${esc(ds.note)}</span>` : ''}
         ${ds.sourceLabel ? `<span class="trSrc" title="Kaynak: ${esc(ds.sourceLabel)}${ds.unsure ? ' (emin değil)' : ''}">?</span>` : ''}
         ${isOptionConn(id) ? '<span class="pill opt">Opsiyon</span>' : ''}
