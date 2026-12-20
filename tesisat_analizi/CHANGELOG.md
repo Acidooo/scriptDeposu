@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.4.1 – 20.12.2026
+- Programın ve sayfanın adı "Harness Explorer" oldu (adres aynı).
+
 ## v1.4.0 – 20.12.2026
 - Adresler her yerde tıklanabilir: Pin listesi, Hatalar mesajları ve sorun ayrıntısı; tıklayınca Pin izlemede açılıyor.
 - Hatalar kurala göre gruplu (hatalar açık, uyarılar kapalı başlıyor); her satırda "Çizimde / Satırlar / Pin izleme" düğmeleri. Bir kural tek tabloda yoğunlaşıyorsa "sütunlar karışmış olabilir" notu ve "Sütunları eşle" düğmesi çıkıyor.

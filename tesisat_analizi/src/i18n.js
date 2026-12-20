@@ -11,7 +11,7 @@ export const L = (tr, en) => (isEn && en ? en : tr);
 export function setLang(l) { try { globalThis.localStorage?.setItem(KEY, l === 'en' ? 'en' : 'tr'); } catch (e) { /* ignore */ } location.reload(); }
 
 export const EN = {
-  'Tesisat Analizi': 'Harness Analysis', 'Sürüm': 'Version', 'Dosya aç…': 'Open file…', 'Tesisat:': 'Harness:', 'Dosya yok': 'No file', 'Kapat': 'Close',
+  'Harness Explorer': 'Harness Explorer', 'Sürüm': 'Version', 'Dosya aç…': 'Open file…', 'Tesisat:': 'Harness:', 'Dosya yok': 'No file', 'Kapat': 'Close',
   'Seçili tesisatı listeden kaldır': 'Remove the selected harness from the list', 'Excel indir': 'Download Excel', 'Yedek': 'Backup',
   'Düzenlemelerin şifreli yedeği': 'Encrypted backup of your edits', 'Sığdır': 'Fit', 'Yakınlaştır': 'Zoom in', 'Uzaklaştır': 'Zoom out', 'Tüm çizimi göster': 'Show the whole drawing',
   'Tesisat dosyasını buraya sürükleyin': 'Drag a harness file here',

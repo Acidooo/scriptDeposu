@@ -82,7 +82,7 @@ Teleskopik yükleyicinin bom ve teleskop kinematiğini hesaplayan Excel analizin
   - Bulunan hesap hataları, bağımsız ikinci kontrol, Excel/düzeltilmiş karşılaştırma sekmesi
   - Türkçe/İngilizce
 
-### 11. Tesisat Analizi – Pin Listesi (`tesisat_analizi`)
+### 11. Harness Explorer – Tesisat Analizi (`tesisat_analizi`)
 Elektrik tesisatı (kablo demeti) çizimlerini tarayıcıda okuyan araç. DWG, DXF veya vektör PDF dosyası sürüklenir, çizimdeki kablo tabloları başlıklarından bulunur ve pin listesi çıkarılır. Dosya bilgisayardan çıkmaz, her şey tarayıcıda çalışır.
 - **Özellikler:**
   - DWG (R13–R2018), DXF ve vektör PDF okuma; Excel (.xlsx) veya CSV pin listesi de açılır
