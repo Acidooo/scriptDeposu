@@ -19,7 +19,7 @@ export const EN = {
   'Dosya bilgisayarınızdan çıkmaz; tüm okuma tarayıcıda yapılır. Birden fazla tesisat açabilirsiniz.': 'Files never leave your computer; everything is read in the browser. You can open several harnesses.',
   'Dosya seç…': 'Choose file…', 'Örnek veriyle dene': 'Try sample data', 'Okunan DWG/DXF dosyaları bu tarayıcıda saklanır; aynı dosya ikinci kez hemen açılır.': 'DWG/DXF files read are cached in this browser, so the same file opens instantly next time.',
   'Önbelleği temizle': 'Clear cache', 'Bırakın, dosya okunacak': 'Drop to read the file', 'Sürükleyerek genişliği değiştirin': 'Drag to resize',
-  'Pin listesi': 'Pin list', 'Tablolar': 'Tables', 'Kontroller': 'Checks', 'Konnektörler': 'Connectors', 'Revizyon': 'Revision', 'Tesisat karşılaştırma': 'Harness compare', 'İki tesisatı ya da revizyonu karşılaştır': 'Compare two harnesses or revisions', 'Pin izleme': 'Pin trace',
+  'Pin listesi': 'Pin list', 'Tablolar': 'Tables', 'Hatalar': 'Issues', 'Konnektörler': 'Connectors', 'Revizyon': 'Revision', 'Tesisat karşılaştırma': 'Harness compare', 'İki tesisatı ya da revizyonu karşılaştır': 'Compare two harnesses or revisions', 'Pin izleme': 'Pin trace',
   'Ara (adres, renk, kod, gerilim, konnektör açıklaması…)': 'Search (address, colour, code, voltage, connector description…)', 'Tüm tablolar': 'All tables',
   'Sadece sorunlu': 'Only with issues', 'Gerilim kuralları': 'Voltage rules', '12V / 5V / GND kurallarını ve renk ipuçlarını düzenle': 'Edit 12V / 5V / GND rules and colour hints',
   'Tablo': 'Table', '1. Adres': 'From', '2. Adres': 'To', 'Renk': 'Colour', 'Kesit': 'Size', 'Kablo tipi': 'Wire type', 'Kablo kodu': 'Wire code', 'Gerilim': 'Voltage',

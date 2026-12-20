@@ -1,14 +1,14 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.5';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind } from './connectors.js?v=v1.3.5';
-import * as po from './pinout.js?v=v1.3.5';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.5';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.5';
-import { readCells } from './table-import.js?v=v1.3.5';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.5';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.5';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.3.6';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind } from './connectors.js?v=v1.3.6';
+import * as po from './pinout.js?v=v1.3.6';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.3.6';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.3.6';
+import { readCells } from './table-import.js?v=v1.3.6';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.3.6';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.3.6';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -53,7 +53,8 @@ export function initTrace(ctx) {
   const pos = (d, addr) => {
     const a = addrInfo(addr);
     const c = connInfo(d, a.conn) || connInfo(d, a.addr);
-    return c && Number.isFinite(c.x) && Number.isFinite(c.y) && c.x !== null ? [c.x, c.y] : null;
+    if (c && Number.isFinite(c.x) && Number.isFinite(c.y) && c.x !== null) return [c.x, c.y];
+    return ctx.nodeAt?.(d, a.conn || a.addr) || null; // a label in the drawing with that name
   };
 
   function pinsOfConn(d, m, id) {
@@ -696,11 +697,13 @@ export function initTrace(ctx) {
     if (e.target.closest('#trAddDesc')) { ctx.showTab('summary'); return; }
     if (e.target.closest('#trLocate')) { const p = pos(getCur(), st.conn); if (p) preview.focus(p[0], p[1], 18); return; }
     if (e.target.closest('#trZoomRoute')) {
+      // the route's points in the drawing only (the pin list rows sit far away in the table and would zoom out to the whole sheet)
       const r = route(getCur(), st.res);
       const xs = (r?.pts || []).map((p) => p.x), ys = (r?.pts || []).map((p) => p.y);
-      const rows = (st.res?.rows || []).filter((x) => Number.isFinite(Number(x.x)));
-      xs.push(...rows.map((x) => Number(x.x))); ys.push(...rows.map((x) => Number(x.y)));
-      if (xs.length) { const pad = Math.max(10, (Math.max(...xs) - Math.min(...xs)) * 0.05); preview.fit([Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad], 0.05); }
+      if (xs.length === 1) { preview.focus(xs[0], ys[0], 18); return; }
+      if (xs.length) { const pad = Math.max((preview.medianTextH || 1) * 10, (Math.max(...xs) - Math.min(...xs)) * 0.05); preview.fit([Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad], 0.05); return; }
+      const row = (st.res?.rows || []).find((x) => Number.isFinite(Number(x.x)));
+      if (row) preview.focus(Number(row.x), Number(row.y), 18); // not in the drawing: its pin list row
       return;
     }
     if (e.target.closest('#trPasteBtn')) {

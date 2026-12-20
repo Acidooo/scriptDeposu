@@ -267,7 +267,7 @@ export function harnessSheets(doc) {
       (i.rowRefs || []).map((ref) => `${tableTitle.get(String(ref.tableId)) || ref.tableId}#${ref.rowIndex}`).join(', ')]);
     chStyles.push(i.severity === 'error' ? STYLE.error : i.severity === 'info' ? 0 : STYLE.warn);
   }
-  sheets.push({ name: 'Kontroller', rows: ch, rowStyles: chStyles });
+  sheets.push({ name: 'Hatalar', rows: ch, rowStyles: chStyles });
 
   const sum = summaryRows(doc.summary, doc);
   if (sum) sheets.push({ name: 'Konnektörler', rows: sum });

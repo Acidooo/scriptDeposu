@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.3.6 – 20.12.2026
+- "Çizimde göster" düğmeleri artık çizimde o yere yakınlaşıp ortalıyor ve işaretliyor. Pin izlemedeki rota görünümü pin listesi tablosunu katmadan yalnız rotaya sığıyor.
+- "Kontroller" sekmesinin adı "Hatalar" oldu (Excel sayfası da).
+- "Tablolar" sekmesi en başa alındı.
+
 ## v1.3.5 – 20.12.2026
 - Konnektör listelerinde (Konnektörler ve Pin izleme) splice, sigorta kutusu ve röle modülü satırları ayrı renk tonuyla gösteriliyor.
 - Firma listesinde C/CN4 ve C/CN5 adı MCU oldu.
