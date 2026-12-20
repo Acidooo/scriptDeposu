@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.3.10 – 20.12.2026
+- Splice (◆), sigorta kutusu (▬) ve röle modülü (▣) de listelerde ve Pin izleme başlığında kendi renginde ikonla gösteriliyor.
+
 ## v1.3.9 – 20.12.2026
 - Çizim notlarındaki "ÖRN: C/CN1" gibi örnek etiketler artık konnektör sayılmıyor (C/CN1, C-C/CN1, C-H/CN1 listelerden çıktı).
 - Tesisat geçiş konnektörleri (C-M/CN1, SC-C/CN7 gibi) listelerde ve Pin izleme başlığında ⇄ işaretiyle gösteriliyor.

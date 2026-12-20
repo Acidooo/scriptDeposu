@@ -17,6 +17,16 @@ const SPLICE_LETTERS = new Set(['S', 'SP', 'SPL', 'EK']);
 export const BOX_RE = /^([FR])([A-H])$/;
 /** A connector between two harnesses ("C-M/CN1", "SC-C/CN7"). */
 export function isBridgeConn(id) { return /^[A-Z]{1,3}-[A-Z]{1,3}\/CN\d/i.test(String(id || '')); }
+const ICONS = {
+  bridge: ['⇄', 'Tesisat geçişi: başka bir tesisata bağlanan konnektör'],
+  splice: ['◆', 'Splice'], fuse: ['▬', 'Sigorta kutusu'], relay: ['▣', 'Röle modülü'],
+};
+/** Small icon before a name in connector lists: transition, splice, fuse box or relay module; '' for others. */
+export function connIconHtml(id) {
+  const k = isBridgeConn(id) ? 'bridge' : rowKind(id);
+  const ic = ICONS[k];
+  return ic ? `<span class="kIcon k-${k}" title="${ic[1]}">${ic[0]}</span>` : '';
+}
 /** Row tint for connector lists: 'splice' | 'fuse' | 'relay' | '' (from the id's last part: S12, FA, RB). */
 export function rowKind(id) {
   const last = String(id || '').split('/').pop().toUpperCase();
