@@ -19,20 +19,41 @@ export const BOX_RE = /^([FR])([A-H])$/;
 export function isBridgeConn(id) { return /^[A-Z]{1,3}-[A-Z]{1,3}\/CN\d/i.test(String(id || '')); }
 const ICONS = {
   bridge: ['⇄', 'Tesisat geçişi: başka bir tesisata bağlanan konnektör'],
-  splice: ['◆', 'Splice'], fuse: ['▬', 'Sigorta kutusu'], relay: ['▣', 'Röle modülü'],
+  splice: ['◆', 'Splice'], fuse: ['▬', 'Sigorta'], relay: ['▣', 'Röle'],
 };
 /** Small icon before a name in connector lists: transition, splice, fuse box or relay module; '' for others. */
-export function connIconHtml(id) {
-  const k = isBridgeConn(id) ? 'bridge' : rowKind(id);
+export function connIconHtml(id, info) {
+  const k = isBridgeConn(id) ? 'bridge' : rowKind(id, info);
   const ic = ICONS[k];
   return ic ? `<span class="kIcon k-${k}" title="${ic[1]}">${ic[0]}</span>` : '';
 }
 /** Row tint for connector lists: 'splice' | 'fuse' | 'relay' | '' (from the id's last part: S12, FA, RB). */
-export function rowKind(id) {
-  const last = String(id || '').split('/').pop().toUpperCase();
+const RELAY_SEG = /^(?:R[A-H]|RE|RL|REL|RLY|RELAY)\d*$/;
+const FUSE_SEG = /^(?:F[A-H]|FU|FUSE|F)\d*$/;
+const RELAY_PINS = new Set(['30', '85', '86', '87', '87A']);
+/**
+ * Kind of a node for connector lists (row tint, icon, order): 'splice' | 'fuse' | 'relay' | ''.
+ * From the name (C/S4; C/RA, C/RA/1, C/RE/5, M/RE; C/FA, C/FA/3, X/FU2), else from what is known about it:
+ * info.pins (85/86/30/87/87a = relay, 1a/1b… = fuse) and info.description ("röle", "sigorta").
+ */
+export function rowKind(id, info = {}) {
+  const parts = String(id || '').toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').split('/');
+  const last = parts[parts.length - 1];
   if (/^S\d+$/.test(last)) return 'splice';
-  const b = BOX_RE.exec(last);
-  return b ? (b[1] === 'F' ? 'fuse' : 'relay') : '';
+  if (/^T\d+$/.test(last)) return '';               // chassis point, whatever its note says
+  // the box or relay itself (C/RA, M/RE) or one slot in it (C/RA/1, C/RE/5); never a connector number
+  for (const seg of [last, parts.length > 2 ? parts[parts.length - 2] : '']) {
+    if (!seg || /^CN\d/.test(seg)) continue;
+    if (RELAY_SEG.test(seg)) return 'relay';
+    if (FUSE_SEG.test(seg) && seg !== 'F') return 'fuse';
+  }
+  const pins = [...(info.pins || [])].map((p) => String(p).toUpperCase());
+  if (pins.length >= 3 && pins.every((p) => RELAY_PINS.has(p))) return 'relay';
+  if (pins.length >= 2 && pins.every((p) => /^\d+[AB]$/.test(p))) return 'fuse';
+  const ds = String(info.description || '');
+  if (/röle|rolesi|relay/i.test(ds)) return 'relay';
+  if (/sigorta|fuse/i.test(ds)) return 'fuse';
+  return '';
 }
 export const BOX_LABEL = { fuse: 'Sigorta kutusu', relay: 'Röle modülü' };
 /** Description a splice or chassis point gets when the drawing names nothing else (the UI hides it next to its own tag). */

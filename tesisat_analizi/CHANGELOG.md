@@ -2,6 +2,12 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.6.0 – 20.12.2026
+- Her sekmenin altında o sekmede kullanılan renk, ton ve ikonların lejantı (yalnız görünenler).
+- Çizim lejantı gösterilene göre değişiyor: tablo çerçeveleri, halka renkleri (hata, uyarı, bilgi, karşılaştırma, arama, iz), Pin izleme noktaları, gösterilen yer.
+- Konnektörler sırası: geçişler, sigorta kutuları, röleler, konnektörler (numara sırasıyla), C-C kamera geçişleri, splice'lar.
+- Röle ve sigorta tanıma genişledi: C/RA/1, C/RE/5, M/RE gibi adlar, 85/86/30/87 ya da 1a/1b pinleri ve açıklamadaki "röle"/"sigorta".
+
 ## v1.5.0 – 20.12.2026
 - Kütüphane parolası sayfa açılınca değil, ilk dosya açıldıktan sonra soruluyor.
 - Klavye kısayolları: 1–5 sekmeler, / arama, ? yardım (başlıkta ? düğmesi).

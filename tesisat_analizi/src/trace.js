@@ -2,7 +2,7 @@
 // Wires join their two ends; a splice (M/S12) and a pin with several wires pass the path on;
 // a chassis point (M/T200) ends the path unless throughGround is set, because every ground wire meets there.
 // No DOM, no imports beyond connectors.js, so it runs in a worker or in Node.
-import { parseAddress } from './connectors.js?v=v1.5.0';
+import { parseAddress } from './connectors.js?v=v1.6.0';
 
 const s = (v) => (v == null ? '' : String(v).trim());
 // "C/CN12-3" (dash gives the pin) is the same pin as "C/CN12/3".

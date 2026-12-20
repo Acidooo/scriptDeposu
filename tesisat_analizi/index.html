@@ -56,7 +56,16 @@
   .findHit .c { color: var(--muted); white-space: nowrap; }
   .findHit mark { background: #ffe066; padding: 0; }
   .legend { position: absolute; bottom: 8px; left: 8px; background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
-  .legend span { display: inline-block; width: 16px; height: 6px; border-radius: 2px; vertical-align: middle; margin: 0 4px 0 8px; }
+  .legend { max-width: calc(100% - 16px); line-height: 20px; }
+  .legend b { margin: 0 2px 0 6px; font-weight: 600; } .legend b:first-child { margin-left: 0; }
+  .lg { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; white-space: nowrap; font-size: var(--fs-xs); color: var(--text); }
+  .lgRow { display: inline-block; width: 18px; height: 10px; border-radius: 2px; border: 1px solid rgba(0,0,0,.12); }
+  .lgDot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+  .lgRing { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2.5px solid; }
+  .lgBox { display: inline-block; width: 16px; height: 9px; border: 2px solid; border-radius: 1px; } .lgBox.dashed { border-style: dashed; }
+  .lgLine { display: inline-block; width: 18px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #ff0022 50%, #ffd600 50%); box-shadow: 0 0 0 1px #6e6e6e; }
+  .paneLegend { flex: none; display: flex; flex-wrap: wrap; align-items: center; padding: 5px var(--s2); border-top: 1px solid var(--line); background: var(--panel); }
+  .paneLegend .pot, .paneLegend .kIcon, .paneLegend .tag, .paneLegend .dtag, .paneLegend .pinchip { margin: 0; }
   .jobs { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,.95); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; max-width: 360px; z-index: 5; }
   .jobs .job::before { content: ''; display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; margin-right: 6px; vertical-align: -1px; animation: spin .8s linear infinite; }
   .jobs .job.err { color: var(--err); } .jobs .job.err::before { display: none; }
@@ -318,7 +327,7 @@
       <div id="findList" class="findList"></div>
     </div>
     <div class="jobs" id="jobs" hidden></div>
-    <div class="legend" id="legend" hidden>Tablolar:<span style="background:#00b830"></span>bulundu<span style="background:#ff8a00"></span>kontrol et<span style="background:#0057ff"></span>seçili</div>
+    <div class="legend" id="legend" hidden></div>
     <div id="empty">
       <div class="drop">
         <h2>Tesisat dosyasını buraya sürükleyin</h2>
@@ -454,6 +463,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.5.0"></script>
+<script type="module" src="./src/ui.js?v=v1.6.0"></script>
 </body>
 </html>

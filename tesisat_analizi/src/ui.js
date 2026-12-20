@@ -1,19 +1,20 @@
 // Page logic: file loading, drawing preview, pin table, column mapping, checks, Excel export.
-import { sniff, ACCEPT } from './formats.js?v=v1.5.0';
-import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.5.0';
-import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.5.0';
-import * as conn from './ui-conn.js?v=v1.5.0';
-import { initDiff } from './ui-diff.js?v=v1.5.0';
-import { initTrace } from './ui-trace.js?v=v1.5.0';
-import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.5.0';
-import { loadBoxInfo, loadOptionConns, isOptionConn, toggleOptionConn } from './boxinfo.js?v=v1.5.0';
-import { loadAmpTable } from './flryb.js?v=v1.5.0';
-import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.5.0';
-import { VERSION, RELEASED } from './version.js?v=v1.5.0';
-import { initBackup } from './ui-backup.js?v=v1.5.0';
-import * as po from './pinout.js?v=v1.5.0';
-import { isEn, setLang, translatePage } from './i18n.js?v=v1.5.0';
-import { rowKind, connIconHtml } from './connectors.js?v=v1.5.0';
+import { sniff, ACCEPT } from './formats.js?v=v1.6.0';
+import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.6.0';
+import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.6.0';
+import * as conn from './ui-conn.js?v=v1.6.0';
+import { initDiff } from './ui-diff.js?v=v1.6.0';
+import { initTrace } from './ui-trace.js?v=v1.6.0';
+import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.6.0';
+import { loadBoxInfo, loadOptionConns, isOptionConn, toggleOptionConn } from './boxinfo.js?v=v1.6.0';
+import { loadAmpTable } from './flryb.js?v=v1.6.0';
+import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.6.0';
+import { VERSION, RELEASED } from './version.js?v=v1.6.0';
+import { initBackup } from './ui-backup.js?v=v1.6.0';
+import * as po from './pinout.js?v=v1.6.0';
+import { isEn, setLang, translatePage } from './i18n.js?v=v1.6.0';
+import { rowKind, connIconHtml, isBridgeConn } from './connectors.js?v=v1.6.0';
+import { initLegends, drawLegendHtml } from './legend.js?v=v1.6.0';
 { const v = document.getElementById('appVersion'); if (v) { v.textContent = VERSION; v.title = `Sürüm ${VERSION} · ${RELEASED}`; } document.title += ` (${VERSION})`; }
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
@@ -29,9 +30,9 @@ const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 // ---------- optional modules (owned by other parts of the project) ----------
 let parser = null, checks = null;
 const modulesReady = (async () => {
-  try { parser = await import('./parser-client.js?v=v1.5.0'); } // runs the reader in Web Workers (one per file)
-  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.5.0'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
-  try { checks = await import('./checks.js?v=v1.5.0'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
+  try { parser = await import('./parser-client.js?v=v1.6.0'); } // runs the reader in Web Workers (one per file)
+  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.6.0'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
+  try { checks = await import('./checks.js?v=v1.6.0'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
   potRules = conn.loadRules(checks?.DEFAULT_COLOR_HINTS);
   exemptTypes = conn.loadExempt(checks?.DEFAULT_EXEMPT_TYPES);
 })();
@@ -40,7 +41,8 @@ let exemptTypes = conn.loadExempt();
 let exemptJoints = conn.loadExemptJoints();
 const EMPTY_POT = { byRow: new Map(), byAddress: new Map() };
 let diffUI = null; // set at the end of this file (ui-diff.js)
-let traceUI = null; // pin trace tab (ui-trace.js), set at the end of this file
+let traceUI = null;
+let legends = null; // legend under each tab (legend.js) // pin trace tab (ui-trace.js), set at the end of this file
 
 // ---------- state ----------
 const docs = [];
@@ -90,6 +92,7 @@ async function selectDoc(doc) {
   view.selRow = null; view.issueFocus = null; view.tableId = '';
   $('#empty').hidden = !!doc;
   $('#legend').hidden = !doc;
+  legends?.reset();
   renderDocSelect();
   // the page title and the line beside the file picker always name the harness on screen
   const base = doc ? doc.fileName.replace(/\.(dwg|dxf|pdf|xlsx|csv|tsv|txt)$/i, '') : '';
@@ -250,7 +253,7 @@ async function openFiles(files) {
 // DWG/DXF go to the parser workers; PDF, Excel and CSV are turned into the same drawing shape here and
 // then run through the same table detection (parser.js analyzeDrawing).
 let localParserP = null;
-const localParser = () => (localParserP ||= import('./parser.js?v=v1.5.0'));
+const localParser = () => (localParserP ||= import('./parser.js?v=v1.6.0'));
 async function readByKind(info, buf, name, job) {
   const onProgress = (m) => { job.msg = m; renderJobs(); };
   if (info.kind === 'dwg' || info.kind === 'dxf') {
@@ -264,11 +267,11 @@ async function readByKind(info, buf, name, job) {
   const p = await localParser();
   let r;
   if (info.kind === 'pdf') {
-    const { readPdf } = await import('./pdf-reader.js?v=v1.5.0');
+    const { readPdf } = await import('./pdf-reader.js?v=v1.6.0');
     r = await readPdf(new Uint8Array(buf), { onProgress });
   } else {
     onProgress('Tablo okunuyor…');
-    const { readTableFile } = await import('./table-import.js?v=v1.5.0');
+    const { readTableFile } = await import('./table-import.js?v=v1.6.0');
     r = await readTableFile(new Uint8Array(buf), info.kind, name);
   }
   onProgress('Tablolar aranıyor…');
@@ -286,7 +289,7 @@ $('#clearCacheBtn').onclick = async () => {
   try { await parser?.clearCache?.(); setStatus('Önbellek temizlendi. Dosyalar bir sonraki açılışta yeniden okunacak.'); }
   catch (e) { setStatus('Önbellek temizlenemedi: ' + (e.message || e), true); }
 };
-$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.5.0'); addDoc('ornek-veri.dxf', mockResult()); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
+$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.6.0'); addDoc('ornek-veri.dxf', mockResult()); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
 
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragDepth++; document.body.classList.add('dragover'); } });
@@ -326,7 +329,7 @@ class Preview {
     this.worker = null;
     try {
       if (canvas.transferControlToOffscreen && typeof Worker !== 'undefined') {
-        const w = new Worker(new URL('./preview-worker.js?v=v1.5.0', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('./preview-worker.js?v=v1.6.0', import.meta.url), { type: 'module' });
         const off = canvas.transferControlToOffscreen();
         w.postMessage({ type: 'init', canvas: off }, [off]);
         w.onerror = (e) => console.error('Önizleme çalışanı hata verdi', e);
@@ -487,6 +490,7 @@ class Preview {
     requestAnimationFrame(() => {
       this.pending = false;
       const v = this.viewState();
+      if (!interactive) { const lg = $('#legend'); const html = this.data ? drawLegendHtml(v) : ''; if (lg && lg.dataset.html !== html) { lg.dataset.html = html; lg.innerHTML = html; } }
       if (this.worker) this.worker.postMessage({ type: 'view', view: v });
       else if (this.ctx) paint(this.ctx, this.scene, v);
     });
@@ -997,6 +1001,8 @@ function potSummary(d, n) {
     .map(([k, v]) => `<span class="${conn.potClass(v.i)}">${esc(k)}</span>${v.n > 1 ? `<span class="muted">×${v.n}</span>` : ''}`).join(' ');
 }
 // what an empty tab says before any file is open
+// what the type guess needs: the node's pins and its description
+function kindInfo(n) { return { pins: (n.pins || []).map((p) => p.pin), description: descOfNode(cur, n.name)?.description || '' }; }
 function emptyState(what) { return `<div class="emptyState"><b>Henüz açık dosya yok</b><span>${what} için soldaki alana bir DWG, DXF, PDF ya da Excel bırakın ya da “Dosya aç…”a basın.</span><button class="mini" data-act="sample">Örnek veriyle dene</button></div>`; }
 document.addEventListener('click', (e) => { if (e.target.closest?.('.emptyState [data-act="sample"]')) $('#mockBtn')?.click(); });
 
@@ -1022,6 +1028,16 @@ function renderSummary() {
     return lower(n.name).replace(/\s+/g, '').includes(q) || lower(ds.description).replace(/\s+/g, '').includes(q)
       || lower(ds.conn?.label).replace(/\s+/g, '').includes(q);
   });
+  // order (user's): transitions (not C-C), fuse boxes, relay modules, connectors by number (CN2 before CN10),
+  // C-C camera transitions, splices; natural number order inside each group
+  const group = (n) => {
+    const k = rowKind(n.name, kindInfo(n));
+    if (k === 'splice') return 5;
+    if (/^C-C\//i.test(n.name)) return 4;
+    if (isBridgeConn(n.name)) return 0;
+    return k === 'fuse' ? 1 : k === 'relay' ? 2 : 3;
+  };
+  shown.sort((a, b) => group(a) - group(b) || collator.compare(a.name, b.name));
   const nDesc = list.filter((n) => n.kind === 'connector' && descOfNode(d, n.name).description).length;
   const nConn = list.filter((n) => n.kind === 'connector').length;
   $('#sumInfo').textContent = `${shown.length} / ${list.length} · açıklaması olan konnektör: ${nDesc} / ${nConn}`;
@@ -1042,8 +1058,8 @@ function renderSummary() {
           `<div class="descBtns"><button class="mini edit" data-n="${ni}" title="Açıklamayı düzelt">düzenle</button>` +
           (n.kind === 'connector' ? `<button class="mini trace" data-n="${ni}" title="Pinout'u gir ve pinleri izle">pinler</button>` : '') +
           (n.kind === 'connector' ? `<button class="mini opt${isOptionConn(n.name, optList) ? ' on' : ''}" data-n="${ni}" title="Opsiyon konnektörü (bazı araçlarda takılı): sorunları hata yerine opsiyon notu olur">opsiyon</button>` : '') + '</div>';
-      const rk = rowKind(n.name);
-      return `<tr${rk ? ` class="rk-${rk}"` : ''}><td>${connIconHtml(n.name)}<button class="link loc" data-n="${ni}" title="Çizimde göster ve kablolarını işaretle">${esc(n.name)}</button> <button class="link go-addr goTrace" data-addr="${esc(n.name)}" title="Pin izlemede aç">izle ›</button></td>
+      const rk = rowKind(n.name, kindInfo(n));
+      return `<tr${rk ? ` class="rk-${rk}"` : ''}><td>${connIconHtml(n.name, kindInfo(n))}<button class="link loc" data-n="${ni}" title="Çizimde göster ve kablolarını işaretle">${esc(n.name)}</button> <button class="link go-addr goTrace" data-addr="${esc(n.name)}" title="Pin izlemede aç">izle ›</button></td>
         <td style="white-space:normal;min-width:180px">${descHtml}</td><td>${esc(KIND_LABEL[n.box || n.kind] || n.kind || '')}${isOptionConn(n.name, optList) ? ' <span class="pill opt">Opsiyon</span>' : ''}</td><td>${potSummary(d, n)}</td>
         <td><button class="mini wires" data-n="${ni}" title="Kablolarını pin listesinde göster">${esc(n.wireCount ?? '')}</button></td>
         <td style="white-space:normal">${pins}</td><td>${esc(n.maxPin ?? '')}</td><td style="white-space:normal">${gaps}</td></tr>`;
@@ -1460,7 +1476,7 @@ function buildXlsxOffThread(doc) {
     extraSheets: [...(diffUI?.sheetsFor(doc) || []), ...(traceUI?.sheetsFor(doc) || [])],
   };
   try {
-    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.5.0', import.meta.url), { type: 'module' });
+    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.6.0', import.meta.url), { type: 'module' });
   } catch (e) { exportWorker = null; }
   if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(localPayload(payload))));
   return new Promise((resolve, reject) => {
@@ -1485,6 +1501,7 @@ $('#exportBtn').onclick = async () => {
 // revision compare (Revizyon tab)
 diffUI = initDiff({ docs, getCur: () => cur, selectDoc, preview, esc, setStatus, saveBytes, buildXlsx, updateMarks });
 // connector pinouts and pin trace (Pin izleme tab)
+legends = initLegends(document);
 traceUI = initTrace({ getCur: () => cur, preview, esc, setStatus, saveBytes, updateMarks, showTab,
   describe: (d, name) => descOfNode(d, name),
   nodeAt: (d, name) => nodeAt(d, name),
@@ -1580,4 +1597,4 @@ $('#langBtn').onclick = () => setLang(isEn ? 'tr' : 'en');
 translatePage();
 
 // for tests / debugging
-window.__harnessUI = { docs, get cur() { return cur; }, addDoc, preview };
+window.__harnessUI = { docs, get cur() { return cur; }, addDoc, preview, get legends() { return legends; } };
