@@ -1,21 +1,21 @@
 // Page logic: file loading, drawing preview, pin table, column mapping, checks, Excel export.
-import { sniff, ACCEPT } from './formats.js?v=v1.7.0';
-import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.7.0';
-import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.7.0';
-import * as conn from './ui-conn.js?v=v1.7.0';
-import { initDiff } from './ui-diff.js?v=v1.7.0';
-import { initTrace } from './ui-trace.js?v=v1.7.0';
-import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.7.0';
-import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.7.0';
-import { loadAmpTable } from './flryb.js?v=v1.7.0';
-import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.7.0';
-import { VERSION, RELEASED } from './version.js?v=v1.7.0';
-import { initBackup } from './ui-backup.js?v=v1.7.0';
-import * as po from './pinout.js?v=v1.7.0';
-import { isEn, setLang, translatePage } from './i18n.js?v=v1.7.0';
-import { rowKind, connIconHtml, isBridgeConn, parseAddress } from './connectors.js?v=v1.7.0';
-import { initLegends, drawLegendHtml } from './legend.js?v=v1.7.0';
-import { fold, foldKeepCase } from './fold.js?v=v1.7.0';
+import { sniff, ACCEPT } from './formats.js?v=v1.7.1';
+import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.7.1';
+import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.7.1';
+import * as conn from './ui-conn.js?v=v1.7.1';
+import { initDiff } from './ui-diff.js?v=v1.7.1';
+import { initTrace } from './ui-trace.js?v=v1.7.1';
+import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.7.1';
+import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.7.1';
+import { loadAmpTable } from './flryb.js?v=v1.7.1';
+import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.7.1';
+import { VERSION, RELEASED } from './version.js?v=v1.7.1';
+import { initBackup } from './ui-backup.js?v=v1.7.1';
+import * as po from './pinout.js?v=v1.7.1';
+import { isEn, setLang, translatePage } from './i18n.js?v=v1.7.1';
+import { rowKind, connIconHtml, isBridgeConn, parseAddress } from './connectors.js?v=v1.7.1';
+import { initLegends, drawLegendHtml } from './legend.js?v=v1.7.1';
+import { fold, foldKeepCase } from './fold.js?v=v1.7.1';
 { const v = document.getElementById('appVersion'); if (v) { v.textContent = VERSION; v.title = `Sürüm ${VERSION} · ${RELEASED}`; } document.title += ` (${VERSION})`; }
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
@@ -31,9 +31,9 @@ const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 // ---------- optional modules (owned by other parts of the project) ----------
 let parser = null, checks = null;
 const modulesReady = (async () => {
-  try { parser = await import('./parser-client.js?v=v1.7.0'); } // runs the reader in Web Workers (one per file)
-  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.7.0'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
-  try { checks = await import('./checks.js?v=v1.7.0'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
+  try { parser = await import('./parser-client.js?v=v1.7.1'); } // runs the reader in Web Workers (one per file)
+  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.7.1'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
+  try { checks = await import('./checks.js?v=v1.7.1'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
   potRules = conn.loadRules(checks?.DEFAULT_COLOR_HINTS);
   exemptTypes = conn.loadExempt(checks?.DEFAULT_EXEMPT_TYPES);
 })();
@@ -117,7 +117,7 @@ async function recompute() {
   d.userDescEn ||= conn.loadUserDescriptions(d.fileName, true);
   // colour codes: the drawing's own legend ("R--KIRMIZI [RED]") when it has one, else the default
   if (d.colorLegend === undefined) { try { d.colorLegend = legendFromTexts(d.result.texts); } catch (e) { d.colorLegend = null; } }
-  d.addrDesc = new Map();
+  d.addrDesc = new Map(); d.pinFn = new Map();
   d.pot = EMPTY_POT;
   if (checks?.potentials) {
     try { d.pot = conn.potentialIndex(checks.potentials(d.rows, opts.potentialRules, opts), d.rows, rowKey); } catch (e) { console.error(e); }
@@ -279,7 +279,7 @@ async function openFiles(files) {
 // DWG/DXF go to the parser workers; PDF, Excel and CSV are turned into the same drawing shape here and
 // then run through the same table detection (parser.js analyzeDrawing).
 let localParserP = null;
-const localParser = () => (localParserP ||= import('./parser.js?v=v1.7.0'));
+const localParser = () => (localParserP ||= import('./parser.js?v=v1.7.1'));
 async function readByKind(info, buf, name, job) {
   const onProgress = (m) => { job.msg = m; renderJobs(); };
   if (info.kind === 'dwg' || info.kind === 'dxf') {
@@ -293,11 +293,11 @@ async function readByKind(info, buf, name, job) {
   const p = await localParser();
   let r;
   if (info.kind === 'pdf') {
-    const { readPdf } = await import('./pdf-reader.js?v=v1.7.0');
+    const { readPdf } = await import('./pdf-reader.js?v=v1.7.1');
     r = await readPdf(new Uint8Array(buf), { onProgress });
   } else {
     onProgress('Tablo okunuyor…');
-    const { readTableFile } = await import('./table-import.js?v=v1.7.0');
+    const { readTableFile } = await import('./table-import.js?v=v1.7.1');
     r = await readTableFile(new Uint8Array(buf), info.kind, name);
   }
   onProgress('Tablolar aranıyor…');
@@ -315,7 +315,7 @@ $('#clearCacheBtn').onclick = async () => {
   try { await parser?.clearCache?.(); setStatus('Önbellek temizlendi. Dosyalar bir sonraki açılışta yeniden okunacak.'); }
   catch (e) { setStatus('Önbellek temizlenemedi: ' + (e.message || e), true); }
 };
-$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.7.0'); addDoc('ornek-veri.dxf', mockResult()); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
+$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.7.1'); addDoc('ornek-veri.dxf', mockResult()); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
 
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragDepth++; document.body.classList.add('dragover'); } });
@@ -355,7 +355,7 @@ class Preview {
     this.worker = null;
     try {
       if (canvas.transferControlToOffscreen && typeof Worker !== 'undefined') {
-        const w = new Worker(new URL('./preview-worker.js?v=v1.7.0', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('./preview-worker.js?v=v1.7.1', import.meta.url), { type: 'module' });
         const off = canvas.transferControlToOffscreen();
         w.postMessage({ type: 'init', canvas: off }, [off]);
         w.onerror = (e) => console.error('Önizleme çalışanı hata verdi', e);
@@ -382,8 +382,14 @@ class Preview {
       drag = { x: e.clientX, y: e.clientY, cx: this.cx, cy: this.cy, moved: false, middle: e.button === 1 };
       if (drag.middle) canvas.classList.add('dragging');
     });
+    let hoverT = 0;
     canvas.addEventListener('pointermove', (e) => {
-      if (!drag) return;
+      if (!drag) {
+        // hover: what an address under the pointer is (connector description, pin function)
+        const now = performance.now();
+        if (this.onHover && now - hoverT > 120) { hoverT = now; const [wx, wy] = this.toWorld(e.offsetX, e.offsetY); const tip = this.onHover(wx, wy, 10 / this.scale); canvas.title = tip || this.baseTitle; }
+        return;
+      }
       if (drag.region) { this.region = [...drag.p0, ...this.toWorld(e.offsetX, e.offsetY)]; this.draw(); return; }
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; canvas.classList.add('dragging'); }
@@ -410,7 +416,7 @@ class Preview {
     canvas.addEventListener('pointercancel', endDrag);
     // double click: zoom to the table (or traced point / marked row) under the pointer, on empty space fit the drawing
     canvas.addEventListener('dblclick', (e) => { const b = this.itemBox(e.offsetX, e.offsetY); this.fit(b || this.bounds, b ? 0.06 : 0.04); });
-    canvas.title = 'Fare tekerleği: yakınlaştır / uzaklaştır · Sürükle (sol ya da orta tuş): kaydır · Çift tıkla: tabloya yaklaş; boş bir yere çift tıkla: tüm çizim';
+    this.baseTitle = canvas.title = 'Fare tekerleği: yakınlaştır / uzaklaştır · Sürükle (sol ya da orta tuş): kaydır · Çift tıkla: tabloya yaklaş; boş bir yere çift tıkla: tüm çizim';
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
   }
   resize() {
@@ -542,6 +548,22 @@ function computeBounds(d) {
 }
 
 const preview = new Preview($('#preview'));
+// the drawing's text under the pointer, when it is an address or a connector label: its description and pin function
+preview.onHover = (x, y, near) => {
+  const d = cur; if (!d) return '';
+  const h = (preview.medianTextH || 1);
+  let best = null, bd = Infinity;
+  for (const t of d.result.texts) {
+    const w = textW(t);
+    if (x < t.x - near || x > t.x + w + near || y < t.y - near || y > t.y + (t.h || h) + near) continue;
+    const dd = Math.abs(y - (t.y + (t.h || h) / 2)); if (dd < bd) { bd = dd; best = t; }
+  }
+  if (!best) return '';
+  const a = String(best.text).trim().replace(/\s+/g, '');
+  const p = parseAddress(a); if (!p?.conn) return '';
+  const lines = [a, descOfAddr(d, a), pinFuncOfAddr(d, a) && 'Pin: ' + pinFuncOfAddr(d, a)].filter(Boolean);
+  return lines.length > 1 ? lines.join('\n') : '';
+};
 preview.onTableClick = (t) => {
   if (!t) return;
   selectTable(String(t.id));
@@ -688,6 +710,16 @@ function descOfAddr(d, a) {
   if (!d.addrDesc.has(a)) d.addrDesc.set(a, descOfNode(d, nodeOf(a)).description);
   return d.addrDesc.get(a);
 }
+// the pin's function from the pinout (company library or the user's own entries): "Besleme 12V (T30)"
+function pinFuncOfAddr(d, a) {
+  if (!d || !a) return '';
+  d.pinFn ||= new Map();
+  if (!d.pinFn.has(a)) {
+    const p = parseAddress(String(a));
+    d.pinFn.set(a, p?.conn && p.pin ? (po.pinoutOf(p.conn).get(String(p.pin))?.name || '') : '');
+  }
+  return d.pinFn.get(a);
+}
 function potCell(info) {
   if (!info) return '<td></td>';
   return `<td title="${esc(info.title)}"><span class="${conn.potClass(info)}">${esc(conn.potText(info))}</span>` +
@@ -728,13 +760,17 @@ const PIN_COLS = [
 // a connector or pin address that opens it in Pin izleme (one handler for the whole page)
 function addrLink(a, label = a) {
   const t = String(a ?? '').trim();
-  return t ? `<button class="link go-addr" data-addr="${esc(t)}" title="Pin izlemede aç">${esc(label)}</button>` : '';
+  const info = cur && t ? [descOfAddr(cur, t), pinFuncOfAddr(cur, t)].filter(Boolean).join(' · ') : '';
+  return t ? `<button class="link go-addr" data-addr="${esc(t)}" title="${esc((info ? info + '\n' : '') + 'Pin izlemede aç')}">${esc(label)}</button>` : '';
 }
 const ADDR_IN_TEXT = /\b[A-Z]{1,3}(?:-[A-Z]{1,3})?\/(?:CN\d+[A-Z]?|S\d+|T\d+|F[A-H]|R[A-H])(?:\/[\w.]+)*/g;
 // a message with every address in it made clickable
 function linkAddrs(text) {
   const t = String(text ?? ''); let out = '', last = 0;
-  for (const m of t.matchAll(ADDR_IN_TEXT)) { out += esc(t.slice(last, m.index)) + addrLink(m[0]); last = m.index + m[0].length; }
+  for (const m of t.matchAll(ADDR_IN_TEXT)) {
+    const fn = pinFuncOfAddr(cur, m[0]);
+    out += esc(t.slice(last, m.index)) + addrLink(m[0]) + (fn ? ` <span class="pinFn">${esc(fn)}</span>` : ''); last = m.index + m[0].length;
+  }
   return out + esc(t.slice(last));
 }
 
@@ -810,8 +846,8 @@ function renderPinWindow(force = false) {
     const cls = [is ? ({ error: 'err', warn: 'warn', info: 'info' }[is.severity] || 'warn') : '', view.selRow === k ? 'sel' : ''].join(' ');
     const cell = (key) => {
       if (key === 'from' || key === 'to') {
-        const dsc = descOfAddr(d, r[key]);
-        return `<td title="${esc(r[key])}${dsc ? esc(' — ' + dsc) : ''}">${addrLink(r[key])}${dsc ? ` <span class="addrDesc">${esc(dsc)}</span>` : ''}</td>`;
+        const dsc = descOfAddr(d, r[key]), fn = pinFuncOfAddr(d, r[key]);
+        return `<td title="${esc(r[key])}${dsc ? esc(' — ' + dsc) : ''}${fn ? esc(' · pin: ' + fn) : ''}">${addrLink(r[key])}${fn ? ` <span class="pinFn">${esc(fn)}</span>` : ''}${dsc ? ` <span class="addrDesc">${esc(dsc)}</span>` : ''}</td>`;
       }
       if (key === 'color') return `<td title="${esc(r.color)}">${swatchHtml(r.color, d.colorLegend)}${esc(r.color)}</td>`;
       if (key === 'potential') return potCell(d.pot.byRow.get(k));
@@ -1083,7 +1119,7 @@ function renderSummary() {
       const pins = (n.pins || []).map((p, pi) => {
         const pi2 = pinPot(d, p);
         const many = (p.rowRefs || []).length > 1;
-        return `<span class="pinchip ${many ? 'multi' : ''} ${pi2 ? conn.potClass(pi2).replace('pot ', 'p-') : ''}" data-n="${ni}" data-p="${pi}" title="${(p.rowRefs || []).length} kablo${pi2 ? ' · ' + esc(pi2.label) : ''}">${esc(p.pin)}</span>`;
+        return `<span class="pinchip ${many ? 'multi' : ''} ${pi2 ? conn.potClass(pi2).replace('pot ', 'p-') : ''}" data-n="${ni}" data-p="${pi}" title="${(() => { const fn = pinFuncOfAddr(d, n.name + '/' + p.pin); return (fn ? esc(fn) + ' · ' : ''); })()}${(p.rowRefs || []).length} kablo${pi2 ? ' · ' + esc(pi2.label) : ''}">${esc(p.pin)}</span>`;
       }).join('');
       const gaps = (n.missingPins || []).map((g) => `<span class="pinchip gap">${esc(g)}</span>`).join('');
       const editing = sumView.editing === n.name;
@@ -1127,7 +1163,7 @@ function saveDesc(name, value) {
   const without = conn.describe(name, isEn ? d.userDesc : null, d.result.connectors, { lib: po.libConnInfo(name), en: isEn }).description;
   if (!v || v === without) delete map[name]; else map[name] = v;
   conn.saveUserDescriptions(d.fileName, map, isEn);
-  d.addrDesc = new Map();
+  d.addrDesc = new Map(); d.pinFn = new Map();
   sumView.editing = null;
   renderSummary(); renderPinWindow(true);
   setStatus(v ? `${name} açıklaması kaydedildi.` : `${name} için çizimdeki açıklama kullanılıyor.`);
@@ -1506,10 +1542,11 @@ function buildXlsxOffThread(doc) {
     potByAddress: [...doc.pot.byAddress.entries()].map(([k, i]) => [k, { label: i.label, why: conn.WHY_LABEL[i.why] || '', weak: i.weak, conflict: i.conflict }]),
     descByNode: Object.fromEntries((Array.isArray(doc.summary) ? doc.summary : []).map((n) => [n.name, descOfNode(doc, n.name).description]).filter((x) => x[1])),
     nodeOfAddress: Object.fromEntries(doc.rows.flatMap((r) => [r.from, r.to]).filter(Boolean).map((a) => [a, nodeOf(a)])),
+    pinFnOfAddress: Object.fromEntries(doc.rows.flatMap((r) => [r.from, r.to]).filter(Boolean).map((a) => [a, pinFuncOfAddr(doc, a)]).filter((x) => x[1])),
     extraSheets: [...(diffUI?.sheetsFor(doc) || []), ...(traceUI?.sheetsFor(doc) || [])],
   };
   try {
-    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.7.0', import.meta.url), { type: 'module' });
+    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.7.1', import.meta.url), { type: 'module' });
   } catch (e) { exportWorker = null; }
   if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(localPayload(payload))));
   return new Promise((resolve, reject) => {
@@ -1540,7 +1577,7 @@ traceUI = initTrace({ getCur: () => cur, preview, esc, setStatus, saveBytes, upd
   nodeAt: (d, name) => nodeAt(d, name),
   potInfo: (d, addr) => d.pot?.byAddress.get(addr) || null,
   potHtml: (i) => `<span class="${conn.potClass(i)}" title="${esc(i.title)}">${esc(conn.potText(i))}</span>`,
-  onPinoutChanged: () => { if (!cur) return; for (const d of docs) d.addrDesc = new Map(); recompute().then(() => { renderCounts(); renderIssues(); renderSummary(); renderPinWindow?.(true); }); },
+  onPinoutChanged: () => { if (!cur) return; for (const d of docs) { d.addrDesc = new Map(); d.pinFn = new Map(); } recompute().then(() => { renderCounts(); renderIssues(); renderSummary(); renderPinWindow?.(true); }); },
   getDocs: () => docs,
   openInDoc: (name, addr) => { const o = docs.find((x) => x.fileName === name); if (o) selectDoc(o).then(() => traceUI?.open(addr)); },
   onBridgesChanged: () => { if (cur) recompute().then(renderAll); },

@@ -36,13 +36,14 @@ const KINDS = [
 ];
 const SWATCH = ['.wsw', chip('<span class="wsw" style="background:#00b830"></span><span class="wsw" style="background:linear-gradient(135deg,#ffd600 50%,#00b830 50%)"></span>', 'kablo rengi (iki renkli: çizgili)')];
 
+const PINFN = ['.pinFn', chip('<span class="pinFn">Besleme 12V</span>', 'pinin işlevi (pinout)')];
 const CATALOG = {
-  pins: [...SEV_ROWS, ...SEV_DOTS, SWATCH, ...POTS],
+  pins: [...SEV_ROWS, ...SEV_DOTS, SWATCH, ...POTS, PINFN],
   tables: [
     ['.card:not(.low)', row('#00b830', 'tablo bulundu')],
     ['.card.low', row('var(--warn)', 'tablo kontrol edilmeli')],
   ],
-  checks: [...SEV_DOTS],
+  checks: [...SEV_DOTS, PINFN],
   summary: [...KINDS, ['.pinchip.multi', chip('<span class="pinchip multi">3</span>', 'pinde birden fazla kablo')],
     ['.pinchip[class*="p-pot-"]', chip('<span class="pinchip p-pot-hi">1</span>', 'alt çizgi: pinin voltajı')]],
   trace: [...KINDS, ...SEV_ROWS, ...SEV_DOTS.slice(0, 3), SWATCH, ...POTS,

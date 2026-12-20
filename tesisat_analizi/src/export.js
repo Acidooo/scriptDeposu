@@ -221,14 +221,15 @@ export function buildXlsx(sheets) {
 }
 
 // ---------- Harness workbook ----------
-const ROW_HEAD = ['1. Adres', '2. Adres', 'Renk', 'Kesit', 'Kablo tipi', 'Kablo kodu', 'Voltaj', 'Voltaj kaynağı', 'Twisted', 'Not', '1. Adres açıklaması', '2. Adres açıklaması'];
+const ROW_HEAD = ['1. Adres', '2. Adres', 'Renk', 'Kesit', 'Kablo tipi', 'Kablo kodu', 'Voltaj', 'Voltaj kaynağı', 'Twisted', 'Not', '1. Adres açıklaması', '2. Adres açıklaması', '1. Adres pin işlevi', '2. Adres pin işlevi'];
 const potCell = (i) => (!i ? '' : i.conflict ? `${i.label} (çakışma)` : i.label);
 const whyCell = (i) => (!i ? '' : i.conflict ? 'kısa devre olabilir' : i.why || '');
 function rowCellsFn(doc) {
   const pot = new Map(doc.potByRow || []);
   const desc = doc.descByNode || {}, node = doc.nodeOfAddress || {};
   const dOf = (a) => (a ? desc[node[a] || a] || '' : '');
-  return (r) => { const i = pot.get(doc.rowKey(r)); return [r.from, r.to, r.color, r.size, r.type, r.code, potCell(i), whyCell(i), r.twisted ? 'Evet' : '', r.note, dOf(r.from), dOf(r.to)]; };
+  const fOf = (a) => (a ? (doc.pinFnOfAddress || {})[a] || '' : '');
+  return (r) => { const i = pot.get(doc.rowKey(r)); return [r.from, r.to, r.color, r.size, r.type, r.code, potCell(i), whyCell(i), r.twisted ? 'Evet' : '', r.note, dOf(r.from), dOf(r.to), fOf(r.from), fOf(r.to)]; };
 }
 
 /**

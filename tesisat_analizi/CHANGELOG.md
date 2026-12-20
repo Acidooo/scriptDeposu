@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.7.1 – 20.12.2026
+- Pin işlevi her yerde: pin listesinde adresin yanında, Hatalar'da, Konnektörler pin kutucuğunda, çizimde adresin üzerine gelince ve Excel'de (iki yeni sütun).
+
 ## v1.7.0 – 20.12.2026
 - MCU ve TCU (Bosch Rexroth BODAS RC27-18/40) A ve K konnektörlerinin pin işlevleri firma kütüphanesinde (12V, GND, kontak, sensör beslemeleri, girişler, çıkışlar, CAN).
 - Yeni kontrol: pinin işlevi (GND, 12V, kontak, 5V/10V sensör beslemesi) kablosunun voltajıyla uyuşmuyorsa uyarı.

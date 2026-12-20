@@ -300,6 +300,7 @@
   @keyframes topLoad { from { background-position: -40% 0; } to { background-position: 140% 0; } }
   button.pot.potBtn { cursor: pointer; font-family: inherit; } button.pot.potBtn:hover { filter: brightness(1.12); box-shadow: 0 0 0 2px rgba(0,87,255,.25); }
   button.pot.potBtn small { font-weight: 500; opacity: .85; }
+  .pinFn { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; margin-left: 3px; padding: 0 4px; border-radius: 3px; font-size: var(--fs-xs); line-height: 15px; color: #0a5a54; background: rgba(20, 160, 150, .13); }
 </style>
 </head>
 <body>
@@ -468,6 +469,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.7.0"></script>
+<script type="module" src="./src/ui.js?v=v1.7.1"></script>
 </body>
 </html>
