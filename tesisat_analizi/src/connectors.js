@@ -583,3 +583,22 @@ function stackBelow(first, free, labelTexts, claimed, owner) {
 function natural(a, b) { return String(a).localeCompare(String(b), 'tr', { numeric: true }); }
 function round2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
+
+// One order for every connector list (Konnektörler and Pin izleme), as the user set it: transitions (not C-C),
+// fuse boxes, relay modules, connectors by number (CN2 before CN10), C-C camera transitions, splices last;
+// natural number order inside each group.
+const ORDER_COLLATOR = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' });
+export function connOrderGroup(id, info = {}) {
+  const k = rowKind(id, info);
+  if (k === 'splice') return 5;
+  if (/^C-C\//i.test(String(id || ''))) return 4;
+  if (isBridgeConn(id)) return 0;
+  return k === 'fuse' ? 1 : k === 'relay' ? 2 : 3;
+}
+export function compareConns(a, b, infoA = {}, infoB = {}) {
+  return connOrderGroup(a, infoA) - connOrderGroup(b, infoB) || ORDER_COLLATOR.compare(String(a), String(b));
+}
+export function sortConnIds(ids, infoOf = () => ({})) {
+  const g = new Map(ids.map((id) => [id, connOrderGroup(id, infoOf(id))]));
+  return ids.slice().sort((a, b) => g.get(a) - g.get(b) || ORDER_COLLATOR.compare(String(a), String(b)));
+}

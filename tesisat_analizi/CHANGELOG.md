@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.7.7 – 20.12.2026
+- Pin izleme listesi Konnektörler'le aynı sırada: geçişler, sigorta kutuları, röleler, CN'ler (numara sırası), C-C kamera geçişleri, en altta splice'lar. İki liste tek ortak sıralama işlevini kullanıyor.
+
 ## v1.7.6 – 20.12.2026
 - Splice işareti ◆ yerine ters T (⊥): listelerde, Pin izlemede, lejantlarda ve çizimdeki rota noktalarında (mor).
 
