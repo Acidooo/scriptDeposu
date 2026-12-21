@@ -2,9 +2,10 @@
 // finds wire list ("pin list") tables by their header words and returns rows.
 // Runs in the browser and in Node (ES module, no build step). See CONTRACT.md.
 
-import { findConnectors } from './connectors.js?v=v1.8.4';
+import { findConnectors } from './connectors.js?v=v1.9.0';
 
-const LIBREDWG_URL = new URL('../vendor/libredwg/dist/libredwg-web.js?v=v1.8.4', import.meta.url).href;
+import { codeRgb } from './aci.js?v=v1.9.0';
+const LIBREDWG_URL = new URL('../vendor/libredwg/dist/libredwg-web.js?v=v1.9.0', import.meta.url).href;
 
 // ---------------------------------------------------------------- public API
 
@@ -54,9 +55,10 @@ export function analyzeDrawing(drawing, warnings = []) {
   tables.push(...blockTables);
   const result = {
     tables: tables.map(publicTable),
-    texts: flat.texts.map(t => ({ text: t.text, x: t.cx, y: t.cy, h: t.h, layer: t.layer, rot: t.rot, w: t.w })),
+    texts: flat.texts.map(t => ({ text: t.text, x: t.cx, y: t.cy, h: t.h, layer: t.layer, rot: t.rot, w: t.w, c: t.c ?? -1 })),
     lines: flat.lines,
     fills: flat.fills || [],
+    fillCols: flat.fillCols || [],
     warnings,
     space,
     connectors: {},
@@ -245,7 +247,13 @@ export function fromLibreDb(db, warnings = []) {
     warnings.push('Model alanı blok kaydı boş geldi, tüm varlıklar kullanılıyor.');
     model = db.entities.map(libreEntity).filter(Boolean);
   }
-  return { model, paper, blocks };
+  // layer colours (negative ACI = layer off; the colour still counts)
+  const layers = new Map();
+  for (const l of db.tables.LAYER?.entries || []) {
+    const ci = Math.abs(Number(l.colorIndex));
+    layers.set(String(l.name || '').toUpperCase(), ci >= 1 && ci <= 255 ? ci : (typeof l.color === 'number' ? 0x1000000 + (l.color & 0xffffff) : 7));
+  }
+  return { model, paper, blocks, layers };
 }
 
 function pt(p) { return p ? [p.x || 0, p.y || 0] : [0, 0]; }
@@ -398,7 +406,18 @@ export function hatchSegments(rings, deflines, maxSegs = 6000) {
 const ocsX = (e) => (e.extrusionDirection && e.extrusionDirection.z < 0 ? -1 : 1);
 const flipX = (pts, f) => (f < 0 ? pts.map(([x, y]) => [-x, y]) : pts);
 
+// entity colour code (see aci.js): true colour, ACI 1–255, 0 ByBlock, 256 ByLayer (also when missing)
+function libreColor(e) {
+  if (typeof e.color === 'number' && e.color >= 0 && e.colorIndex !== 0 && !(e.colorIndex >= 1 && e.colorIndex <= 255)) return 0x1000000 + (e.color & 0xffffff);
+  const ci = e.colorIndex;
+  return ci >= 0 && ci <= 256 ? ci : 256;
+}
 function libreEntity(e) {
+  const n = libreEntityShape(e);
+  if (n) { n.col = libreColor(e); if (n.attribs) for (const a of n.attribs) if (a.col == null) a.col = 256; }
+  return n;
+}
+function libreEntityShape(e) {
   if (!e || e.isVisible === false) return null;
   const layer = e.layer || '';
   switch (e.type) {
@@ -514,7 +533,7 @@ export function readDxf(bytes, warnings = []) {
     if (Number.isNaN(code)) throw new Error('DXF biçimi bozuk (satır ' + (i + 1) + ')');
     pairs.push([code, lines[i + 1]]);
   }
-  const blocks = new Map();
+  const blocks = new Map(), layers = new Map();
   let model = [], paper = [];
   let i = 0;
   const n = pairs.length;
@@ -541,13 +560,22 @@ export function readDxf(bytes, warnings = []) {
             if (bname.startsWith('*PAPER_SPACE')) paper = paper.concat(r.entities);
           } else i++;
         }
+      } else if (name === 'TABLES') {
+        // only the layer colours are needed
+        while (i < n && !(pairs[i][0] === 0 && pairs[i][1].trim() === 'ENDSEC')) {
+          if (pairs[i][0] === 0 && pairs[i][1].trim() === 'LAYER') {
+            const g = readGroup(pairs, i + 1);
+            if (g.has(2)) layers.set(String(g.get(2)).trim().toUpperCase(), g.has(420) ? 0x1000000 + (parseInt(g.get(420), 10) & 0xffffff) : Math.abs(parseInt(g.get(62) || '7', 10)));
+            i = g.next;
+          } else i++;
+        }
       } else {
         while (i < n && !(pairs[i][0] === 0 && pairs[i][1].trim() === 'ENDSEC')) i++;
       }
     }
     i++;
   }
-  return { model, paper, blocks };
+  return { model, paper, blocks, layers };
 }
 
 function decodeDxf(bytes) {
@@ -660,7 +688,11 @@ function readEntityList(pairs, i, endNames) {
       }
       default: break;
     }
-    if (e) { e.paper = paper; entities.push(e); }
+    if (e) {
+      e.paper = paper;
+      e.col = g.has(420) ? 0x1000000 + (parseInt(g.get(420), 10) & 0xffffff) : g.has(62) ? Math.abs(parseInt(g.get(62), 10)) : 256;
+      entities.push(e);
+    }
   }
   return { entities, next: i };
 }
@@ -689,23 +721,35 @@ function dxfMtext(g, layer) {
 const CHAR_W = 0.78; // average glyph width / text height, rough
 
 function flatten(drawing, entities, warnings) {
-  const texts = [], lines = [], inserts = [], fills = [];
+  const texts = [], lines = [], inserts = [], fills = [], fillCols = [];
+  // colours: ByLayer from the layer table (an entity on layer 0 inside a block takes the block reference's layer),
+  // ByBlock from the block reference; resolved to rgb or -1 (default ink), see aci.js
+  const layerCol = drawing.layers || new Map();
+  const resolve = (e, ctx) => {
+    let c = e.col == null ? 256 : e.col;
+    const lay = (!e.layer || e.layer === '0') && ctx ? ctx.layer : e.layer;
+    if (c === 0) c = ctx ? ctx.code : 7;
+    if (c === 256) c = layerCol.get(String(lay || '0').toUpperCase()) ?? 7;
+    if (c === 0 || c === 256) c = 7;
+    return { code: c, layer: lay };
+  };
   const I = [1, 0, 0, 1, 0, 0]; // affine [a,b,c,d,e,f]: x'=a*x+c*y+e, y'=b*x+d*y+f
   let count = 0;
-  const visit = (list, M, depth, owner) => {
+  const visit = (list, M, depth, owner, ctx) => {
     for (const e of list) {
       if (++count > 2e6) { warnings.push('Çizim çok büyük, bir kısmı atlandı.'); return; }
+      const rc = resolve(e, ctx), rgb = codeRgb(rc.code);
       if (e.kind === 'text' || e.kind === 'mtext') {
         const t = placeText(e, M);
-        if (t) { t.owner = owner; texts.push(t); }
+        if (t) { t.owner = owner; t.c = rgb; texts.push(t); }
       } else if (e.kind === 'line') {
-        for (let k = 0; k + 1 < e.pts.length; k++) lines.push(seg(M, e.pts[k], e.pts[k + 1]));
-        if (e.closed && e.pts.length > 2) lines.push(seg(M, e.pts[e.pts.length - 1], e.pts[0]));
+        for (let k = 0; k + 1 < e.pts.length; k++) lines.push(seg(M, e.pts[k], e.pts[k + 1], rgb));
+        if (e.closed && e.pts.length > 2) lines.push(seg(M, e.pts[e.pts.length - 1], e.pts[0], rgb));
       } else if (e.kind === 'segs') {
-        for (const q of e.segs) lines.push(seg(M, [q[0], q[1]], [q[2], q[3]]));
+        for (const q of e.segs) lines.push(seg(M, [q[0], q[1]], [q[2], q[3]], rgb));
       } else if (e.kind === 'fill') {
         // solid fill: one flat [x,y,x,y,...] ring per boundary, painted even-odd under the lines
-        if (fills.length < 20000) fills.push(e.rings.map(r => r.flatMap(p => { const q = ap(M, p[0], p[1]); return [round(q[0]), round(q[1])]; })));
+        if (fills.length < 20000) { fills.push(e.rings.map(r => r.flatMap(p => { const q = ap(M, p[0], p[1]); return [round(q[0]), round(q[1])]; }))); fillCols.push(rgb); }
       } else if (e.kind === 'insert') {
         const blk = drawing.blocks.get(e.name);
         if (depth > 10) continue;
@@ -714,18 +758,18 @@ function flatten(drawing, entities, warnings) {
           for (let c = 0; c < Math.max(1, e.cols); c++) {
             const local = insertMatrix(e, blk ? blk.base : { x: 0, y: 0 }, c * e.colSp, r * e.rowSp);
             const MM = mul(M, local);
-            if (blk && !/^\*D/.test(e.name)) visit(blk.entities, MM, depth + 1, owner || e);
+            if (blk && !/^\*D/.test(e.name)) visit(blk.entities, MM, depth + 1, owner || e, rc);
           }
         }
         for (const a of e.attribs) {
           const t = placeText(a, M);
-          if (t) { t.tag = a.tag; t.owner = e; texts.push(t); atts.push(t); }
+          if (t) { t.tag = a.tag; t.owner = e; t.c = codeRgb(resolve(a, rc).code); texts.push(t); atts.push(t); }
         }
         if (atts.length) inserts.push({ name: e.name, attribs: atts });
       } else if (e.kind === 'table') {
         const blk = e.block && drawing.blocks.get(e.block);
         if (blk && blk.entities.length) {
-          visit(blk.entities, mul(M, insertMatrix({ x: e.x, y: e.y, sx: 1, sy: 1, rot: 0 }, blk.base, 0, 0)), depth + 1, owner);
+          visit(blk.entities, mul(M, insertMatrix({ x: e.x, y: e.y, sx: 1, sy: 1, rot: 0 }, blk.base, 0, 0)), depth + 1, owner, rc);
         } else {
           // fall back to the cell grid: rows go down from the insertion point
           const nC = e.colWidths.length, nR = e.rowHeights.length;
@@ -748,13 +792,13 @@ function flatten(drawing, entities, warnings) {
       }
     }
   };
-  visit(entities, I, 0, null);
-  return { texts, lines, inserts, fills };
+  visit(entities, I, 0, null, null);
+  return { texts, lines, inserts, fills, fillCols };
 }
 
-function seg(M, p, q) {
+function seg(M, p, q, rgb = -1) {
   const a = ap(M, p[0], p[1]), b = ap(M, q[0], q[1]);
-  return [round(a[0]), round(a[1]), round(b[0]), round(b[1])];
+  return [round(a[0]), round(a[1]), round(b[0]), round(b[1]), rgb];
 }
 function round(v) { return Math.round(v * 1000) / 1000; }
 function ap(M, x, y) { return [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]; }

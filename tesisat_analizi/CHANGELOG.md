@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.9.0 – 21.12.2026
+- Çizim önizlemesi DWG'nin kendi renkleriyle: çizgiler, dolgular ve yazılar (orijinal pin tabloları dahil). Katman rengi (ByLayer) ve blok rengi (ByBlock) çözülüyor; DXF'te de katman tablosu okunuyor.
+- Açık zeminde okunmayan renkler (beyaz, sarı, açık tonlar) aynı tonda koyulaştırılıyor; beyaz/siyah (7) eskisi gibi koyu gri.
+- Hata, seçim ve odak halkaları beyaz haleli ve daha kalın; çizimdeki kırmızı çizgilerle karışmıyor.
+
 ## v1.8.4 – 21.12.2026
 - Röle modülünde her röle kendi soluk renginde: R1, R2… tablo satırları, pin listesindeki 1/30…1/87A, 2/30… satırları ve röle kartları. Her rölenin pinleri ince bir çizgiyle ayrılıyor.
 

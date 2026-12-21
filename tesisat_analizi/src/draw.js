@@ -7,7 +7,10 @@
 //          region:[x0,y0,x1,y1]|null, route:{segs:[[x0,y0,x1,y1,colours?]], pts:[{x,y,label,kind}]}|null (pin trace, ui-trace.js;
 //          colours = the wire's hex colours, stripes after the first) }
 
+import { readableCss } from './aci.js?v=v1.9.0';
+
 export const LOW_CONF = 0.6;
+const DEFAULT_LINE = '#6f7a88', DEFAULT_TEXT = '#2b3440';   // ink for ACI 7 (white/black) and unknown colours
 // row mark colours: check severities, and revision compare (ui-diff.js)
 const MARK_COLOR = { error: '#ff0022', info: '#00a2ff', warn: '#ff8a00', 'diff-added': '#00b830', 'diff-removed': '#ff0022', 'diff-changed': '#b000ff', 'diff-same': '#9aa3ae', trace: '#00c8c8', find: '#e6007a' };
 
@@ -15,23 +18,40 @@ export function normBox(b) { return [Math.min(b[0], b[2]), Math.min(b[1], b[3]),
 export function textW(t) { return t.w > 0 ? t.w : String(t.text ?? '').length * (t.h || 1) * 0.6; }
 
 export function makeScene(data) {
-  let lines;
+  let lines, cols;
   if (data.linesFlat instanceof Float64Array && data.linesFlat.length) {
     // already flat (parser worker): copy, because the scene's buffer is handed to the preview worker
     lines = data.linesFlat.slice();
+    cols = data.lineCols instanceof Int32Array && data.lineCols.length === lines.length / 4 ? data.lineCols : null;
   } else {
     lines = new Float64Array(data.lines.length * 4);
-    data.lines.forEach((l, i) => { lines[i * 4] = l[0]; lines[i * 4 + 1] = l[1]; lines[i * 4 + 2] = l[2]; lines[i * 4 + 3] = l[3]; });
+    cols = new Int32Array(data.lines.length);
+    data.lines.forEach((l, i) => { lines[i * 4] = l[0]; lines[i * 4 + 1] = l[1]; lines[i * 4 + 2] = l[2]; lines[i * 4 + 3] = l[3]; cols[i] = Number.isFinite(l[4]) ? l[4] : -1; });
   }
-  const texts = data.texts.map((t) => ({ text: String(t.text), x: t.x, y: t.y, h: t.h, w: t.w, rot: t.rot }));
+  // lines sorted by drawing colour, so each colour is one path: groups [{css, start, end}] in line units
+  const groups = [];
+  if (cols && cols.some((c) => c >= 0)) {
+    const by = new Map();
+    for (let i = 0; i < cols.length; i++) { const k = readableCss(cols[i]) || ''; (by.get(k) || by.set(k, []).get(k)).push(i); }
+    const out = new Float64Array(lines.length);
+    let n = 0;
+    for (const [css, idx] of by) {
+      const start = n;
+      for (const i of idx) { out[n * 4] = lines[i * 4]; out[n * 4 + 1] = lines[i * 4 + 1]; out[n * 4 + 2] = lines[i * 4 + 2]; out[n * 4 + 3] = lines[i * 4 + 3]; n++; }
+      groups.push({ css: css || null, start, end: n });
+    }
+    lines = out;
+  } else groups.push({ css: null, start: 0, end: lines.length / 4 });
+  const texts = data.texts.map((t) => ({ text: String(t.text), x: t.x, y: t.y, h: t.h, w: t.w, rot: t.rot, css: readableCss(t.c) }));
   const hs = texts.map((t) => t.h).filter((h) => h > 0).sort((a, b) => a - b);
   // solid fills (SOLID entities, solid hatches) with their bounding box for culling
-  const fills = (data.fills || []).map((rings) => {
+  const fc = data.fillCols || [];
+  const fills = (data.fills || []).map((rings, i) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const r of rings) for (let i = 0; i + 1 < r.length; i += 2) { const x = r[i], y = r[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    return { rings, box: [x0, y0, x1, y1] };
+    return { rings, box: [x0, y0, x1, y1], css: readableCss(fc[i]) };
   }).filter((f) => Number.isFinite(f.box[0]));
-  return { lines, fills, texts, medianTextH: hs.length ? hs[hs.length >> 1] : 1 };
+  return { lines, groups, fills, texts, medianTextH: hs.length ? hs[hs.length >> 1] : 1 };
 }
 
 export function paint(ctx, scene, v) {
@@ -42,37 +62,45 @@ export function paint(ctx, scene, v) {
   const X = (x) => x * s + ox, Y = (y) => oy - y * s;
   const vx0 = -ox / s, vx1 = (v.w - ox) / s, vy1 = oy / s, vy0 = (oy - v.h) / s;
 
-  // solid fills, under the lines
+  // solid fills, under the lines, one path per colour
   if (scene.fills && scene.fills.length) {
-    ctx.fillStyle = '#6f7a88'; ctx.beginPath();
+    const byCss = new Map();
     for (const f of scene.fills) {
       const b = f.box;
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
-      for (const r of f.rings) {
+      const k = f.css || DEFAULT_LINE;
+      (byCss.get(k) || byCss.set(k, []).get(k)).push(f);
+    }
+    for (const [css, list] of byCss) {
+      ctx.fillStyle = css; ctx.beginPath();
+      for (const f of list) for (const r of f.rings) {
         if (r.length < 6) continue;
         ctx.moveTo(X(r[0]), Y(r[1]));
         for (let i = 2; i + 1 < r.length; i += 2) ctx.lineTo(X(r[i]), Y(r[i + 1]));
         ctx.closePath();
       }
+      ctx.fill('evenodd');
     }
-    ctx.fill('evenodd');
   }
 
-  // lines
+  // lines in their drawing colours (pale ones darkened so they read on the light background)
   const L = scene.lines;
   const tiny = 0.33 / s;
-  ctx.strokeStyle = '#6f7a88'; ctx.lineWidth = 0.6; ctx.beginPath();
-  for (let i = 0; i < L.length; i += 4) {
-    const x0 = L[i], y0 = L[i + 1], x1 = L[i + 2], y1 = L[i + 3];
-    if ((x0 > x1 ? x0 : x1) < vx0 || (x0 < x1 ? x0 : x1) > vx1 || (y0 > y1 ? y0 : y1) < vy0 || (y0 < y1 ? y0 : y1) > vy1) continue;
-    if (Math.abs(x1 - x0) < tiny && Math.abs(y1 - y0) < tiny) continue; // shorter than a third of a pixel
-    ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x1), Y(y1));
+  ctx.lineWidth = 0.6;
+  for (const g of scene.groups || [{ css: null, start: 0, end: L.length / 4 }]) {
+    ctx.strokeStyle = g.css || DEFAULT_LINE; ctx.beginPath();
+    for (let i = g.start * 4; i < g.end * 4; i += 4) {
+      const x0 = L[i], y0 = L[i + 1], x1 = L[i + 2], y1 = L[i + 3];
+      if ((x0 > x1 ? x0 : x1) < vx0 || (x0 < x1 ? x0 : x1) > vx1 || (y0 > y1 ? y0 : y1) < vy0 || (y0 < y1 ? y0 : y1) > vy1) continue;
+      if (Math.abs(x1 - x0) < tiny && Math.abs(y1 - y0) < tiny) continue; // shorter than a third of a pixel
+      ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x1), Y(y1));
+    }
+    ctx.stroke();
   }
-  ctx.stroke();
 
   // texts: x,y is the text centre, rot in degrees; drawn only when readable
-  ctx.fillStyle = '#2b3440'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  let lastPx = -1;
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  let lastPx = -1, lastCss = null;
   const mh = scene.medianTextH || 1;
   if (mh * s * 4 >= 3.5) {
     for (const t of scene.texts) {
@@ -83,6 +111,8 @@ export function paint(ctx, scene, v) {
       if (t.x - half > vx1 || t.x + half < vx0 || t.y - half > vy1 || t.y + half < vy0) continue;
       const fpx = Math.round(px * 10) / 10;
       if (fpx !== lastPx) { ctx.font = `${fpx}px system-ui, sans-serif`; lastPx = fpx; }
+      const css = t.css || DEFAULT_TEXT;
+      if (css !== lastCss) { ctx.fillStyle = css; lastCss = css; }
       const rot = ((Number(t.rot) || 0) % 360 + 360) % 360;
       if (rot > 0.5 && rot < 359.5) {
         ctx.save(); ctx.translate(X(t.x), Y(t.y)); ctx.rotate(-rot * Math.PI / 180); ctx.fillText(t.text, 0, 0); ctx.restore();
@@ -133,16 +163,18 @@ export function paint(ctx, scene, v) {
   }
   if (v.route) paintRoute(ctx, v.route, X, Y);
   // row marks
-  ctx.lineWidth = 2;
+  // a white halo under each ring keeps our marks apart from red or blue lines of the drawing itself
   for (const m of v.marks || []) {
     const sx = X(m.x), sy = Y(m.y);
     if (sx < -20 || sy < -20 || sx > v.w + 20 || sy > v.h + 20) continue;
-    ctx.strokeStyle = MARK_COLOR[m.severity] || '#ff8a00';
-    ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 5.5; ctx.stroke();
+    ctx.strokeStyle = MARK_COLOR[m.severity] || '#ff8a00'; ctx.lineWidth = 2.75; ctx.stroke();
   }
   if (v.focusMark) {
-    ctx.strokeStyle = '#0057ff'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(X(v.focusMark[0]), Y(v.focusMark[1]), 10, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X(v.focusMark[0]), Y(v.focusMark[1]), 10, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 6.5; ctx.stroke();
+    ctx.strokeStyle = '#0057ff'; ctx.lineWidth = 3.25; ctx.stroke();
   }
 }
 

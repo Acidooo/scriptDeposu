@@ -1,5 +1,5 @@
 // Builds the .xlsx file off the page's main thread.
-import { harnessSheets, buildXlsx } from './export.js?v=v1.8.4';
+import { harnessSheets, buildXlsx } from './export.js?v=v1.9.0';
 
 self.onmessage = (e) => {
   try {

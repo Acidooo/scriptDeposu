@@ -1,5 +1,5 @@
 // Module Web Worker that runs the parser off the main thread.
-// Start it with: new Worker(new URL('./parser.worker.js?v=v1.8.4', import.meta.url), { type: 'module' })
+// Start it with: new Worker(new URL('./parser.worker.js?v=v1.9.0', import.meta.url), { type: 'module' })
 // Message shape is documented in CONTRACT.md ("Worker protocol"). Each worker can hold several
 // parsed files (docs) so that rebuildTable / tableFromRegion can run later without re-parsing.
 //
@@ -8,32 +8,35 @@
 //   view bounds already worked out, so the page does no heavy work when a big file arrives.
 // - Parsed results are kept in IndexedDB (in this browser only), keyed by the file's SHA-256 and a hash of the
 //   reader's own code, so reopening the same file is near instant and a new reader version reads it again.
-import { parseFile, rebuildTable, tableFromRegion, preloadDwgReader } from './parser.js?v=v1.8.4';
+import { parseFile, rebuildTable, tableFromRegion, preloadDwgReader } from './parser.js?v=v1.9.0';
 
 const docs = new Map(); // docId -> full result (with hidden _internal), or { lazy, buffer, fileName } after a cache hit
 
 function plain(result) {
   // structured clone drops the hidden _internal field; send only the public fields
-  const { flat, bounds } = flatLines(result.lines || [], result.texts || [], result.tables || []);
-  return { tables: result.tables, texts: result.texts, lines: [], linesFlat: flat, bounds, fills: result.fills, warnings: result.warnings, space: result.space, connectors: result.connectors };
+  const { flat, cols, bounds } = flatLines(result.lines || [], result.texts || [], result.tables || []);
+  return { tables: result.tables, texts: result.texts, lines: [], linesFlat: flat, lineCols: cols, bounds, fills: result.fills, fillCols: result.fillCols, warnings: result.warnings, space: result.space, connectors: result.connectors };
 }
 
 // lines [[x0,y0,x1,y1]] -> Float64Array without bad ones, plus the robust view bounds the page used to work
 // out itself (outermost 0.5% of points ignored so stray entities don't shrink the view)
 export function flatLines(lines, texts, tables) {
   const flat = new Float64Array(lines.length * 4);
+  const col = new Int32Array(lines.length);   // drawing colour per line: rgb, or -1 for the default ink
   let n = 0;
   for (const l of lines) {
     if (!Array.isArray(l) || l.length < 4) continue;
     const a = l[0], b = l[1], c = l[2], d = l[3];
     if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || !Number.isFinite(d)) continue;
+    col[n >> 2] = Number.isFinite(l[4]) ? l[4] : -1;
     flat[n++] = a; flat[n++] = b; flat[n++] = c; flat[n++] = d;
   }
   const out = n === flat.length ? flat : flat.slice(0, n);
+  const cols = n === flat.length ? col : col.slice(0, n >> 2);
   const okTexts = texts.filter((t) => t && Number.isFinite(t.x) && Number.isFinite(t.y));
   const boxes = tables.filter((t) => Array.isArray(t.bbox) && t.bbox.length === 4);
   const m = n / 2 + okTexts.length + boxes.length * 2;
-  if (!m) return { flat: out, bounds: null };
+  if (!m) return { flat: out, cols, bounds: null };
   const xs = new Float64Array(m), ys = new Float64Array(m);
   let k = 0;
   for (let i = 0; i < n; i += 4) { xs[k] = out[i]; ys[k++] = out[i + 1]; xs[k] = out[i + 2]; ys[k++] = out[i + 3]; }
@@ -45,7 +48,7 @@ export function flatLines(lines, texts, tables) {
   xs.sort(); ys.sort();
   const cut = m > 400 ? 0.005 : 0;
   const q = (a, p) => a[Math.min(m - 1, Math.max(0, Math.round(p * (m - 1))))];
-  return { flat: out, bounds: [q(xs, cut), q(ys, cut), q(xs, 1 - cut), q(ys, 1 - cut)] };
+  return { flat: out, cols, bounds: [q(xs, cut), q(ys, cut), q(xs, 1 - cut), q(ys, 1 - cut)] };
 }
 
 // ---------------------------------------------------------------- cache (IndexedDB, this browser only)
@@ -61,7 +64,7 @@ async function sha256(buf) {
 // the reader's own code: a changed parser or connector matcher must not reuse old results
 function readerVersion() {
   versionP ||= (async () => {
-    const parts = await Promise.all(['./parser.js?v=v1.8.4', './connectors.js?v=v1.8.4'].map(async (f) => {
+    const parts = await Promise.all(['./parser.js?v=v1.9.0', './connectors.js?v=v1.9.0', './aci.js?v=v1.9.0'].map(async (f) => {
       const r = await fetch(new URL(f, import.meta.url), { cache: 'no-cache' });
       if (!r.ok) throw new Error('version');
       return r.text();
