@@ -47,6 +47,7 @@ export const RULES = {
   'box-pin-role': 'Sigorta/röle pin adı tanınmadı',
   'fuse-wire': 'Sigorta, bağlı kablonun kesitine göre büyük',
   'fuse-direction': 'Sigorta girişi (a) yük tarafı gibi görünüyor',
+  'fuse-reversed': 'Sigorta yönü ters (ortak bara b ucunda)',
   'relay-diode': 'Diyotlu rölede bobin yönü ters',
   'relay-drive': 'Röle sürüş kontrolü (MCU/TCU HS/LS çıkış)',
   'bridge-open': 'Ara konnektör pini karşı tesisatta boş',
@@ -737,20 +738,40 @@ function boxChecks(rows, info, push, ampTable) {
       (slots.get(k).ends[b.term] ||= []).push({ row: r, other: s(other) });
     }
   }
+  // user's rule: a = input on the common bus (middle of the panel), b = output to the load (outer side).
+  // A box whose b ends share one bus while its a ends go to separate loads is drawn the other way round:
+  // one warning for the box, and its loads are read on a.
+  const netId = new Map();
+  for (const n of nets(rows)) for (const a of n.addresses) netId.set(a, n.id);
+  const shared = (box, term) => {
+    const cnt = new Map();
+    for (const [k, sl] of slots) if (sl.kind === 'fuse' && k.startsWith(box + '/')) for (const e of sl.ends[term] || []) { const id = netId.get(s(e.row.from) === e.other ? s(e.row.to) : s(e.row.from)); if (id != null) cnt.set(id, (cnt.get(id) || 0) + 1); }
+    return [...cnt.values()].filter((v) => v > 1).reduce((a, b) => a + b, 0);
+  };
+  const reversed = new Set();
+  for (const box of new Set([...slots].filter(([, sl]) => sl.kind === 'fuse').map(([k]) => k.replace(/\/\d+$/, '')))) {
+    const onA = shared(box, 'A'), onB = shared(box, 'B');
+    if (onB >= 3 && onB > onA) {
+      reversed.add(box);
+      const rs = [...slots].filter(([k, sl]) => sl.kind === 'fuse' && k.startsWith(box + '/')).flatMap(([, sl]) => (sl.ends.B || []).map((e) => e.row));
+      push('warn', 'fuse-reversed', `${box} sigorta yönü ters: ortak bara b ucunda (${onB} uç), yükler a ucunda. Kural: a giriş (ortak bara), b çıkış (yük)`, rs);
+    }
+  }
   for (const [k, sl] of slots) {
     const inf = info2[k] || {};
     if (sl.kind === 'fuse') {
-      const out = sl.ends.B || [];
+      const rev = reversed.has(k.replace(/\/\d+$/, ''));
+      const out = (rev ? sl.ends.A : sl.ends.B) || [];
       const amp = Number(inf.amp);
       if (amp > 0 && out.length) {
         const sizes = out.map((e) => parseSize(e.row.size)).filter((v) => v > 0);
         const min = sizes.length ? Math.min(...sizes) : null;
         const lim = maxFuseFor(min, ampTable);
         if (lim != null && amp > lim + 1e-9) {
-          push('warn', 'fuse-wire', `${k} sigortası ${amp} A${inf.device ? ` (${inf.device})` : ''}; çıkıştaki (b) en ince kablo ${s(out.find((e) => parseSize(e.row.size) === min).row.size)}, FLRY-B tablosuna göre bu kesite en fazla ${lim} A sigorta konur`, out.map((e) => e.row));
+          push('warn', 'fuse-wire', `${k} sigortası ${amp} A${inf.device ? ` (${inf.device})` : ''}; çıkıştaki (${rev ? 'a, yön ters' : 'b'}) en ince kablo ${s(out.find((e) => parseSize(e.row.size) === min).row.size)}, FLRY-B tablosuna göre bu kesite en fazla ${lim} A sigorta konur`, out.map((e) => e.row));
         }
       }
-      for (const e of sl.ends.A || []) {
+      for (const e of rev ? [] : sl.ends.A || []) {
         const o = boxSlot(e.other);
         const p = parseAddress(e.other);
         if ((o && o.kind === 'relay' && (o.term === '85' || o.term === '86')) || p.kind === 'terminal') {

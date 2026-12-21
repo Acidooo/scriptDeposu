@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.9.4 (2026-12-21)
+- Sigorta yönü: kural a giriş (ortak bara), b çıkış (yük). Ortak barası b ucunda olan kutu tek uyarı alıyor ("sigorta yönü ters"); bu kutularda pin pin yön notları yok, kablo kesiti yükün bağlı olduğu uca göre kontrol ediliyor.
+
 ## v1.9.3 – 21.12.2026
 - Firma kütüphanesine INPUT_OUTPUT_REV4 eklendi (Deutz): MCU ve TCU pinlerinin görevleri (ör. "HS çıkış 4A · BOOM LIFT UP VALVE"), röle görevleri (RA/1–RF/4) ve sigorta görevleri (FA, FB).
 - Röle kartında ve tablosunda rölenin görevi yazıyor; kütüphanede "diyotsuz/diyotlu" notu olan rölenin diyot bilgisi kendiliğinden geliyor (elle seçilen geçerli).
