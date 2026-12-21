@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.9.5 (2026-12-21)
+- CAN kablo kontrolü: CAN_HIGH sarı (Y), CAN_LOW yeşil (G), ikisi twisted çift. CAN hatları pin adından (CAN_1 H…), kütüphanedeki CAN splice'larından ve twisted çift eşinden bulunuyor. Renkler ters, yanlış ya da kablo twisted değilse uyarı. Ana renk sayılıyor (YBl sarı).
+
 ## 1.9.4 (2026-12-21)
 - Sigorta yönü: kural a giriş (ortak bara), b çıkış (yük). Ortak barası b ucunda olan kutu tek uyarı alıyor ("sigorta yönü ters"); bu kutularda pin pin yön notları yok, kablo kesiti yükün bağlı olduğu uca göre kontrol ediliyor.
 
