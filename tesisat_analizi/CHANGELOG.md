@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.9.8 (2026-12-21)
+- Hatalar satırı açılır tablo (1.9.7'deki alt satırların yerine): satıra ya da ▸ okuna tıklayınca Adres, Kablo (kod, renk, kesit), Konnektör, Pin tipi ve Görev sütunlu tablo açılıyor. Hatalı pin kırmızımsı, splice'ın diğer uçları "ayrıca" ile. Grup başlığında "Tümünü aç / daralt".
+
 ## 1.9.7 (2026-12-21)
 - Hatalar satırı: başlıkta hatalı pinin konnektör açıklaması ve görevi; altında her adres için ikinci satır (konnektör açıklaması, pin tipi, I/O listesindeki görev). Splice'ta diğer uçlar ve görevleri. Bilgisi olmayan adres satır almıyor.
 

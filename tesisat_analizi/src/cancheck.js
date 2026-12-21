@@ -3,7 +3,7 @@
 // CAN nets are found from pin names (library / pinout: "CAN_1 H", "CAN L", "CANH"…), from CAN splices or
 // splices named in the library ("CAN-BUS-2"), and through twisted pairs: the partner of a CAN_HIGH net
 // is CAN_LOW. Only the base colour counts, so YBl (yellow with a black stripe) is yellow.
-import { parseAddress } from './checks.js?v=v1.9.7';
+import { parseAddress } from './checks.js?v=v1.9.8';
 
 const s = (v) => (v == null ? '' : String(v).trim());
 const ref = (r) => ({ tableId: r.tableId, rowIndex: r.rowIndex });

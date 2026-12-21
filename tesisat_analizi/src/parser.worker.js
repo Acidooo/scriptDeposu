@@ -1,5 +1,5 @@
 // Module Web Worker that runs the parser off the main thread.
-// Start it with: new Worker(new URL('./parser.worker.js?v=v1.9.7', import.meta.url), { type: 'module' })
+// Start it with: new Worker(new URL('./parser.worker.js?v=v1.9.8', import.meta.url), { type: 'module' })
 // Message shape is documented in CONTRACT.md ("Worker protocol"). Each worker can hold several
 // parsed files (docs) so that rebuildTable / tableFromRegion can run later without re-parsing.
 //
@@ -8,7 +8,7 @@
 //   view bounds already worked out, so the page does no heavy work when a big file arrives.
 // - Parsed results are kept in IndexedDB (in this browser only), keyed by the file's SHA-256 and a hash of the
 //   reader's own code, so reopening the same file is near instant and a new reader version reads it again.
-import { parseFile, rebuildTable, tableFromRegion, preloadDwgReader } from './parser.js?v=v1.9.7';
+import { parseFile, rebuildTable, tableFromRegion, preloadDwgReader } from './parser.js?v=v1.9.8';
 
 const docs = new Map(); // docId -> full result (with hidden _internal), or { lazy, buffer, fileName } after a cache hit
 
@@ -64,7 +64,7 @@ async function sha256(buf) {
 // the reader's own code: a changed parser or connector matcher must not reuse old results
 function readerVersion() {
   versionP ||= (async () => {
-    const parts = await Promise.all(['./parser.js?v=v1.9.7', './connectors.js?v=v1.9.7', './aci.js?v=v1.9.7'].map(async (f) => {
+    const parts = await Promise.all(['./parser.js?v=v1.9.8', './connectors.js?v=v1.9.8', './aci.js?v=v1.9.8'].map(async (f) => {
       const r = await fetch(new URL(f, import.meta.url), { cache: 'no-cache' });
       if (!r.ok) throw new Error('version');
       return r.text();

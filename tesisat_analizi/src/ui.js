@@ -1,24 +1,24 @@
 // Page logic: file loading, drawing preview, pin table, column mapping, checks, Excel export.
-import { sniff, ACCEPT } from './formats.js?v=v1.9.7';
-import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.9.7';
-import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.9.7';
-import * as conn from './ui-conn.js?v=v1.9.7';
-import { initDiff } from './ui-diff.js?v=v1.9.7';
-import { initTrace } from './ui-trace.js?v=v1.9.7';
-import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.9.7';
-import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.7';
-import { loadAmpTable } from './flryb.js?v=v1.9.7';
-import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.9.7';
-import { VERSION, RELEASED } from './version.js?v=v1.9.7';
-import { initBackup } from './ui-backup.js?v=v1.9.7';
-import * as po from './pinout.js?v=v1.9.7';
-import { isEn, setLang, translatePage } from './i18n.js?v=v1.9.7';
-import { rowKind, connIconHtml, isBridgeConn, parseAddress, connOrderGroup } from './connectors.js?v=v1.9.7';
-import { relayDrive } from './relaydrive.js?v=v1.9.7';
-import { canChecks } from './cancheck.js?v=v1.9.7';
-import { pinGroup } from './pinfn.js?v=v1.9.7';
-import { initLegends, drawLegendHtml } from './legend.js?v=v1.9.7';
-import { fold, foldKeepCase } from './fold.js?v=v1.9.7';
+import { sniff, ACCEPT } from './formats.js?v=v1.9.8';
+import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.9.8';
+import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.9.8';
+import * as conn from './ui-conn.js?v=v1.9.8';
+import { initDiff } from './ui-diff.js?v=v1.9.8';
+import { initTrace } from './ui-trace.js?v=v1.9.8';
+import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.9.8';
+import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.8';
+import { loadAmpTable } from './flryb.js?v=v1.9.8';
+import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.9.8';
+import { VERSION, RELEASED } from './version.js?v=v1.9.8';
+import { initBackup } from './ui-backup.js?v=v1.9.8';
+import * as po from './pinout.js?v=v1.9.8';
+import { isEn, setLang, translatePage } from './i18n.js?v=v1.9.8';
+import { rowKind, connIconHtml, isBridgeConn, parseAddress, connOrderGroup } from './connectors.js?v=v1.9.8';
+import { relayDrive } from './relaydrive.js?v=v1.9.8';
+import { canChecks } from './cancheck.js?v=v1.9.8';
+import { pinGroup } from './pinfn.js?v=v1.9.8';
+import { initLegends, drawLegendHtml } from './legend.js?v=v1.9.8';
+import { fold, foldKeepCase } from './fold.js?v=v1.9.8';
 { const v = document.getElementById('appVersion'); if (v) { v.textContent = VERSION; v.title = `Sürüm ${VERSION} · ${RELEASED}`; } document.title += ` (${VERSION})`; }
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
@@ -34,9 +34,9 @@ const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 // ---------- optional modules (owned by other parts of the project) ----------
 let parser = null, checks = null;
 const modulesReady = (async () => {
-  try { parser = await import('./parser-client.js?v=v1.9.7'); } // runs the reader in Web Workers (one per file)
-  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.9.7'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
-  try { checks = await import('./checks.js?v=v1.9.7'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
+  try { parser = await import('./parser-client.js?v=v1.9.8'); } // runs the reader in Web Workers (one per file)
+  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.9.8'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
+  try { checks = await import('./checks.js?v=v1.9.8'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
   potRules = conn.loadRules(checks?.DEFAULT_COLOR_HINTS);
   exemptTypes = conn.loadExempt(checks?.DEFAULT_EXEMPT_TYPES);
 })();
@@ -332,7 +332,7 @@ async function openFiles(files) {
 // DWG/DXF go to the parser workers; PDF, Excel and CSV are turned into the same drawing shape here and
 // then run through the same table detection (parser.js analyzeDrawing).
 let localParserP = null;
-const localParser = () => (localParserP ||= import('./parser.js?v=v1.9.7'));
+const localParser = () => (localParserP ||= import('./parser.js?v=v1.9.8'));
 async function readByKind(info, buf, name, job) {
   const onProgress = (m) => { job.msg = m; renderJobs(); };
   if (info.kind === 'dwg' || info.kind === 'dxf') {
@@ -346,11 +346,11 @@ async function readByKind(info, buf, name, job) {
   const p = await localParser();
   let r;
   if (info.kind === 'pdf') {
-    const { readPdf } = await import('./pdf-reader.js?v=v1.9.7');
+    const { readPdf } = await import('./pdf-reader.js?v=v1.9.8');
     r = await readPdf(new Uint8Array(buf), { onProgress });
   } else {
     onProgress('Tablo okunuyor…');
-    const { readTableFile } = await import('./table-import.js?v=v1.9.7');
+    const { readTableFile } = await import('./table-import.js?v=v1.9.8');
     r = await readTableFile(new Uint8Array(buf), info.kind, name);
   }
   onProgress('Tablolar aranıyor…');
@@ -368,7 +368,7 @@ $('#clearCacheBtn').onclick = async () => {
   try { await parser?.clearCache?.(); setStatus('Önbellek temizlendi. Dosyalar bir sonraki açılışta yeniden okunacak.'); }
   catch (e) { setStatus('Önbellek temizlenemedi: ' + (e.message || e), true); }
 };
-$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.9.7'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
+$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.9.8'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
 
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragDepth++; document.body.classList.add('dragover'); } });
@@ -409,7 +409,7 @@ class Preview {
     this.worker = null;
     try {
       if (canvas.transferControlToOffscreen && typeof Worker !== 'undefined') {
-        const w = new Worker(new URL('./preview-worker.js?v=v1.9.7', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('./preview-worker.js?v=v1.9.8', import.meta.url), { type: 'module' });
         const off = canvas.transferControlToOffscreen();
         w.postMessage({ type: 'init', canvas: off }, [off]);
         w.onerror = (e) => console.error('Önizleme çalışanı hata verdi', e);
@@ -877,34 +877,43 @@ function linkAddrs(text, plain = false) {
   return out + esc(t.slice(last));
 }
 
-// Hatalar: under the message, one line per address: what the connector is (library) and what the pin does
-// (pin type from the controller pinout, function from the I/O list). The first address's connector goes on
-// the title line. A splice lists its other ends. Addresses with nothing known get no line.
+// Hatalar: a row opens to a table of the addresses in it: wire, what the connector is (library), pin type
+// (controller pinout) and function (I/O list). The faulty pin comes first, tinted. A splice lists its other ends.
 const SPLICE_ADDR = /^[A-Z]{1,3}(?:-[A-Z]{1,3})?\/S\d+$/;
-function issueInfo(d, message) {
-  const addrs = [...new Set((String(message).match(ADDR_IN_TEXT) || []))];
-  if (!d || !addrs.length) return { head: '', html: '' };
+const issueKey = (i) => (i.rule || '') + '|' + i.message;
+const issueOpen = (i) => !!(view.issueOpen && view.issueOpen.has(issueKey(i)));
+function issueTable(d, i) {
   const fnParts = (a) => { const f = pinFuncOfAddr(d, a) || ''; const k = f.indexOf(' · '); return k < 0 ? { type: f, fn: '' } : { type: f.slice(0, k), fn: f.slice(k + 3) }; };
   const descOf = (a) => { try { return descOfAddr(d, a) || ''; } catch { return ''; } };
-  const h0 = fnParts(addrs[0]);
-  const head = [descOf(addrs[0]), h0.fn || h0.type].filter(Boolean).join(' · ');
-  const lines = [];
-  for (const a of addrs.slice(1, 9)) {
-    const desc = descOf(a), { type, fn } = fnParts(a);
-    let extra = '';
-    if (SPLICE_ADDR.test(a)) {
-      const others = new Set();
-      for (const r of d.rows) { const f = String(r.from || '').trim(), t = String(r.to || '').trim(); if (f === a && t) others.add(t); if (t === a && f) others.add(f); }
-      for (const x of addrs) others.delete(x);
-      const list = [...others].slice(0, 4).map((o) => { const p = fnParts(o); const w = p.fn || p.type || descOf(o); return `${addrLink(o)}${w ? ' <span class="iiFn">' + esc(w) + '</span>' : ''}`; });
-      if (list.length) extra = ` <span class="iiMuted">ayrıca:</span> ${list.join(', ')}`;
-    }
-    if (!desc && !type && !fn && !extra) continue;
-    lines.push(`<div class="iiLine">${addrLink(a)}${desc ? ` <span class="iiMuted">${esc(desc)}</span>` : ''}${type ? ` <span class="pinFn iiType pf-${pinGroup(type)}">${esc(type)}</span>` : ''}${fn ? ` <span class="iiFn"><i class="iiDot pfDot pf-${pinGroup(type || fn)}"></i>${esc(fn)}</span>` : ''}${extra}</div>`);
+  const msgAddrs = [...new Set(String(i.message).match(ADDR_IN_TEXT) || [])];
+  const first = msgAddrs[0] || i.detail?.addr || '';
+  const refs = new Set((i.rowRefs || []).map(refKey));
+  const rows = refs.size ? d.rows.filter((r) => refs.has(rowKey(r))) : [];
+  const list = [], seen = new Set();
+  const add = (addr, wire, bad) => { addr = String(addr || '').trim(); if (!addr || seen.has(addr)) return; seen.add(addr); list.push({ addr, wire, bad }); };
+  if (first) add(first, null, true);
+  const inMsg = new Set(msgAddrs);
+  for (const r of rows) {
+    const ends = [r.from, r.to].map((x) => String(x || '').trim());
+    if (ends.includes(first)) { for (const o of ends) if (o !== first) add(o, r, false); }
+    else if (ends.some((x) => inMsg.has(x)) || !msgAddrs.length) for (const o of ends) add(o, r, false);
   }
-  return { head, html: lines.length ? `<div class="issueInfo">${lines.join('')}</div>` : '' };
+  if (!rows.length) for (const a of msgAddrs) add(a, null, false);
+  if (!list.length) return '';
+  const body = list.slice(0, 14).map(({ addr, wire, bad }) => {
+    const { type, fn } = fnParts(addr);
+    let task = fn ? `<i class="iiDot pfDot pf-${pinGroup(type || fn)}"></i>${esc(fn)}` : '';
+    if (SPLICE_ADDR.test(addr)) {
+      const others = new Set();
+      for (const r of d.rows) { const f = String(r.from || '').trim(), t = String(r.to || '').trim(); if (f === addr && t) others.add(t); if (t === addr && f) others.add(f); }
+      for (const x of seen) others.delete(x);
+      task = [...others].slice(0, 5).map((o) => { const p = fnParts(o); const w = p.fn || p.type || descOf(o); return `<div><span class="iiMuted">ayrıca</span> ${addrLink(o)}${w ? ' ' + esc(w) : ''}</div>`; }).join('');
+    }
+    const w = wire ? `<b>${esc(wire.code || '—')}</b> <span class="iiMuted">${swatchHtml(wire.color, d.colorLegend)} ${esc(wire.color || '')} ${esc(wire.size || '')}</span>` : '—';
+    return `<tr class="${bad ? 'iiBad' : ''}"><td>${addrLink(addr)}</td><td>${w}</td><td>${esc(descOf(addr)) || '—'}</td><td>${type ? `<span class="pinFn iiType pf-${pinGroup(type)}">${esc(type)}</span>` : '—'}</td><td>${task || '—'}</td></tr>`;
+  }).join('');
+  return `<table class="iiTable"><thead><tr><th>Adres</th><th>Kablo</th><th>Konnektör (kütüphane)</th><th>Pin tipi</th><th>Görev (I/O listesi)</th></tr></thead><tbody>${body}</tbody></table>`;
 }
-
 function visibleRows() {
   const d = cur;
   if (!d) return [];
@@ -1093,8 +1102,8 @@ function renderIssues() {
   const item = (i) => {
     const n = d.issues.indexOf(i);
     const first = (String(i.message).match(ADDR_IN_TEXT) || [])[0] || i.detail?.addr || '';
-    const info = issueInfo(d, i.message);
-    return `<div class="issue ${view.issueFocus === i ? 'sel' : ''}" data-n="${n}"><div class="issueMain"><span class="sevdot ${i.severity}"></span><span>${info.html ? linkAddrs(i.message, true) : linkAddrs(i.message)}${info.head ? ` <span class="iiHead">${esc(info.head)}</span>` : ''}</span></div>${info.html}
+    const open = issueOpen(i);
+    return `<div class="issue ${view.issueFocus === i ? 'sel' : ''} ${open ? 'open' : ''}" data-n="${n}"><div class="issueMain"><button class="iChev" data-chev title="Ayrıntı tablosunu aç / kapat">${open ? '▾' : '▸'}</button><span class="sevdot ${i.severity}"></span><span>${linkAddrs(i.message, true)}</span></div>${open ? issueTable(d, i) : ''}
       <div class="issueFoot"><span class="rule">${(i.rowRefs || []).length} satır</span><span class="spacer"></span>
         <button class="mini" data-act="show" title="Çizimde göster">Çizimde</button><button class="mini" data-act="rows" title="Pin listesinde bu satırları göster">Satırlar</button>${first ? `<button class="mini" data-act="trace" data-addr="${esc(first)}" title="${esc(first)} Pin izlemede">Pin izleme</button>` : ''}</div>
       ${view.issueFocus === i && i.detail ? issueDetail(d, i.detail) : ''}</div>`;
@@ -1112,7 +1121,7 @@ function renderIssues() {
     const t = tid != null && d.tables.find((x) => String(x.id) === tid);
     const hint = its.length >= 10 && t && cnt >= its.length * 0.6 && /kesit|renk|tip|color|size|type/i.test(rule + ' ' + ruleLabel(rule))
       ? `<span class="igHint">${esc(t.title)}: sütunlar karışmış olabilir <button class="mini" data-map="${esc(tid)}">Sütunları eşle</button></span>` : '';
-    return `<details class="igroup" data-rule="${esc(rule)}" ${open ? 'open' : ''}><summary><span class="sevdot ${sev}"></span><b>${esc(rule === '-' ? 'Diğer' : ruleLabel(rule))}</b><span class="badge">${its.length}</span>${hint}</summary>${its.map(item).join('')}</details>`;
+    return `<details class="igroup" data-rule="${esc(rule)}" ${open ? 'open' : ''}><summary><span class="sevdot ${sev}"></span><b>${esc(rule === '-' ? 'Diğer' : ruleLabel(rule))}</b><span class="badge">${its.length}</span>${hint}<button class="mini igAll" data-all="${esc(rule)}">${its.every(issueOpen) ? 'Tümünü daralt' : 'Tümünü aç'}</button></summary>${its.map(item).join('')}</details>`;
   }).join('') + (order.length > MAX ? `<div class="note">İlk ${MAX} sorun gösteriliyor (${order.length}). Kural seçerek daraltın.</div>` : '')
     || '<div class="note info">Filtreye uyan sorun yok.</div>';
 }
@@ -1127,6 +1136,16 @@ $('#ruleFilter').onchange = (e) => { view.rule = e.target.value; renderIssues();
 $('#issueList').addEventListener('click', (e) => {
   const tb = e.target.closest('[data-trace]');
   if (tb) { jumpToAddr(tb.dataset.trace); return; }
+  const all = e.target.closest('[data-all]');
+  if (all) {
+    e.preventDefault();
+    const its = cur.issues.filter((i) => (i.rule || '-') === all.dataset.all);
+    view.issueOpen ||= new Set();
+    const close = its.every(issueOpen);
+    for (const i of its) { if (close) view.issueOpen.delete(issueKey(i)); else view.issueOpen.add(issueKey(i)); }
+    view.groupOpen ||= {}; view.groupOpen[all.dataset.all] = true;
+    renderIssues(); return;
+  }
   const mb = e.target.closest('[data-map]');
   if (mb) { e.preventDefault(); openMapping(mb.dataset.map); return; }
   const ab = e.target.closest('[data-act]');
@@ -1140,7 +1159,11 @@ $('#issueList').addEventListener('click', (e) => {
   const el = e.target.closest('.issue');
   if (!el) return;
   const is = cur.issues[Number(el.dataset.n)];
+  view.issueOpen ||= new Set();
+  if (e.target.closest('[data-chev]')) { const k = issueKey(is); if (view.issueOpen.has(k)) view.issueOpen.delete(k); else view.issueOpen.add(k); renderIssues(); return; }
+  if (e.target.closest('.iiTable')) return;
   view.issueFocus = view.issueFocus === is ? null : is;
+  if (view.issueFocus) view.issueOpen.add(issueKey(is)); else view.issueOpen.delete(issueKey(is));
   renderIssues(); renderPins(); updateMarks();
   if (view.issueFocus && is.at) { preview.focus(Number(is.at[0]), Number(is.at[1]), 18); return; }
   if (view.issueFocus) {
@@ -1673,7 +1696,7 @@ function buildXlsxOffThread(doc) {
     extraSheets: [...(diffUI?.sheetsFor(doc) || []), ...(traceUI?.sheetsFor(doc) || [])],
   };
   try {
-    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.9.7', import.meta.url), { type: 'module' });
+    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.9.8', import.meta.url), { type: 'module' });
   } catch (e) { exportWorker = null; }
   if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(localPayload(payload))));
   return new Promise((resolve, reject) => {

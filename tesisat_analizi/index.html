@@ -157,12 +157,14 @@
 
   .issue { padding: var(--s2) var(--s3); border-bottom: 1px solid #dde1e6; cursor: pointer; }
   .issueMain { display: flex; gap: var(--s1); align-items: baseline; }
-  .iiHead { color: var(--muted); margin-left: 6px; }
-  .issueInfo { margin: 3px 0 2px 18px; padding-left: 10px; border-left: 1px solid var(--line); display: grid; gap: 2px; }
-  .iiLine { line-height: 19px; }
-  .iiMuted { color: var(--muted); margin-left: 4px; }
-  .pinFn.iiType { max-width: none; }
-  .iiFn { color: var(--text); font-weight: 500; margin-left: 4px; }
+  .iChev { border: 0; background: none; padding: 0 2px; color: var(--muted); font-size: 11px; cursor: pointer; }
+  .igAll { margin-left: auto; }
+  .iiTable { margin: 6px 0 4px 22px; width: calc(100% - 22px); border-collapse: collapse; font-size: var(--fs-sm, 12px); background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+  .iiTable th { text-align: left; font-weight: 500; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--field); }
+  .iiTable td { padding: 4px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  .iiTable tr.iiBad td { background: rgba(255, 0, 34, .06); }
+  .iiMuted { color: var(--muted); }
+  .pinFn.iiType { max-width: none; margin-left: 0; }
   .iiDot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; background: var(--muted); }
   .issueFoot { display: flex; gap: var(--s1); align-items: center; margin-top: 2px; }
   .issue:not(.sel):not(:hover) .issueFoot button { opacity: .55; }
@@ -515,6 +517,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.9.7"></script>
+<script type="module" src="./src/ui.js?v=v1.9.8"></script>
 </body>
 </html>
