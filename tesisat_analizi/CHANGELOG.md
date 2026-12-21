@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.9.2 – 21.12.2026
+- Deutz / Yanmar ayrımı: firma kütüphanesi motor ailesine göre ayrıldı (hangi tesisat numarasının hangi aileye ait olduğu şifreli kütüphanede; tesisat numarası olmayan satırlar Deutz). Açık dosyanın ailesi dosya adından bulunuyor, bulunamazsa üst çubuktan seçiliyor. Açıklamalar, pin işlevleri, röle sürüşü, pin işlevi kontrolü ve pin renkleri yalnız o ailenin bilgisini kullanıyor; Yanmar için bilgi yoksa bu yazıyor.
+- Röle modüllerinde röleler modül adıyla: RA1, RA2… ve pinler RA1/30, RA1/85…. Röle kartları daraldı, yan yana 4 tane sığıyor.
+- Pin tablolarında isteğe bağlı "Tesisat" sütunu okunuyor (Yanmar pinout'ları için).
+
 ## v1.9.1 – 21.12.2026
 - Excel/CSV pin listesinde geniş bir "Açıklama" sütunu artık tabloyu ikiye bölmüyor; açıklama metni kablo koduna karışmıyor (rolü olmayan sütunlar okunmadan atlanıyor).
 - Karşılaştırmada Excel'den gelen "269.0" kablo kodu "269" ile aynı sayılıyor.

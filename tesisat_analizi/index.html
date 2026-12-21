@@ -205,7 +205,7 @@
   .bcRow { min-height: 13px; } .bcRow .wsw { margin: 0 1px; }
   .bcAmp { font-weight: 700; font-size: 13px; } .bcDev { font-size: var(--fs-xs); color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bcLegend { font-size: 11px; margin-bottom: 6px; }
-  .relayGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; margin: 4px 0 8px; }
+  .relayGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 4px 0 8px; }
   .relayCard { display: flex; flex-direction: column; align-items: stretch; gap: 3px; text-align: left; padding: 6px 8px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--field); }
   .relayCard.empty { border-style: dashed; background: transparent; }
   .relayCard.diode { border-color: #e0a800; }
@@ -346,6 +346,7 @@
   <input id="fileInput" type="file" accept=".dwg,.dxf,.pdf,.xlsx,.csv,.tsv,.txt" multiple hidden>
   <label class="muted" for="docSelect">Tesisat:</label>
   <select id="docSelect" disabled><option>Dosya yok</option></select>
+  <select id="famSel" hidden title="Motor ailesi: kütüphanedeki ECU ve pin bilgisi buna göre seçilir"><option value="deutz">Deutz</option><option value="yanmar">Yanmar</option></select>
   <button id="closeDocBtn" disabled title="Seçili tesisatı listeden kaldır">Kapat</button>
   <span id="status"></span>
   <span class="spacer"></span>
@@ -505,6 +506,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.9.1"></script>
+<script type="module" src="./src/ui.js?v=v1.9.2"></script>
 </body>
 </html>

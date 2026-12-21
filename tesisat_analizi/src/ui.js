@@ -1,23 +1,23 @@
 // Page logic: file loading, drawing preview, pin table, column mapping, checks, Excel export.
-import { sniff, ACCEPT } from './formats.js?v=v1.9.1';
-import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.9.1';
-import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.9.1';
-import * as conn from './ui-conn.js?v=v1.9.1';
-import { initDiff } from './ui-diff.js?v=v1.9.1';
-import { initTrace } from './ui-trace.js?v=v1.9.1';
-import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.9.1';
-import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.1';
-import { loadAmpTable } from './flryb.js?v=v1.9.1';
-import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.9.1';
-import { VERSION, RELEASED } from './version.js?v=v1.9.1';
-import { initBackup } from './ui-backup.js?v=v1.9.1';
-import * as po from './pinout.js?v=v1.9.1';
-import { isEn, setLang, translatePage } from './i18n.js?v=v1.9.1';
-import { rowKind, connIconHtml, isBridgeConn, parseAddress, connOrderGroup } from './connectors.js?v=v1.9.1';
-import { relayDrive } from './relaydrive.js?v=v1.9.1';
-import { pinGroup } from './pinfn.js?v=v1.9.1';
-import { initLegends, drawLegendHtml } from './legend.js?v=v1.9.1';
-import { fold, foldKeepCase } from './fold.js?v=v1.9.1';
+import { sniff, ACCEPT } from './formats.js?v=v1.9.2';
+import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.9.2';
+import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.9.2';
+import * as conn from './ui-conn.js?v=v1.9.2';
+import { initDiff } from './ui-diff.js?v=v1.9.2';
+import { initTrace } from './ui-trace.js?v=v1.9.2';
+import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.9.2';
+import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.2';
+import { loadAmpTable } from './flryb.js?v=v1.9.2';
+import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.9.2';
+import { VERSION, RELEASED } from './version.js?v=v1.9.2';
+import { initBackup } from './ui-backup.js?v=v1.9.2';
+import * as po from './pinout.js?v=v1.9.2';
+import { isEn, setLang, translatePage } from './i18n.js?v=v1.9.2';
+import { rowKind, connIconHtml, isBridgeConn, parseAddress, connOrderGroup } from './connectors.js?v=v1.9.2';
+import { relayDrive } from './relaydrive.js?v=v1.9.2';
+import { pinGroup } from './pinfn.js?v=v1.9.2';
+import { initLegends, drawLegendHtml } from './legend.js?v=v1.9.2';
+import { fold, foldKeepCase } from './fold.js?v=v1.9.2';
 { const v = document.getElementById('appVersion'); if (v) { v.textContent = VERSION; v.title = `Sürüm ${VERSION} · ${RELEASED}`; } document.title += ` (${VERSION})`; }
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
@@ -33,9 +33,9 @@ const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 // ---------- optional modules (owned by other parts of the project) ----------
 let parser = null, checks = null;
 const modulesReady = (async () => {
-  try { parser = await import('./parser-client.js?v=v1.9.1'); } // runs the reader in Web Workers (one per file)
-  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.9.1'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
-  try { checks = await import('./checks.js?v=v1.9.1'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
+  try { parser = await import('./parser-client.js?v=v1.9.2'); } // runs the reader in Web Workers (one per file)
+  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.9.2'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
+  try { checks = await import('./checks.js?v=v1.9.2'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
   potRules = conn.loadRules(checks?.DEFAULT_COLOR_HINTS);
   exemptTypes = conn.loadExempt(checks?.DEFAULT_EXEMPT_TYPES);
 })();
@@ -90,8 +90,42 @@ function addDoc(fileName, result, loadMsg = '') {
   selectDoc(doc);
 }
 
+// engine family of a file (pinout.js): from the harness number in its name, by the prefixes kept in the library;
+// when the name has none, the user's pick for that file name, else Deutz
+const FAM_KEY = 'harness.family.v1';
+function famPicks() { try { return JSON.parse(localStorage.getItem(FAM_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function familyOf(d) {
+  if (!d) return 'deutz';
+  const byName = po.familyOfCode(d.fileName);
+  if (byName) return byName;
+  return famPicks()[d.fileName] || 'deutz';
+}
+function useFamily(d) {
+  const f = familyOf(d);
+  if (po.getFamily() !== f) { po.setFamily(f); for (const o of docs) { o.addrDesc = new Map(); o.pinFn = new Map(); } }
+  return f;
+}
+function renderFamSel() {
+  const el = $('#famSel'); if (!el) return;
+  el.hidden = !cur;
+  if (!cur) return;
+  const fromName = !!po.familyOfCode(cur.fileName);
+  const f = familyOf(cur);
+  for (const o of el.options) o.selected = o.value === f;
+  el.disabled = fromName;
+  el.title = fromName ? 'Motor ailesi dosya adındaki tesisat numarasından bulundu' : 'Dosya adında tesisat numarası yok: motor ailesini seçin (kütüphanedeki ECU ve pin bilgisi buna göre)';
+}
+$('#famSel')?.addEventListener('change', async (e) => {
+  if (!cur) return;
+  const p = famPicks(); p[cur.fileName] = e.target.value;
+  try { localStorage.setItem(FAM_KEY, JSON.stringify(p)); } catch (er) { /* ignore */ }
+  useFamily(cur); await recompute(); renderAll();
+});
+
 async function selectDoc(doc) {
   cur = doc;
+  useFamily(doc);
+  renderFamSel();
   view.selRow = null; view.issueFocus = null; view.tableId = '';
   $('#empty').hidden = !!doc;
   $('#legend').hidden = !doc;
@@ -109,6 +143,7 @@ async function selectDoc(doc) {
 async function recompute() {
   const d = cur;
   if (!d) return;
+  useFamily(d);
   d.tables = d.result.tables.filter((t) => !d.excluded.has(String(t.id)));
   d.rows = d.tables.flatMap((t) => t.rows);
   d.rowKey = rowKey;
@@ -291,7 +326,7 @@ async function openFiles(files) {
 // DWG/DXF go to the parser workers; PDF, Excel and CSV are turned into the same drawing shape here and
 // then run through the same table detection (parser.js analyzeDrawing).
 let localParserP = null;
-const localParser = () => (localParserP ||= import('./parser.js?v=v1.9.1'));
+const localParser = () => (localParserP ||= import('./parser.js?v=v1.9.2'));
 async function readByKind(info, buf, name, job) {
   const onProgress = (m) => { job.msg = m; renderJobs(); };
   if (info.kind === 'dwg' || info.kind === 'dxf') {
@@ -305,11 +340,11 @@ async function readByKind(info, buf, name, job) {
   const p = await localParser();
   let r;
   if (info.kind === 'pdf') {
-    const { readPdf } = await import('./pdf-reader.js?v=v1.9.1');
+    const { readPdf } = await import('./pdf-reader.js?v=v1.9.2');
     r = await readPdf(new Uint8Array(buf), { onProgress });
   } else {
     onProgress('Tablo okunuyor…');
-    const { readTableFile } = await import('./table-import.js?v=v1.9.1');
+    const { readTableFile } = await import('./table-import.js?v=v1.9.2');
     r = await readTableFile(new Uint8Array(buf), info.kind, name);
   }
   onProgress('Tablolar aranıyor…');
@@ -327,7 +362,7 @@ $('#clearCacheBtn').onclick = async () => {
   try { await parser?.clearCache?.(); setStatus('Önbellek temizlendi. Dosyalar bir sonraki açılışta yeniden okunacak.'); }
   catch (e) { setStatus('Önbellek temizlenemedi: ' + (e.message || e), true); }
 };
-$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.9.1'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
+$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.9.2'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
 
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragDepth++; document.body.classList.add('dragover'); } });
@@ -368,7 +403,7 @@ class Preview {
     this.worker = null;
     try {
       if (canvas.transferControlToOffscreen && typeof Worker !== 'undefined') {
-        const w = new Worker(new URL('./preview-worker.js?v=v1.9.1', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('./preview-worker.js?v=v1.9.2', import.meta.url), { type: 'module' });
         const off = canvas.transferControlToOffscreen();
         w.postMessage({ type: 'init', canvas: off }, [off]);
         w.onerror = (e) => console.error('Önizleme çalışanı hata verdi', e);
@@ -929,7 +964,9 @@ function renderTables() {
   const box = $('#tableCards');
   const warn = $('#warnings');
   if (!d) { box.innerHTML = emptyState('Bulunan kablo tabloları'); warn.innerHTML = ''; return; }
-  warn.innerHTML = (d.result.mock ? '<div class="note info">Bu örnek veridir. Gerçek dosya okuyucu hazır olunca sürüklediğiniz çizim okunacak.</div>' : '') +
+  const L = po.loadLibrary();
+  const famNote = L && !L.familyRows ? `<div class="note info">Firma kütüphanesinde ${esc(po.FAMILIES[po.getFamily()])} için henüz bilgi yok; başka motor ailesinin ECU ve pin bilgisi bu tesisatta kullanılmıyor.</div>` : '';
+  warn.innerHTML = famNote + (d.result.mock ? '<div class="note info">Bu örnek veridir. Gerçek dosya okuyucu hazır olunca sürüklediğiniz çizim okunacak.</div>' : '') +
     (d.result.warnings || []).filter((w) => !d.result.mock || !/örnek/i.test(w)).map((w) => `<div class="note">${esc(w)}</div>`).join('') +
     (!d.result.tables.length ? '<div class="note">Bu çizimde kablo tablosu bulunamadı.</div>' : '');
   box.innerHTML = d.result.tables.map((t) => {
@@ -1567,7 +1604,7 @@ function buildXlsxOffThread(doc) {
     extraSheets: [...(diffUI?.sheetsFor(doc) || []), ...(traceUI?.sheetsFor(doc) || [])],
   };
   try {
-    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.9.1', import.meta.url), { type: 'module' });
+    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.9.2', import.meta.url), { type: 'module' });
   } catch (e) { exportWorker = null; }
   if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(localPayload(payload))));
   return new Promise((resolve, reject) => {

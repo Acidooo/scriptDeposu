@@ -49,19 +49,53 @@ export function libOptionConns() {
   return l ? [...l.info.entries()].filter(([, v]) => v.option).map(([k]) => k) : [];
 }
 const LIB_KEY = 'harness.pinoutLib.v1';
-let lib = null; // { hash, entries: [{conn, pn, pin, name} | {conn, desc, descEn, pins, code}], byConn, byPn, info }
+// Engine family of a harness (user's rule, 21.12.2026): the harness number in the file name says Deutz or Yanmar.
+// Which number prefix means which family is kept in the encrypted library (rows {family, prefix}), not in this code.
+// Library rows belong to the family of their "Tesisat" code; rows without one are Deutz (every document so far was
+// for Deutz). The open file's family picks which rows the page uses, so a Yanmar harness never shows Deutz pin data.
+export const FAMILIES = { deutz: 'Deutz', yanmar: 'Yanmar' };
+const familyPrefixes = () => lib?.base?.prefixes || [];
+/** family of a harness number or file name by the library's prefixes; '' when none fits (or no library) */
+export function familyOfCode(code, prefixes = familyPrefixes()) {
+  const t = s(code).toLocaleUpperCase('tr-TR');
+  let best = null;
+  for (const p of prefixes) if (p.prefix && t.includes(p.prefix) && (!best || p.prefix.length > best.prefix.length)) best = p;
+  return best ? best.family : '';
+}
+/** "Aile; Önek" table (deutz; …) -> [{family, prefix}] */
+export function parseFamilyTable(cells) {
+  const up = (v) => s(v).toLocaleUpperCase('tr-TR');
+  const h = (cells[0] || []).map(up);
+  const fi = h.findIndex((x) => /^(A[Iİ]LE|FAMILY)$/.test(x)), pi = h.findIndex((x) => /^([ÖO]NEK|PREFIX)$/.test(x));
+  if (fi < 0 || pi < 0) return [];
+  return cells.slice(1).map((r) => ({ family: s(r[fi]).toLowerCase(), prefix: up(r[pi]) })).filter((e) => FAMILIES[e.family] && e.prefix);
+}
+let activeFamily = 'deutz';
+/** family whose library rows the page uses now (the open file's) */
+export function setFamily(f) { if (FAMILIES[f] && f !== activeFamily) { activeFamily = f; if (lib) lib = viewOf(lib.base); } return activeFamily; }
+export const getFamily = () => activeFamily;
+let lib = null; // view for the active family: { hash, entries, byConn, byPn, info, family, familyRows, base }
 function indexLib(entries, hash) {
-  const byConn = new Map(), byPn = new Map(), info = new Map();
+  const fams = {};
+  const fam = (f) => (fams[f] ||= { byConn: new Map(), byPn: new Map(), info: new Map(), rows: 0 });
+  const prefixes = entries.filter((e) => e.family && e.prefix);
   for (const e of entries) {
+    if (e.family && e.prefix) continue;
+    const F = fam(familyOfCode(e.code, prefixes) || 'deutz');
+    F.rows++;
     if (e.desc != null || e.descEn != null || e.pins != null) {           // connector description row
-      info.set(connKey(e.conn), { desc: s(e.desc), descEn: s(e.descEn), pins: s(e.pins), code: s(e.code), note: s(e.note), option: !!e.option });
+      F.info.set(connKey(e.conn), { desc: s(e.desc), descEn: s(e.descEn), pins: s(e.pins), code: s(e.code), note: s(e.note), option: !!e.option });
       continue;
     }
     const add = (m, k) => { if (!k) return; if (!m.has(k)) m.set(k, new Map()); m.get(k).set(s(e.pin), s(e.name)); };
-    add(byConn, connKey(e.conn));
-    add(byPn, connKey(e.pn));
+    add(F.byConn, connKey(e.conn));
+    add(F.byPn, connKey(e.pn));
   }
-  return { hash, entries, byConn, byPn, info };
+  return viewOf({ hash, entries, fams, prefixes });
+}
+function viewOf(base) {
+  const F = base.fams[activeFamily] || { byConn: new Map(), byPn: new Map(), info: new Map(), rows: 0 };
+  return { hash: base.hash, entries: base.entries, byConn: F.byConn, byPn: F.byPn, info: F.info, family: activeFamily, familyRows: F.rows, base };
 }
 export function loadLibrary() {
   if (lib) return lib;
@@ -156,7 +190,7 @@ export function parseTable(cells, defaultConn = '') {
   let hi = -1, col = {};
   for (let i = 0; i < Math.min(cells.length, 20); i++) {
     const c = {};
-    (cells[i] || []).forEach((v, j) => { const u = up(v); for (const [k, re] of Object.entries(H)) if (c[k] == null && re.test(u)) c[k] = j; });
+    (cells[i] || []).forEach((v, j) => { const u = up(v); for (const [k, re] of Object.entries(H)) if (c[k] == null && re.test(u)) c[k] = j; if (c.code == null && HC_CODE.test(u)) c.code = j; });
     if (c.pin != null && (c.name != null || c.conn != null)) { hi = i; col = c; break; }
   }
   if (hi < 0) return { entries: [], missing: ['Pin ve İsim sütun başlıkları bulunamadı'] };
@@ -172,11 +206,13 @@ export function parseTable(cells, defaultConn = '') {
     if (conn) lastConn = conn;
     const pn = col.pn != null ? s(r[col.pn]) : '';
     if (!pin || !name) continue;
-    entries.push({ conn: conn || (pn ? '' : defaultConn), pn, pin, name });
+    const code = col.code != null ? s(r[col.code]) : '';
+    entries.push({ conn: conn || (pn ? '' : defaultConn), pn, pin, name, ...(code ? { code } : {}) });
   }
   return { entries, missing };
 }
 
+const HC_CODE = /^(TES[Iİ]SAT|TES[Iİ]SAT KODU|HARNESS|HARNESS CODE)$/;
 const HC = {
   conn: H.conn, code: /^(TES[Iİ]SAT|TES[Iİ]SAT KODU|HARNESS|HARNESS CODE)$/,
   desc: /^(A[CÇ]IKLAMA|A[CÇ]IKLAMA \(TR\)|DESCRIPTION \(TR\)|TANIM)$/, descEn: /^(A[CÇ]IKLAMA \(EN\)|DESCRIPTION|DESCRIPTION \(EN\)|ENGLISH|[Iİ]NG[Iİ]L[Iİ]ZCE)$/,

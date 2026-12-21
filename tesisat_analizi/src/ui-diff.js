@@ -1,7 +1,7 @@
 // "Revizyon" tab: compare two open harness files (old / new) with diff.js.
 // Wired into ui.js through initDiff(ctx); all DOM for the tab lives here and in index.html (#pane-diff).
-import { fold } from './fold.js?v=v1.9.1';
-import { diffHarness, diffSheets, FIELD_LABEL } from './diff.js?v=v1.9.1';
+import { fold } from './fold.js?v=v1.9.2';
+import { diffHarness, diffSheets, FIELD_LABEL } from './diff.js?v=v1.9.2';
 
 const STATUS_LABEL = { added: 'Eklendi', removed: 'Silindi', changed: 'Değişti', same: 'Aynı' };
 const BY_LABEL = { code: 'kablo kodu ile eşleşti', ends: 'iki ucu ile eşleşti', oneEnd: 'tek ucu ile eşleşti', same: 'aynı kablo' };

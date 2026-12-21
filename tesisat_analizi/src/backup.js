@@ -4,7 +4,7 @@
 // (pinouts.pub.json, no password needed), and only the password-locked private key (pinouts.key.json) opens it.
 // So one password covers both, and new files can be made for the user without knowing it. Only ciphertext is published.
 // The page looks for data/yedek.enc.json next to itself and offers to open it.
-import { sealToPub, openSealed, makeKeyFiles } from './pinout.js?v=v1.9.1';
+import { sealToPub, openSealed, makeKeyFiles } from './pinout.js?v=v1.9.2';
 export const BACKUP_FILE = 'yedek.enc.json';
 export const BACKUP_FORMAT = 'harness-edits';
 const PREFIXES = ['harness.', 'tesisat.'];
