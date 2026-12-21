@@ -36,8 +36,8 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
-import { boxPinRole } from './connectors.js?v=v1.9.9';
-import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.9.9';
+import { boxPinRole } from './connectors.js?v=v1.10.0';
+import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.10.0';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
@@ -52,6 +52,9 @@ export const RULES = {
   'relay-drive': 'Röle sürüş kontrolü (MCU/TCU HS/LS çıkış)',
   'can-color': 'CAN kablo rengi (CAN_HIGH sarı, CAN_LOW yeşil)',
   'can-twisted': 'CAN kablosu twisted değil',
+  'can-short': 'CAN_HIGH ve CAN_LOW kısa devre',
+  'can-reversed': 'CAN_HIGH / CAN_LOW ters bağlantı',
+  'can-termination': 'CAN hattında 120 Ω sonlandırma sayısı',
   'bridge-open': 'Ara konnektör pini karşı tesisatta boş',
   'bridge-mismatch': 'Ara konnektörde iki tarafın rengi/kesiti farklı',
   'bridge-diff': 'Ara konnektörde kablo kodu değişiyor (bilgi)',

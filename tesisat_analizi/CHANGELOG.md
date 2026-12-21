@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.10.0 (2026-12-21)
+- CAN: her hatta 120 Ω sonlandırma sayısı (tam 2 olmalı); hat geçiş konnektöründen diğer tesisata geçiyorsa açık olan diğer tesisatla birlikte sayılıyor, tek tesisatta bilgi olarak gösteriliyor.
+- CAN: CAN_HIGH ile CAN_LOW aynı hatta birleşmişse kısa devre hatası, bir cihazda yer değiştirmişse ters bağlantı hatası.
+- Kütüphane: Deutz ECU (M/CN101, DK2) CAN pinleri: K54 CAN1 H, K76 CAN1 L, K75 CAN2 H, K53 CAN2 L.
+
 ## 1.9.9 (2026-12-21)
 - Kütüphane: INPUT_OUTPUT_REV4'te boş kalan FA/12–16 ve FB/1–4, 6, 9–11 sigorta görevleri CABIN çiziminden dolduruldu ("çizimden" notuyla).
 
