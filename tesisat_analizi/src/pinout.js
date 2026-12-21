@@ -108,6 +108,29 @@ export function setLibrary(entries, hash, remember = true) {
   catch (e) { /* too big for storage: kept for this visit only */ }
   return lib;
 }
+/**
+ * Fuse and relay duties from the library ("C/RA/2" Kısa far rölesi, note "diyotsuz"; "C/FA/4" Uzun far) as
+ * box info defaults: { 'C/RA/2': { device, diode } }. What the user entered in this browser wins over these.
+ */
+export function libBoxDefaults() {
+  const info = loadLibrary()?.info; const out = {};
+  if (!info) return out;
+  for (const [k, v] of info) {
+    if (!/\/[FR][A-H]\/\d+$/.test(k)) continue;
+    const d = {};
+    if (v.desc) d.device = v.desc;
+    if (/diyotsuz|without diode/i.test(v.note || '')) d.diode = 'no';
+    else if (/diyotlu|with diode/i.test(v.note || '')) d.diode = 'yes';
+    out[k] = d;
+  }
+  return out;
+}
+/** box info with the library's defaults under the user's own entries */
+export function mergeBoxInfo(user) {
+  const lib = libBoxDefaults(), out = { ...lib };
+  for (const [k, v] of Object.entries(user || {})) out[k] = { ...(lib[k] || {}), ...v };
+  return out;
+}
 /** library info of one connector id ("M/CN17"): { desc, descEn, pins, code } or null */
 export function libConnInfo(conn) {
   const info = loadLibrary()?.info;

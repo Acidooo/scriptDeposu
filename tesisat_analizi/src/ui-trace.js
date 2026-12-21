@@ -1,16 +1,16 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { fold } from './fold.js?v=v1.9.2';
-import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.9.2';
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.9.2';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.9.2';
-import * as po from './pinout.js?v=v1.9.2';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.2';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.9.2';
-import { readCells } from './table-import.js?v=v1.9.2';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.9.2';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.9.2';
+import { fold } from './fold.js?v=v1.9.3';
+import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.9.3';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.9.3';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.9.3';
+import * as po from './pinout.js?v=v1.9.3';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.3';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.9.3';
+import { readCells } from './table-import.js?v=v1.9.3';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.9.3';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.9.3';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -570,7 +570,7 @@ export function initTrace(ctx) {
     const slots = [...new Set([...pins].map((p) => (k === 'fuse' ? /^(\d+)/ : /^(\d+)\//).exec(p)?.[1]).filter(Boolean))].map(Number);
     const max = slots.length ? Math.max(...slots) : 0;
     if (!max) return '';
-    const info = loadBoxInfo(), key = (n) => `${id}/${n}`.toLocaleUpperCase('tr-TR');
+    const userInfo = loadBoxInfo(), info = po.mergeBoxInfo(userInfo), key = (n) => `${id}/${n}`.toLocaleUpperCase('tr-TR');
     // relays are named with their module (user's rule): RA1, RA2… in module RA
     const mod = String(id).split('/').pop().toLocaleUpperCase('tr-TR'), rl = (n) => `${mod}${n}`;
     let rows = '';
@@ -580,7 +580,7 @@ export function initTrace(ctx) {
         const sizes = b.map((w) => sizeOf(w.size)).filter((v) => v > 0), min = sizes.length ? Math.min(...sizes) : null, lim = maxFuse(min);
         const over = Number(inf.amp) > 0 && lim != null && Number(inf.amp) > lim;
         rows += `<tr class="${a.length || b.length ? '' : 'unused'}"><td><b>F${n}</b></td>
-          <td><input class="boxIn" data-key="${esc(key(n))}" data-f="device" value="${esc(inf.device || '')}" placeholder="bağlı cihaz"></td>
+          <td><input class="boxIn" data-key="${esc(key(n))}" data-f="device" value="${esc(userInfo[key(n)]?.device || '')}" placeholder="${esc(info[key(n)]?.device || 'bağlı cihaz')}"></td>
           <td><select class="boxIn" data-key="${esc(key(n))}" data-f="amp">${FUSE_AMPS.map((v) => `<option value="${v}" ${String(inf.amp || '') === v ? 'selected' : ''}>${v ? v + ' A' : '—'}</option>`).join('')}</select>
             ${over ? `<span class="pill bad" title="Çıkıştaki en ince kablo ${esc(String(min))} mm²; FLRY-B tablosuna göre bu kesite en fazla ${lim} A sigorta konur">kablo ince</span>` : ''}</td>
           <td>${endsHtml(d, a)}</td><td>${endsHtml(d, b)}</td></tr>`;
@@ -603,7 +603,7 @@ export function initTrace(ctx) {
     for (let n = 1; n <= max; n++) {
       const inf = info[key(n)] || {}, dz = DIODE[inf.diode];
       const cell = (t) => `<td>${endsHtml(d, wiresAt(d, `${id}/${n}/${t}`))}</td>`;
-      rows += `<tr class="rslot${(n - 1) % 6}"><td><b>${esc(rl(n))}</b></td><td><select class="boxIn" data-key="${esc(key(n))}" data-f="diode">
+      rows += `<tr class="rslot${(n - 1) % 6}"><td><b>${esc(rl(n))}</b>${inf.device ? `<div class="muted rcFn">${esc(inf.device)}</div>` : ''}</td><td><select class="boxIn" data-key="${esc(key(n))}" data-f="diode">
           <option value="" ${!dz ? 'selected' : ''}>bilinmiyor</option><option value="yes" ${inf.diode === 'yes' ? 'selected' : ''}>diyotlu</option><option value="no" ${inf.diode === 'no' ? 'selected' : ''}>diyotsuz</option></select>
           ${dz ? `<span class="pill ${dz[1]}">${dz[0]}</span>` : ''}</td>${['30', '85', '86', '87', '87a'].map(cell).join('')}</tr>`;
     }
@@ -626,7 +626,7 @@ export function initTrace(ctx) {
       const dv = drv[0] && DRV[drv[0].severity];
       const drvPill = dv ? `<span class="pill ${dv[0]}" title="${esc(drv.map((x) => x.text).join('\n'))}">${dv[1]}</span>` : '';
       cards.push(`<button class="relayCard rslot${(n - 1) % 6}${used ? '' : ' empty'}${inf.diode === 'yes' ? ' diode' : ''}${warn ? ' warn' : ''}" data-pinsel="${n}/86"${warn ? ` title="${esc(warn)}"` : ''}>
-        <span class="rcHead"><b>${esc(rl(n))}</b>${dz ? `<span class="pill ${dz[1]}">${dz[0]}</span>` : '<span class="pill unk">diyot ?</span>'}</span>
+        <span class="rcHead"><b>${esc(rl(n))}${inf.device ? ` <span class="rcFn">${esc(inf.device)}</span>` : ''}</b>${dz ? `<span class="pill ${dz[1]}">${dz[0]}</span>` : '<span class="pill unk">diyot ?</span>'}</span>
         ${used ? `<span class="rcLine">${[part('86', ' ← '), part('85', ' ← '), part('30', ' ← '), part('87', ' → '), part('87a', ' → ')].join('')}</span>` : '<span class="rcLine muted">boş</span>'}
         ${warn ? `<span class="pill bad">${esc(warn)}</span>` : ''}${drvPill}${drv[0] && drv[0].severity !== 'ok' && drv[0].severity !== 'info' ? `<span class="rcLine rcDrv">${esc(drv[0].text.replace(/^.*?: (?=[^:]*$)/, ''))}</span>` : ''}</button>`);
     }

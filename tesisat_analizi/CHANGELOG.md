@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.9.3 – 21.12.2026
+- Firma kütüphanesine INPUT_OUTPUT_REV4 eklendi (Deutz): MCU ve TCU pinlerinin görevleri (ör. "HS çıkış 4A · BOOM LIFT UP VALVE"), röle görevleri (RA/1–RF/4) ve sigorta görevleri (FA, FB).
+- Röle kartında ve tablosunda rölenin görevi yazıyor; kütüphanede "diyotsuz/diyotlu" notu olan rölenin diyot bilgisi kendiliğinden geliyor (elle seçilen geçerli).
+- Sigorta kartında ve tablosunda bağlı cihaz kütüphaneden geliyor; elle yazılan geçerli.
+
 ## v1.9.2 – 21.12.2026
 - Deutz / Yanmar ayrımı: firma kütüphanesi motor ailesine göre ayrıldı (hangi tesisat numarasının hangi aileye ait olduğu şifreli kütüphanede; tesisat numarası olmayan satırlar Deutz). Açık dosyanın ailesi dosya adından bulunuyor, bulunamazsa üst çubuktan seçiliyor. Açıklamalar, pin işlevleri, röle sürüşü, pin işlevi kontrolü ve pin renkleri yalnız o ailenin bilgisini kullanıyor; Yanmar için bilgi yoksa bu yazıyor.
 - Röle modüllerinde röleler modül adıyla: RA1, RA2… ve pinler RA1/30, RA1/85…. Röle kartları daraldı, yan yana 4 tane sığıyor.
