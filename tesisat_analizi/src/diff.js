@@ -50,6 +50,8 @@ export function normValue(key, v) {
   if (key === 'twisted') return v === true || /^(1|true|evet|yes|x|twisted)$/i.test(s(v)) ? '1' : '';
   if (key === 'size') return sizeNorm(v);
   if (key === 'length') return lengthNorm(v);
+  // a wire number saved from a spreadsheet as text "269.0" is the same wire as "269"
+  if (key === 'code') return up(v).replace(/^(\d+)\.0+$/, '$1');
   return up(v);
 }
 

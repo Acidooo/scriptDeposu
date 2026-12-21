@@ -2,10 +2,10 @@
 // finds wire list ("pin list") tables by their header words and returns rows.
 // Runs in the browser and in Node (ES module, no build step). See CONTRACT.md.
 
-import { findConnectors } from './connectors.js?v=v1.9.0';
+import { findConnectors } from './connectors.js?v=v1.9.1';
 
-import { codeRgb } from './aci.js?v=v1.9.0';
-const LIBREDWG_URL = new URL('../vendor/libredwg/dist/libredwg-web.js?v=v1.9.0', import.meta.url).href;
+import { codeRgb } from './aci.js?v=v1.9.1';
+const LIBREDWG_URL = new URL('../vendor/libredwg/dist/libredwg-web.js?v=v1.9.1', import.meta.url).href;
 
 // ---------------------------------------------------------------- public API
 
@@ -965,17 +965,33 @@ function findTables(texts, warnings) {
     b.cells.push(c); b.y0 = Math.min(b.y0, c.y0); b.y1 = Math.max(b.y1, c.y1);
   }
   const tables = [];
+  // header-band texts between two header cells, with gaps no wider than the normal limit
+  const bridged = (prev, c, b, cur) => {
+    const h = Math.max(prev.h, c.h);
+    const mids = texts.filter((t) => t.cx > prev.x1 && t.cx < c.x0 && t.cy <= b.y1 + h * 0.5 && t.cy >= b.y0 - h * 0.5 && t.h <= h * 2)
+      .map((t) => [t.cx - t.w / 2, t.cx + t.w / 2]).sort((p, q) => p[0] - q[0]);
+    if (!mids.length) return false;
+    let x = prev.x1;
+    for (const [x0, x1] of mids) { if (x0 - x > h * 30) return false; x = Math.max(x, x1); }
+    if (c.x0 - x > h * 30) return false;
+    // remember them as columns without a role, so their cells are not read into a neighbouring column
+    cur.extras = (cur.extras || []).concat(texts.filter((t) => t.cx > prev.x1 && t.cx < c.x0 && t.cy <= b.y1 + h * 0.5 && t.cy >= b.y0 - h * 0.5 && t.h <= h * 2)
+      .map((t) => ({ key: 'ignore', header: t.text, x: t.cx, x0: t.cx - t.w / 2, x1: t.cx + t.w / 2 })));
+    return true;
+  };
   for (const b of bands) {
     const row = b.cells.sort((a, c) => a.cx - c.cx);
     const hMed = median(row.map(c => c.h));
     let cur = [];
-    const flush = () => { if (cur.length) { const t = makeHeader(cur, b); if (t) tables.push(t); } cur = []; };
+    const flush = () => { if (cur.length) { const t = makeHeader(cur, b, cur.extras); if (t) tables.push(t); } cur = []; };
     for (const c of row) {
       const prev = cur[cur.length - 1];
       const gap = prev ? c.x0 - prev.x1 : 0;
       const roles = assignRoles(cur.concat([c]));
       const dup = !roles;
-      if (prev && (dup || gap > hMed * 30)) flush();
+      // a wide gap starts a new table, unless another header text (an "Açıklama"/"Not" column the reader
+      // has no role for) fills it: then it is one table with an extra column in between
+      if (prev && (dup || (gap > hMed * 30 && !bridged(prev, c, b, cur)))) flush();
       cur.push(c);
     }
     flush();
@@ -1014,13 +1030,14 @@ function assignRoles(cells) {
   return out;
 }
 
-function makeHeader(cells, band) {
+function makeHeader(cells, band, extras = []) {
   const roles = assignRoles(cells);
   if (!roles) return null;
   if (!roles.includes('from') || !roles.includes('to')) {
     if (roles.length < 3) return null;
   }
-  const columns = cells.map((c, k) => ({ key: roles[k], header: c.frags.map(f => f.t.text).join(' '), x: c.cx, x0: c.x0, x1: c.x1 }));
+  const columns = cells.map((c, k) => ({ key: roles[k], header: c.frags.map(f => f.t.text).join(' '), x: c.cx, x0: c.x0, x1: c.x1 }))
+    .concat(extras || []).sort((a, b) => a.x - b.x);
   const h = median(cells.map(c => c.h));
   return {
     columns,
@@ -1174,6 +1191,7 @@ function buildTable(texts, hd, otherHeaders) {
     for (const t of rc.items.sort((a, b) => a.cx - b.cx)) {
       const r = assign(t);
       if (!r) { unassigned++; continue; }
+      if (!r.b.key || r.b.key === 'ignore') continue;   // a column without a role (description, note): not read
       row[r.b.key] = row[r.b.key] ? row[r.b.key] + ' ' + t.text : t.text;
       if (r.b.key === 'from') row.x = t.cx;
       any = true;
@@ -1199,7 +1217,7 @@ function buildTable(texts, hd, otherHeaders) {
   }
   rows.forEach((r, k) => (r.rowIndex = k));
   // confidence
-  const keys = new Set(cols.map(c => c.key));
+  const keys = new Set(cols.map(c => c.key).filter(k => k && k !== 'ignore'));
   let conf = 0.35;
   if (keys.has('from') && keys.has('to')) conf += 0.3;
   conf += 0.06 * [...keys].filter(k => !['from', 'to'].includes(k)).length;

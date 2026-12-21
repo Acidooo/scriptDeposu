@@ -2,6 +2,10 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.9.1 – 21.12.2026
+- Excel/CSV pin listesinde geniş bir "Açıklama" sütunu artık tabloyu ikiye bölmüyor; açıklama metni kablo koduna karışmıyor (rolü olmayan sütunlar okunmadan atlanıyor).
+- Karşılaştırmada Excel'den gelen "269.0" kablo kodu "269" ile aynı sayılıyor.
+
 ## v1.9.0 – 21.12.2026
 - Çizim önizlemesi DWG'nin kendi renkleriyle: çizgiler, dolgular ve yazılar (orijinal pin tabloları dahil). Katman rengi (ByLayer) ve blok rengi (ByBlock) çözülüyor; DXF'te de katman tablosu okunuyor.
 - Açık zeminde okunmayan renkler (beyaz, sarı, açık tonlar) aynı tonda koyulaştırılıyor; beyaz/siyah (7) eskisi gibi koyu gri.
