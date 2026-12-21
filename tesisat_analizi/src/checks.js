@@ -36,8 +36,8 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
-import { boxPinRole } from './connectors.js?v=v1.8.2';
-import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.8.2';
+import { boxPinRole } from './connectors.js?v=v1.8.3';
+import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.8.3';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
@@ -559,6 +559,8 @@ function markOptions(rows, issues, optionConns) {
 }
 
 // ---------- connector / pin usage ----------
+const RELAY_TERM_NAMES = ['30', '85', '86', '87', '87a'];
+const RELAY_TERM_KEYS = ['30', '85', '86', '87', '87A'];
 export function summary(rows, options = {}) {
   rows = usable(rows);
   const pot = potentials(rows, options.potentialRules, options);
@@ -584,10 +586,24 @@ export function summary(rows, options = {}) {
   return [...nodes.values()]
     .map((n) => {
       const pins = [...n.pins.entries()].map(([pin, v]) => ({ pin, rowRefs: v.rowRefs, potential: v.potential })).sort((a, b) => natural(a.pin, b.pin));
-      const nums = pins.map((p) => p.pin).filter((p) => /^\d+$/.test(p)).map(Number);
-      const maxPin = nums.length ? Math.max(...nums) : null;
+      const have = new Set(pins.map((p) => keyOf(p.pin)));
+      let maxPin = null;
       const missingPins = [];
-      if (maxPin != null && maxPin <= 200) for (let i = 1; i <= maxPin; i++) if (!nums.includes(i)) missingPins.push(i);
+      // relays (in a module "C/RA/1", or a single relay whose pins are all relay terminals): the free pins are the
+      // unused terminals of 30, 85, 86, 87, 87a; numbers like 87 are names, not a count
+      const relayTerms = pins.length && [...have].every((p) => RELAY_TERM_KEYS.includes(p));
+      if (n.box === 'relay' || (n.kind === 'connector' && relayTerms && have.size >= 3)) {
+        for (const t of RELAY_TERM_NAMES) if (!have.has(keyOf(t))) missingPins.push(t);
+      } else if (n.box === 'fuse') {
+        // fuse box: every slot up to the largest one has an input (a) and an output (b)
+        const slots = [...have].map((p) => /^(\d{1,3})[AB]$/.exec(p)).filter(Boolean).map((m) => Number(m[1]));
+        const top = slots.length ? Math.max(...slots) : 0;
+        if (top <= 60) for (let i = 1; i <= top; i++) for (const sd of ['a', 'b']) if (!have.has(`${i}${sd.toUpperCase()}`)) missingPins.push(`${i}${sd}`);
+      } else {
+        const nums = pins.map((p) => p.pin).filter((p) => /^\d+$/.test(p)).map(Number);
+        maxPin = nums.length ? Math.max(...nums) : null;
+        if (maxPin != null && maxPin <= 200) for (let i = 1; i <= maxPin; i++) if (!nums.includes(i)) missingPins.push(i);
+      }
       return { name: n.name, kind: n.kind, ...(n.box ? { box: n.box } : {}), potential: n.potential, pins, pinCount: pins.length, wireCount: n.wireCount, maxPin, missingPins };
     })
     .sort((a, b) => natural(a.name, b.name));

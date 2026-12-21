@@ -2,6 +2,10 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.8.3 – 21.12.2026
+- Konnektörler: rölelerde "Boş pinler" artık yalnız 30, 85, 86, 87, 87a içinden; "En büyük" röle ve sigorta kutusunda boş. Önceden 87 bir sayı gibi okunup 1–86 boş listeleniyordu.
+- Sigorta kutularında boş pinler a/b düzeninden hesaplanıyor (ör. çıkışı olup girişi olmayan sigorta: 16a).
+
 ## v1.8.2 – 20.12.2026
 - Pencereler düzenlendi: başlık ve alt çubuk sabit, içerik kaydırılabilir, yükseklik ekrana göre; tüm pencerelerde aynı iç boşluk.
 - Yardım penceresi bölümlere ayrıldı (Dosyalar, Klavye kısayolları, Çizim ve gezinme); kısayol tablosu hizalı.
