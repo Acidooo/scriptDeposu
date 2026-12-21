@@ -157,6 +157,13 @@
 
   .issue { padding: var(--s2) var(--s3); border-bottom: 1px solid #dde1e6; cursor: pointer; }
   .issueMain { display: flex; gap: var(--s1); align-items: baseline; }
+  .iiHead { color: var(--muted); margin-left: 6px; }
+  .issueInfo { margin: 3px 0 2px 18px; padding-left: 10px; border-left: 1px solid var(--line); display: grid; gap: 2px; }
+  .iiLine { line-height: 19px; }
+  .iiMuted { color: var(--muted); margin-left: 4px; }
+  .pinFn.iiType { max-width: none; }
+  .iiFn { color: var(--text); font-weight: 500; margin-left: 4px; }
+  .iiDot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; background: var(--muted); }
   .issueFoot { display: flex; gap: var(--s1); align-items: center; margin-top: 2px; }
   .issue:not(.sel):not(:hover) .issueFoot button { opacity: .55; }
   .igroup { border-bottom: 1px solid var(--line); }
@@ -508,6 +515,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.9.6"></script>
+<script type="module" src="./src/ui.js?v=v1.9.7"></script>
 </body>
 </html>

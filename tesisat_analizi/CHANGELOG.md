@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.9.7 (2026-12-21)
+- Hatalar satırı: başlıkta hatalı pinin konnektör açıklaması ve görevi; altında her adres için ikinci satır (konnektör açıklaması, pin tipi, I/O listesindeki görev). Splice'ta diğer uçlar ve görevleri. Bilgisi olmayan adres satır almıyor.
+
 ## 1.9.6 (2026-12-21)
 - İleri-geri gezinme: Alt+← geri, Alt+→ ileri (yeni "İleri ›" düğmesi). Pin izlemedeki her konnektör adımı da geçmişte. Her adım konumunu hatırlıyor: liste ve tablo kaydırması, çizimin yakınlaştırması ve ortası. Tarayıcının kendi Geri tuşu da sayfa içinde geri gidiyor.
 

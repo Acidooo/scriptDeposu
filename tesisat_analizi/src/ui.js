@@ -1,24 +1,24 @@
 // Page logic: file loading, drawing preview, pin table, column mapping, checks, Excel export.
-import { sniff, ACCEPT } from './formats.js?v=v1.9.6';
-import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.9.6';
-import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.9.6';
-import * as conn from './ui-conn.js?v=v1.9.6';
-import { initDiff } from './ui-diff.js?v=v1.9.6';
-import { initTrace } from './ui-trace.js?v=v1.9.6';
-import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.9.6';
-import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.6';
-import { loadAmpTable } from './flryb.js?v=v1.9.6';
-import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.9.6';
-import { VERSION, RELEASED } from './version.js?v=v1.9.6';
-import { initBackup } from './ui-backup.js?v=v1.9.6';
-import * as po from './pinout.js?v=v1.9.6';
-import { isEn, setLang, translatePage } from './i18n.js?v=v1.9.6';
-import { rowKind, connIconHtml, isBridgeConn, parseAddress, connOrderGroup } from './connectors.js?v=v1.9.6';
-import { relayDrive } from './relaydrive.js?v=v1.9.6';
-import { canChecks } from './cancheck.js?v=v1.9.6';
-import { pinGroup } from './pinfn.js?v=v1.9.6';
-import { initLegends, drawLegendHtml } from './legend.js?v=v1.9.6';
-import { fold, foldKeepCase } from './fold.js?v=v1.9.6';
+import { sniff, ACCEPT } from './formats.js?v=v1.9.7';
+import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.9.7';
+import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.9.7';
+import * as conn from './ui-conn.js?v=v1.9.7';
+import { initDiff } from './ui-diff.js?v=v1.9.7';
+import { initTrace } from './ui-trace.js?v=v1.9.7';
+import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.9.7';
+import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.7';
+import { loadAmpTable } from './flryb.js?v=v1.9.7';
+import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.9.7';
+import { VERSION, RELEASED } from './version.js?v=v1.9.7';
+import { initBackup } from './ui-backup.js?v=v1.9.7';
+import * as po from './pinout.js?v=v1.9.7';
+import { isEn, setLang, translatePage } from './i18n.js?v=v1.9.7';
+import { rowKind, connIconHtml, isBridgeConn, parseAddress, connOrderGroup } from './connectors.js?v=v1.9.7';
+import { relayDrive } from './relaydrive.js?v=v1.9.7';
+import { canChecks } from './cancheck.js?v=v1.9.7';
+import { pinGroup } from './pinfn.js?v=v1.9.7';
+import { initLegends, drawLegendHtml } from './legend.js?v=v1.9.7';
+import { fold, foldKeepCase } from './fold.js?v=v1.9.7';
 { const v = document.getElementById('appVersion'); if (v) { v.textContent = VERSION; v.title = `Sürüm ${VERSION} · ${RELEASED}`; } document.title += ` (${VERSION})`; }
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
@@ -34,9 +34,9 @@ const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 // ---------- optional modules (owned by other parts of the project) ----------
 let parser = null, checks = null;
 const modulesReady = (async () => {
-  try { parser = await import('./parser-client.js?v=v1.9.6'); } // runs the reader in Web Workers (one per file)
-  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.9.6'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
-  try { checks = await import('./checks.js?v=v1.9.6'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
+  try { parser = await import('./parser-client.js?v=v1.9.7'); } // runs the reader in Web Workers (one per file)
+  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.9.7'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
+  try { checks = await import('./checks.js?v=v1.9.7'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
   potRules = conn.loadRules(checks?.DEFAULT_COLOR_HINTS);
   exemptTypes = conn.loadExempt(checks?.DEFAULT_EXEMPT_TYPES);
 })();
@@ -332,7 +332,7 @@ async function openFiles(files) {
 // DWG/DXF go to the parser workers; PDF, Excel and CSV are turned into the same drawing shape here and
 // then run through the same table detection (parser.js analyzeDrawing).
 let localParserP = null;
-const localParser = () => (localParserP ||= import('./parser.js?v=v1.9.6'));
+const localParser = () => (localParserP ||= import('./parser.js?v=v1.9.7'));
 async function readByKind(info, buf, name, job) {
   const onProgress = (m) => { job.msg = m; renderJobs(); };
   if (info.kind === 'dwg' || info.kind === 'dxf') {
@@ -346,11 +346,11 @@ async function readByKind(info, buf, name, job) {
   const p = await localParser();
   let r;
   if (info.kind === 'pdf') {
-    const { readPdf } = await import('./pdf-reader.js?v=v1.9.6');
+    const { readPdf } = await import('./pdf-reader.js?v=v1.9.7');
     r = await readPdf(new Uint8Array(buf), { onProgress });
   } else {
     onProgress('Tablo okunuyor…');
-    const { readTableFile } = await import('./table-import.js?v=v1.9.6');
+    const { readTableFile } = await import('./table-import.js?v=v1.9.7');
     r = await readTableFile(new Uint8Array(buf), info.kind, name);
   }
   onProgress('Tablolar aranıyor…');
@@ -368,7 +368,7 @@ $('#clearCacheBtn').onclick = async () => {
   try { await parser?.clearCache?.(); setStatus('Önbellek temizlendi. Dosyalar bir sonraki açılışta yeniden okunacak.'); }
   catch (e) { setStatus('Önbellek temizlenemedi: ' + (e.message || e), true); }
 };
-$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.9.6'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
+$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.9.7'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
 
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragDepth++; document.body.classList.add('dragover'); } });
@@ -409,7 +409,7 @@ class Preview {
     this.worker = null;
     try {
       if (canvas.transferControlToOffscreen && typeof Worker !== 'undefined') {
-        const w = new Worker(new URL('./preview-worker.js?v=v1.9.6', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('./preview-worker.js?v=v1.9.7', import.meta.url), { type: 'module' });
         const off = canvas.transferControlToOffscreen();
         w.postMessage({ type: 'init', canvas: off }, [off]);
         w.onerror = (e) => console.error('Önizleme çalışanı hata verdi', e);
@@ -868,13 +868,41 @@ function addrLink(a, label = a) {
 }
 const ADDR_IN_TEXT = /\b[A-Z]{1,3}(?:-[A-Z]{1,3})?\/(?:CN\d+[A-Z]?|S\d+|T\d+|F[A-H]|R[A-H])(?:\/[\w.]+)*/g;
 // a message with every address in it made clickable
-function linkAddrs(text) {
+function linkAddrs(text, plain = false) {
   const t = String(text ?? ''); let out = '', last = 0;
   for (const m of t.matchAll(ADDR_IN_TEXT)) {
-    const fn = pinFuncOfAddr(cur, m[0]);
+    const fn = plain ? '' : pinFuncOfAddr(cur, m[0]);
     out += esc(t.slice(last, m.index)) + addrLink(m[0]) + (fn ? ` <span class="pinFn pf-${pinGroup(fn)}">${esc(fn)}</span>` : ''); last = m.index + m[0].length;
   }
   return out + esc(t.slice(last));
+}
+
+// Hatalar: under the message, one line per address: what the connector is (library) and what the pin does
+// (pin type from the controller pinout, function from the I/O list). The first address's connector goes on
+// the title line. A splice lists its other ends. Addresses with nothing known get no line.
+const SPLICE_ADDR = /^[A-Z]{1,3}(?:-[A-Z]{1,3})?\/S\d+$/;
+function issueInfo(d, message) {
+  const addrs = [...new Set((String(message).match(ADDR_IN_TEXT) || []))];
+  if (!d || !addrs.length) return { head: '', html: '' };
+  const fnParts = (a) => { const f = pinFuncOfAddr(d, a) || ''; const k = f.indexOf(' · '); return k < 0 ? { type: f, fn: '' } : { type: f.slice(0, k), fn: f.slice(k + 3) }; };
+  const descOf = (a) => { try { return descOfAddr(d, a) || ''; } catch { return ''; } };
+  const h0 = fnParts(addrs[0]);
+  const head = [descOf(addrs[0]), h0.fn || h0.type].filter(Boolean).join(' · ');
+  const lines = [];
+  for (const a of addrs.slice(1, 9)) {
+    const desc = descOf(a), { type, fn } = fnParts(a);
+    let extra = '';
+    if (SPLICE_ADDR.test(a)) {
+      const others = new Set();
+      for (const r of d.rows) { const f = String(r.from || '').trim(), t = String(r.to || '').trim(); if (f === a && t) others.add(t); if (t === a && f) others.add(f); }
+      for (const x of addrs) others.delete(x);
+      const list = [...others].slice(0, 4).map((o) => { const p = fnParts(o); const w = p.fn || p.type || descOf(o); return `${addrLink(o)}${w ? ' <span class="iiFn">' + esc(w) + '</span>' : ''}`; });
+      if (list.length) extra = ` <span class="iiMuted">ayrıca:</span> ${list.join(', ')}`;
+    }
+    if (!desc && !type && !fn && !extra) continue;
+    lines.push(`<div class="iiLine">${addrLink(a)}${desc ? ` <span class="iiMuted">${esc(desc)}</span>` : ''}${type ? ` <span class="pinFn iiType pf-${pinGroup(type)}">${esc(type)}</span>` : ''}${fn ? ` <span class="iiFn"><i class="iiDot pfDot pf-${pinGroup(type || fn)}"></i>${esc(fn)}</span>` : ''}${extra}</div>`);
+  }
+  return { head, html: lines.length ? `<div class="issueInfo">${lines.join('')}</div>` : '' };
 }
 
 function visibleRows() {
@@ -1065,7 +1093,8 @@ function renderIssues() {
   const item = (i) => {
     const n = d.issues.indexOf(i);
     const first = (String(i.message).match(ADDR_IN_TEXT) || [])[0] || i.detail?.addr || '';
-    return `<div class="issue ${view.issueFocus === i ? 'sel' : ''}" data-n="${n}"><div class="issueMain"><span class="sevdot ${i.severity}"></span><span>${linkAddrs(i.message)}</span></div>
+    const info = issueInfo(d, i.message);
+    return `<div class="issue ${view.issueFocus === i ? 'sel' : ''}" data-n="${n}"><div class="issueMain"><span class="sevdot ${i.severity}"></span><span>${info.html ? linkAddrs(i.message, true) : linkAddrs(i.message)}${info.head ? ` <span class="iiHead">${esc(info.head)}</span>` : ''}</span></div>${info.html}
       <div class="issueFoot"><span class="rule">${(i.rowRefs || []).length} satır</span><span class="spacer"></span>
         <button class="mini" data-act="show" title="Çizimde göster">Çizimde</button><button class="mini" data-act="rows" title="Pin listesinde bu satırları göster">Satırlar</button>${first ? `<button class="mini" data-act="trace" data-addr="${esc(first)}" title="${esc(first)} Pin izlemede">Pin izleme</button>` : ''}</div>
       ${view.issueFocus === i && i.detail ? issueDetail(d, i.detail) : ''}</div>`;
@@ -1644,7 +1673,7 @@ function buildXlsxOffThread(doc) {
     extraSheets: [...(diffUI?.sheetsFor(doc) || []), ...(traceUI?.sheetsFor(doc) || [])],
   };
   try {
-    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.9.6', import.meta.url), { type: 'module' });
+    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.9.7', import.meta.url), { type: 'module' });
   } catch (e) { exportWorker = null; }
   if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(localPayload(payload))));
   return new Promise((resolve, reject) => {
