@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.9.9 (2026-12-21)
+- Kütüphane: INPUT_OUTPUT_REV4'te boş kalan FA/12–16 ve FB/1–4, 6, 9–11 sigorta görevleri CABIN çiziminden dolduruldu ("çizimden" notuyla).
+
 ## 1.9.8 (2026-12-21)
 - Hatalar satırı açılır tablo (1.9.7'deki alt satırların yerine): satıra ya da ▸ okuna tıklayınca Adres, Kablo (kod, renk, kesit), Konnektör, Pin tipi ve Görev sütunlu tablo açılıyor. Hatalı pin kırmızımsı, splice'ın diğer uçları "ayrıca" ile. Grup başlığında "Tümünü aç / daralt".
 
