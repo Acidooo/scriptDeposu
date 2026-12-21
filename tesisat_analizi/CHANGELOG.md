@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.9.6 (2026-12-21)
+- İleri-geri gezinme: Alt+← geri, Alt+→ ileri (yeni "İleri ›" düğmesi). Pin izlemedeki her konnektör adımı da geçmişte. Her adım konumunu hatırlıyor: liste ve tablo kaydırması, çizimin yakınlaştırması ve ortası. Tarayıcının kendi Geri tuşu da sayfa içinde geri gidiyor.
+
 ## 1.9.5 (2026-12-21)
 - CAN kablo kontrolü: CAN_HIGH sarı (Y), CAN_LOW yeşil (G), ikisi twisted çift. CAN hatları pin adından (CAN_1 H…), kütüphanedeki CAN splice'larından ve twisted çift eşinden bulunuyor. Renkler ters, yanlış ya da kablo twisted değilse uyarı. Ana renk sayılıyor (YBl sarı).
 

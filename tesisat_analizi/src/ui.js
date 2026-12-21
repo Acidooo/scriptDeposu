@@ -1,24 +1,24 @@
 // Page logic: file loading, drawing preview, pin table, column mapping, checks, Excel export.
-import { sniff, ACCEPT } from './formats.js?v=v1.9.5';
-import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.9.5';
-import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.9.5';
-import * as conn from './ui-conn.js?v=v1.9.5';
-import { initDiff } from './ui-diff.js?v=v1.9.5';
-import { initTrace } from './ui-trace.js?v=v1.9.5';
-import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.9.5';
-import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.5';
-import { loadAmpTable } from './flryb.js?v=v1.9.5';
-import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.9.5';
-import { VERSION, RELEASED } from './version.js?v=v1.9.5';
-import { initBackup } from './ui-backup.js?v=v1.9.5';
-import * as po from './pinout.js?v=v1.9.5';
-import { isEn, setLang, translatePage } from './i18n.js?v=v1.9.5';
-import { rowKind, connIconHtml, isBridgeConn, parseAddress, connOrderGroup } from './connectors.js?v=v1.9.5';
-import { relayDrive } from './relaydrive.js?v=v1.9.5';
-import { canChecks } from './cancheck.js?v=v1.9.5';
-import { pinGroup } from './pinfn.js?v=v1.9.5';
-import { initLegends, drawLegendHtml } from './legend.js?v=v1.9.5';
-import { fold, foldKeepCase } from './fold.js?v=v1.9.5';
+import { sniff, ACCEPT } from './formats.js?v=v1.9.6';
+import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.9.6';
+import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.9.6';
+import * as conn from './ui-conn.js?v=v1.9.6';
+import { initDiff } from './ui-diff.js?v=v1.9.6';
+import { initTrace } from './ui-trace.js?v=v1.9.6';
+import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.9.6';
+import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.6';
+import { loadAmpTable } from './flryb.js?v=v1.9.6';
+import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.9.6';
+import { VERSION, RELEASED } from './version.js?v=v1.9.6';
+import { initBackup } from './ui-backup.js?v=v1.9.6';
+import * as po from './pinout.js?v=v1.9.6';
+import { isEn, setLang, translatePage } from './i18n.js?v=v1.9.6';
+import { rowKind, connIconHtml, isBridgeConn, parseAddress, connOrderGroup } from './connectors.js?v=v1.9.6';
+import { relayDrive } from './relaydrive.js?v=v1.9.6';
+import { canChecks } from './cancheck.js?v=v1.9.6';
+import { pinGroup } from './pinfn.js?v=v1.9.6';
+import { initLegends, drawLegendHtml } from './legend.js?v=v1.9.6';
+import { fold, foldKeepCase } from './fold.js?v=v1.9.6';
 { const v = document.getElementById('appVersion'); if (v) { v.textContent = VERSION; v.title = `Sürüm ${VERSION} · ${RELEASED}`; } document.title += ` (${VERSION})`; }
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
@@ -34,9 +34,9 @@ const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 // ---------- optional modules (owned by other parts of the project) ----------
 let parser = null, checks = null;
 const modulesReady = (async () => {
-  try { parser = await import('./parser-client.js?v=v1.9.5'); } // runs the reader in Web Workers (one per file)
-  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.9.5'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
-  try { checks = await import('./checks.js?v=v1.9.5'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
+  try { parser = await import('./parser-client.js?v=v1.9.6'); } // runs the reader in Web Workers (one per file)
+  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.9.6'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
+  try { checks = await import('./checks.js?v=v1.9.6'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
   potRules = conn.loadRules(checks?.DEFAULT_COLOR_HINTS);
   exemptTypes = conn.loadExempt(checks?.DEFAULT_EXEMPT_TYPES);
 })();
@@ -332,7 +332,7 @@ async function openFiles(files) {
 // DWG/DXF go to the parser workers; PDF, Excel and CSV are turned into the same drawing shape here and
 // then run through the same table detection (parser.js analyzeDrawing).
 let localParserP = null;
-const localParser = () => (localParserP ||= import('./parser.js?v=v1.9.5'));
+const localParser = () => (localParserP ||= import('./parser.js?v=v1.9.6'));
 async function readByKind(info, buf, name, job) {
   const onProgress = (m) => { job.msg = m; renderJobs(); };
   if (info.kind === 'dwg' || info.kind === 'dxf') {
@@ -346,11 +346,11 @@ async function readByKind(info, buf, name, job) {
   const p = await localParser();
   let r;
   if (info.kind === 'pdf') {
-    const { readPdf } = await import('./pdf-reader.js?v=v1.9.5');
+    const { readPdf } = await import('./pdf-reader.js?v=v1.9.6');
     r = await readPdf(new Uint8Array(buf), { onProgress });
   } else {
     onProgress('Tablo okunuyor…');
-    const { readTableFile } = await import('./table-import.js?v=v1.9.5');
+    const { readTableFile } = await import('./table-import.js?v=v1.9.6');
     r = await readTableFile(new Uint8Array(buf), info.kind, name);
   }
   onProgress('Tablolar aranıyor…');
@@ -368,7 +368,7 @@ $('#clearCacheBtn').onclick = async () => {
   try { await parser?.clearCache?.(); setStatus('Önbellek temizlendi. Dosyalar bir sonraki açılışta yeniden okunacak.'); }
   catch (e) { setStatus('Önbellek temizlenemedi: ' + (e.message || e), true); }
 };
-$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.9.5'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
+$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.9.6'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
 
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragDepth++; document.body.classList.add('dragover'); } });
@@ -409,7 +409,7 @@ class Preview {
     this.worker = null;
     try {
       if (canvas.transferControlToOffscreen && typeof Worker !== 'undefined') {
-        const w = new Worker(new URL('./preview-worker.js?v=v1.9.5', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('./preview-worker.js?v=v1.9.6', import.meta.url), { type: 'module' });
         const off = canvas.transferControlToOffscreen();
         w.postMessage({ type: 'init', canvas: off }, [off]);
         w.onerror = (e) => console.error('Önizleme çalışanı hata verdi', e);
@@ -646,39 +646,72 @@ function selectTable(id, zoom = false) {
 })();
 
 // ---------- tabs ----------
-// ---------- page history (Geri / Alt+←): tab, Pin izleme connector and pin, selected issue ----------
-const navStack = [];
+// ---------- page history (Geri / Alt+← and İleri / Alt+→, like a browser) ----------
+// Each entry is a place in the page: tab, Pin izleme connector and pin, selected issue, plus where the
+// user stood there: the scroll of every visible list and the drawing's zoom and centre.
+const navStack = [], navFwd = [];
 let navRestoring = false;
 const activeTab = () => document.querySelector('.tabs button.active, #compareBtn.active')?.dataset.tab || 'pins';
+const sameSpot = (a, b) => a && b && a.tab === b.tab && a.conn === b.conn && a.pin === b.pin && a.q === b.q && a.issueFocus === b.issueFocus;
+function navSnap() {
+  const t = traceUI?.state?.() || {};
+  const scroll = [...document.querySelectorAll('.scroll')].map((el) => el.scrollTop || 0);
+  return { tab: activeTab(), conn: t.conn || null, pin: t.pin || null, q: activeTab() === 'trace' && !t.conn ? t.q || '' : '', issueFocus: view.issueFocus,
+    scroll, cam: preview.scene ? { scale: preview.scale, cx: preview.cx, cy: preview.cy } : null };
+}
 function pushNav() {
   if (navRestoring || !cur) return;
-  const t = traceUI?.state?.() || {};
-  const top = navStack[navStack.length - 1], now = { tab: activeTab(), conn: t.conn, pin: t.pin, issueFocus: view.issueFocus };
-  if (top && top.tab === now.tab && top.conn === now.conn && top.pin === now.pin && top.issueFocus === now.issueFocus) return;
-  navStack.push(now);
-  if (navStack.length > 60) navStack.shift();
-  updateBackBtn();
+  const now = navSnap(), top = navStack[navStack.length - 1];
+  if (sameSpot(top, now)) navStack[navStack.length - 1] = now;   // same place: keep the newest position
+  else { navStack.push(now); if (navStack.length > 80) navStack.shift(); }
+  navFwd.length = 0;
+  updateBackBtn(); armGuard();
 }
-function updateBackBtn() { const b = $('#navBack'); if (b) b.disabled = !navStack.length; }
-// after a jump into Pin izleme, Geri first undoes the steps taken inside that tab, then the jump itself
-function markJump() { const top = navStack[navStack.length - 1]; if (top) top.traceH = traceUI?.state?.().h ?? 0; }
-function jumpToAddr(addr) { pushNav(); traceUI?.open(addr); markJump(); }
-function navBack() {
-  const top = navStack[navStack.length - 1];
-  if (activeTab() === 'trace' && (traceUI?.state?.().h ?? 0) > (top?.traceH ?? -1) && traceUI?.back?.()) return;
-  const s = navStack.pop();
-  updateBackBtn();
-  if (!s) return;
+function updateBackBtn() {
+  const b = $('#navBack'); if (b) b.disabled = !navStack.length;
+  const f = $('#navFwd'); if (f) f.disabled = !navFwd.length;
+}
+function jumpToAddr(addr) { pushNav(); traceUI?.open(addr); }
+function navGo(s) {
   navRestoring = true;
   try {
     view.issueFocus = s.issueFocus || null;
     showTab(s.tab);
-    if (s.tab === 'trace' && s.conn) traceUI?.open(s.pin ? `${s.conn}/${s.pin}` : s.conn);
+    if (s.tab === 'trace') { if (s.conn) traceUI?.open(s.pin ? `${s.conn}/${s.pin}` : s.conn); else traceUI?.showList?.(s.q || ''); }
     renderIssues(); renderPins(); updateMarks();
   } finally { navRestoring = false; }
+  // the position comes back once the lists are drawn
+  requestAnimationFrame(() => {
+    const els = [...document.querySelectorAll('.scroll')];
+    (s.scroll || []).forEach((y, i) => { if (y != null && els[i]) els[i].scrollTop = y; });
+    if (s.cam && preview.scene) { preview.scale = s.cam.scale; preview.cx = s.cam.cx; preview.cy = s.cam.cy; preview.fitted = false; preview.draw(); }
+  });
+}
+function navBack() {
+  const s = navStack.pop();
+  if (!s) return updateBackBtn();
+  navFwd.push(navSnap());
+  updateBackBtn(); navGo(s);
+}
+function navForward() {
+  const s = navFwd.pop();
+  if (!s) return updateBackBtn();
+  navStack.push(navSnap());
+  updateBackBtn(); navGo(s);
 }
 document.addEventListener('keydown', (e) => {
-  if (e.altKey && e.key === 'ArrowLeft' && !document.querySelector('dialog[open]')) { e.preventDefault(); navBack(); }
+  if (!e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); navBack(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); navForward(); }
+});
+// the browser's own Geri/İleri (mouse side buttons, Alt+← when the page did not catch it) stays in the page
+// while there is page history: one guard entry, put back after each use
+let navGuard = false;
+function armGuard() { if (!navGuard && navStack.length) { history.pushState({ hxGuard: 1 }, ''); navGuard = true; } }
+window.addEventListener('popstate', () => {
+  if (!navGuard) return;
+  navGuard = false;
+  if (navStack.length) { navBack(); armGuard(); }
 });
 // keyboard shortcuts: 1–5 tabs, "/" search of the open tab, "?" help
 const TAB_KEYS = ['tables', 'pins', 'checks', 'summary', 'trace'];
@@ -711,6 +744,7 @@ function openHelp() {
       ${row('/', 'Açık sekmenin arama kutusu')}
       ${row('Ctrl F', 'Çizimde ara')}
       ${row('Alt ←', 'Geri')}
+      ${row('Alt →', 'İleri')}
       ${row('↑ ↓', 'Pin izlemede önceki / sonraki pin')}
       ${row('Esc', 'Pin izlemede listeye dön, pencereyi kapat')}
       ${row('?', 'Bu yardım')}
@@ -742,10 +776,10 @@ function showTab(name) {
   document.querySelectorAll('.tabs button, #compareBtn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${name}`));
   diffUI?.onTab(name); traceUI?.onTab(name); updateMarks();
-  if (jump) markJump();
 }
 document.querySelectorAll('.tabs button[data-tab], #compareBtn').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
 $('#navBack').onclick = navBack;
+if ($('#navFwd')) $('#navFwd').onclick = navForward;
 
 // ---------- rendering ----------
 // connector part of an address ("M/CN12/1" -> "M/CN12") and its description
@@ -1610,7 +1644,7 @@ function buildXlsxOffThread(doc) {
     extraSheets: [...(diffUI?.sheetsFor(doc) || []), ...(traceUI?.sheetsFor(doc) || [])],
   };
   try {
-    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.9.5', import.meta.url), { type: 'module' });
+    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.9.6', import.meta.url), { type: 'module' });
   } catch (e) { exportWorker = null; }
   if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(localPayload(payload))));
   return new Promise((resolve, reject) => {
@@ -1636,7 +1670,7 @@ $('#exportBtn').onclick = async () => {
 diffUI = initDiff({ docs, getCur: () => cur, selectDoc, preview, esc, setStatus, saveBytes, buildXlsx, updateMarks });
 // connector pinouts and pin trace (Pin izleme tab)
 legends = initLegends(document);
-traceUI = initTrace({ getCur: () => cur, preview, esc, setStatus, saveBytes, updateMarks, showTab,
+traceUI = initTrace({ getCur: () => cur, onNav: () => pushNav(), onBack: () => navBack(), preview, esc, setStatus, saveBytes, updateMarks, showTab,
   describe: (d, name) => descOfNode(d, name),
   nodeAt: (d, name) => nodeAt(d, name),
   potInfo: (d, addr) => d.pot?.byAddress.get(addr) || null,

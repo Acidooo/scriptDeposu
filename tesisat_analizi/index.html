@@ -167,6 +167,7 @@
   button.link.go-addr { font-variant-numeric: tabular-nums; }
   .tabs .navBack { margin-left: auto; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--field); align-self: center; }
   .tabs .navBack:disabled { opacity: .45; }
+  .tabs #navFwd { margin-left: 4px; }
   .issue:hover { background: #f5f8ff; }
   .issue.sel { background: var(--sel-bg); }
   .issue .rule { color: var(--muted); font-size: 11px; }
@@ -390,7 +391,7 @@
       <button data-tab="checks">Hatalar <span class="badge" id="checkCount">0</span></button>
       <button data-tab="summary">Konnektörler</button>
       <button data-tab="trace" title="Konnektör pinout'u ve pinin gittiği yer">Pin izleme</button>
-      <button id="navBack" class="navBack" disabled title="Önceki görünüme dön (Alt+←)">‹ Geri</button>
+      <button id="navBack" class="navBack" disabled title="Önceki görünüme dön (Alt+←)">‹ Geri</button><button id="navFwd" class="navBack" disabled title="Sonraki görünüme git (Alt+→)">İleri ›</button>
     </nav>
 
     <div class="pane active" id="pane-pins">
@@ -507,6 +508,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.9.5"></script>
+<script type="module" src="./src/ui.js?v=v1.9.6"></script>
 </body>
 </html>

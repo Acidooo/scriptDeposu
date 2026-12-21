@@ -1,16 +1,16 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { fold } from './fold.js?v=v1.9.5';
-import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.9.5';
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.9.5';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.9.5';
-import * as po from './pinout.js?v=v1.9.5';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.5';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.9.5';
-import { readCells } from './table-import.js?v=v1.9.5';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.9.5';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.9.5';
+import { fold } from './fold.js?v=v1.9.6';
+import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.9.6';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.9.6';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.9.6';
+import * as po from './pinout.js?v=v1.9.6';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.9.6';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.9.6';
+import { readCells } from './table-import.js?v=v1.9.6';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.9.6';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.9.6';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -480,6 +480,7 @@ export function initTrace(ctx) {
 
   // ---------- actions ----------
   function selectConn(id, pin = null, { noHist = false } = {}) {
+    if (!noHist && st.active && !st.opening && (st.conn !== id || st.pin !== pin)) ctx.onNav?.();   // page history (Alt+← / Alt+→)
     if (!noHist && (st.conn || st.q) && (st.conn !== id || st.pin !== pin)) { st.hist.push({ conn: st.conn, pin: st.pin, q: st.q }); if (st.hist.length > 50) st.hist.shift(); }
     st.conn = id; st.pin = pin; st.res = null;
     const m = data();
@@ -494,7 +495,7 @@ export function initTrace(ctx) {
     if (h.conn) selectConn(h.conn, h.pin, { noHist: true });
     else { st.conn = null; st.pin = null; st.res = null; st.q = h.q || ''; $('#trSearch').value = st.q; render(); applyPreview(); }
   }
-  function toList() { if (st.conn) st.hist.push({ conn: st.conn, pin: st.pin, q: st.q }); st.conn = null; st.pin = null; st.res = null; render(); applyPreview(); }
+  function toList() { if (st.conn && st.active) ctx.onNav?.(); if (st.conn) st.hist.push({ conn: st.conn, pin: st.pin, q: st.q }); st.conn = null; st.pin = null; st.res = null; render(); applyPreview(); }
   // open the trace under a pin row without redrawing the table (keeps focus in the pin name box)
   function showExp(pin) {
     const m = data(), box = $('#trBox');
@@ -522,7 +523,8 @@ export function initTrace(ctx) {
     if (p) preview.focus(p[0], p[1], 18);
   }
   /** Opens a connector or a pin address ("M/CN17" or "M/CN17/3"); used by the Konnektörler tab too. */
-  function open(name) {
+  function open(name) { st.opening = true; try { openIn(name); } finally { st.opening = false; } }
+  function openIn(name) {
     syncDoc();
     showTab('trace');
     const m = data();
@@ -745,7 +747,7 @@ export function initTrace(ctx) {
     const go = e.target.closest('.tr-go');
     if (go) { goAddr(go.dataset.addr); return; }
     if (e.target.closest('#trUnlockBtn')) { openLib(); return; }
-    if (e.target.closest('#trBack')) { goBack(); return; }
+    if (e.target.closest('#trBack')) { if (ctx.onBack) ctx.onBack(); else goBack(); return; }
     if (e.target.closest('#trHome')) { toList(); return; }
     if (e.target.closest('#trConnCrumb')) { if (st.pin) selectConn(st.conn); return; }
     if (e.target.closest('#trAddDesc')) { ctx.showTab('summary'); return; }
@@ -794,8 +796,10 @@ export function initTrace(ctx) {
 
   return {
     open,
+    /** the connector list with a search text (page history) */
+    showList(q = '') { st.conn = null; st.pin = null; st.res = null; st.q = q; const el = $('#trSearch'); if (el) el.value = q; render(); applyPreview(); },
     /** where the tab stands (for the page's Geri) */
-    state: () => ({ conn: st.conn, pin: st.pin, h: st.hist.length }),
+    state: () => ({ conn: st.conn, pin: st.pin, q: st.q, h: st.hist.length }),
     /** one step back inside the tab, when it has its own history; false when it has none */
     back() { if (!st.active || !st.hist.length) return false; goBack(); return true; },
     onTab(name) { st.active = name === 'trace'; if (st.active) render(); applyPreview(); },
