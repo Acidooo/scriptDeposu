@@ -1,16 +1,16 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { fold } from './fold.js?v=v1.8.3';
-import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.8.3';
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.8.3';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.8.3';
-import * as po from './pinout.js?v=v1.8.3';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.8.3';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.8.3';
-import { readCells } from './table-import.js?v=v1.8.3';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.8.3';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.8.3';
+import { fold } from './fold.js?v=v1.8.4';
+import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.8.4';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.8.4';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.8.4';
+import * as po from './pinout.js?v=v1.8.4';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.8.4';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.8.4';
+import { readCells } from './table-import.js?v=v1.8.4';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.8.4';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.8.4';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -312,7 +312,10 @@ export function initTrace(ctx) {
       const pot = used ? potInfo(d, raw(m, addr)) : null;
       const sel = st.pin === p;
       const ws = used ? firstWire(res) : [];
-      const tr = `<tr data-pin="${esc(p)}" class="${sel ? 'sel' : ''}${used ? '' : ' unused'}"><td class="num"><b>${sel ? '▾' : '▸'} ${esc(p)}</b>${(() => { const g = pinGroup(e?.name); return g ? `<span class="pfDot pf-${g}" title="${esc(pinGroupLabel(g))}"></span>` : ''; })()}${(() => { const iss = used && pinIssue.get(addrKey(addr)); return iss ? ` <span class="pinDot ${esc(iss.severity)}" title="${esc([...new Set(iss.messages)].join('\n'))}"></span>` : ''; })()}</td>
+      // relay module pins "1/30", "1/85"…: each relay gets its own faint tint, a line where the next relay starts
+      const slot = /^(\d{1,3})\/(30|85|86|87A?)$/i.exec(String(p));
+      const slotCls = slot ? ` rslot${(Number(slot[1]) - 1) % 6}${/^30$/.test(slot[2]) ? ' rslot-first' : ''}` : '';
+      const tr = `<tr data-pin="${esc(p)}" class="${sel ? 'sel' : ''}${used ? '' : ' unused'}${slotCls}"><td class="num"><b>${sel ? '▾' : '▸'} ${esc(p)}</b>${(() => { const g = pinGroup(e?.name); return g ? `<span class="pfDot pf-${g}" title="${esc(pinGroupLabel(g))}"></span>` : ''; })()}${(() => { const iss = used && pinIssue.get(addrKey(addr)); return iss ? ` <span class="pinDot ${esc(iss.severity)}" title="${esc([...new Set(iss.messages)].join('\n'))}"></span>` : ''; })()}</td>
         <td><input class="pinIn${pinGroup(e?.name) ? ' pf-' + pinGroup(e?.name) : ''}" data-pin="${esc(p)}" value="${esc(e?.source === 'box' ? '' : e?.name || '')}" placeholder="${e?.source === 'box' ? esc(e.name) + (used ? '' : ' · boş') : used ? 'pin adı / fonksiyon' : 'boş pin'}" title="${e?.source === 'library' ? 'Firma kütüphanesinden; değiştirirseniz sizin yazdığınız geçerli olur' : 'Yazın, sonra Enter’a basın ya da başka bir yere tıklayın'}"${e?.source === 'library' ? ' data-lib="1"' : ''}></td>
         <td>${used ? (ws.length ? wireHtml(d, ws[0]) + (ws.length > 1 ? ` <span class="muted">+${ws.length - 1}</span>` : '') : '') : '<span class="muted">kablo yok</span>'} ${pot ? potHtml(pot) : ''}</td>
         <td class="trTo">${used ? endpointText(d, res) : ''}</td></tr>`;
@@ -594,7 +597,7 @@ export function initTrace(ctx) {
     for (let n = 1; n <= max; n++) {
       const inf = info[key(n)] || {}, dz = DIODE[inf.diode];
       const cell = (t) => `<td>${endsHtml(d, wiresAt(d, `${id}/${n}/${t}`))}</td>`;
-      rows += `<tr><td><b>R${n}</b></td><td><select class="boxIn" data-key="${esc(key(n))}" data-f="diode">
+      rows += `<tr class="rslot${(n - 1) % 6}"><td><b>R${n}</b></td><td><select class="boxIn" data-key="${esc(key(n))}" data-f="diode">
           <option value="" ${!dz ? 'selected' : ''}>bilinmiyor</option><option value="yes" ${inf.diode === 'yes' ? 'selected' : ''}>diyotlu</option><option value="no" ${inf.diode === 'no' ? 'selected' : ''}>diyotsuz</option></select>
           ${dz ? `<span class="pill ${dz[1]}">${dz[0]}</span>` : ''}</td>${['30', '85', '86', '87', '87a'].map(cell).join('')}</tr>`;
     }
@@ -616,7 +619,7 @@ export function initTrace(ctx) {
       const DRV = { error: ['bad', 'Sürüş hatası'], warn: ['warnp', 'Sürüş: kontrol edin'], info: ['ok', 'HS/LS sürüş doğru'], ok: ['ok', 'Sürüş doğru'] };
       const dv = drv[0] && DRV[drv[0].severity];
       const drvPill = dv ? `<span class="pill ${dv[0]}" title="${esc(drv.map((x) => x.text).join('\n'))}">${dv[1]}</span>` : '';
-      cards.push(`<button class="relayCard${used ? '' : ' empty'}${inf.diode === 'yes' ? ' diode' : ''}${warn ? ' warn' : ''}" data-pinsel="${n}/86"${warn ? ` title="${esc(warn)}"` : ''}>
+      cards.push(`<button class="relayCard rslot${(n - 1) % 6}${used ? '' : ' empty'}${inf.diode === 'yes' ? ' diode' : ''}${warn ? ' warn' : ''}" data-pinsel="${n}/86"${warn ? ` title="${esc(warn)}"` : ''}>
         <span class="rcHead"><b>R${n}</b>${dz ? `<span class="pill ${dz[1]}">${dz[0]}</span>` : '<span class="pill unk">diyot ?</span>'}</span>
         ${used ? `<span class="rcLine">${[part('86', ' ← '), part('85', ' ← '), part('30', ' ← '), part('87', ' → '), part('87a', ' → ')].join('')}</span>` : '<span class="rcLine muted">boş</span>'}
         ${warn ? `<span class="pill bad">${esc(warn)}</span>` : ''}${drvPill}${drv[0] && drv[0].severity !== 'ok' && drv[0].severity !== 'info' ? `<span class="rcLine rcDrv">${esc(drv[0].text.replace(/^.*?: (?=[^:]*$)/, ''))}</span>` : ''}</button>`);

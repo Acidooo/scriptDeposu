@@ -283,6 +283,20 @@
   .toolsList button { text-align: left; }
   .pinname { background: #ddf4e4; border-radius: 4px; padding: 0 5px; }
   table.trPins tr.unused td { color: #8c959f; }
+  /* one faint tint per relay in a relay module (R1, R2…), in its table and its pin list */
+  table.grid tbody tr.rslot0 td { background: rgba(0,120,255,.07); }
+  table.grid tbody tr.rslot1 td { background: rgba(255,140,0,.09); }
+  table.grid tbody tr.rslot2 td { background: rgba(0,170,90,.08); }
+  table.grid tbody tr.rslot3 td { background: rgba(170,60,255,.07); }
+  table.grid tbody tr.rslot4 td { background: rgba(230,0,90,.06); }
+  table.grid tbody tr.rslot5 td { background: rgba(0,170,190,.08); }
+  .relayCard.rslot0:not(.warn):not(.empty) { background: rgba(0,120,255,.07); }
+  .relayCard.rslot1:not(.warn):not(.empty) { background: rgba(255,140,0,.09); }
+  .relayCard.rslot2:not(.warn):not(.empty) { background: rgba(0,170,90,.08); }
+  .relayCard.rslot3:not(.warn):not(.empty) { background: rgba(170,60,255,.07); }
+  .relayCard.rslot4:not(.warn):not(.empty) { background: rgba(230,0,90,.06); }
+  .relayCard.rslot5:not(.warn):not(.empty) { background: rgba(0,170,190,.08); }
+  table.grid tbody tr.rslot-first td { border-top: 1px solid rgba(0,0,0,.12); }
   table.trPins input.pinIn { width: 100%; box-sizing: border-box; font-size: 12px; padding: 1px 4px; border: 1px solid transparent; background: transparent; }
   table.trPins input.pinIn:hover, table.trPins input.pinIn:focus { border-color: var(--line); background: #fff; }
   table.trPins input.pinIn[data-lib] { color: #0a6b6b; }
@@ -491,6 +505,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.8.3"></script>
+<script type="module" src="./src/ui.js?v=v1.8.4"></script>
 </body>
 </html>

@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.8.4 – 21.12.2026
+- Röle modülünde her röle kendi soluk renginde: R1, R2… tablo satırları, pin listesindeki 1/30…1/87A, 2/30… satırları ve röle kartları. Her rölenin pinleri ince bir çizgiyle ayrılıyor.
+
 ## v1.8.3 – 21.12.2026
 - Konnektörler: rölelerde "Boş pinler" artık yalnız 30, 85, 86, 87, 87a içinden; "En büyük" röle ve sigorta kutusunda boş. Önceden 87 bir sayı gibi okunup 1–86 boş listeleniyordu.
 - Sigorta kutularında boş pinler a/b düzeninden hesaplanıyor (ör. çıkışı olup girişi olmayan sigorta: 16a).
