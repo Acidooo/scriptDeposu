@@ -1,16 +1,16 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { fold } from './fold.js?v=v1.10.0';
-import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.10.0';
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.10.0';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.10.0';
-import * as po from './pinout.js?v=v1.10.0';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.10.0';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.10.0';
-import { readCells } from './table-import.js?v=v1.10.0';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.10.0';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.10.0';
+import { fold } from './fold.js?v=v1.10.1';
+import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.10.1';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.10.1';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.10.1';
+import * as po from './pinout.js?v=v1.10.1';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.10.1';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.10.1';
+import { readCells } from './table-import.js?v=v1.10.1';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.10.1';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.10.1';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -183,8 +183,8 @@ export function initTrace(ctx) {
   }
   function nodeTag(d, x) {
     const bk = boxKind(x.conn || '');
-    if (bk === 'fuse') { const r = boxPinRole('fuse', x.pin || ''); const inf = loadBoxInfo()[`${x.conn}/${r?.slot || ''}`.toUpperCase()] || {}; return `<span class="tag fuse">SİGORTA${r ? ` F${r.slot} ${r.side === 'A' || r.side === 'a' ? 'giriş' : 'çıkış'}` : ''}${inf.amp ? ` · ${esc(inf.amp)} A` : ''}${inf.device ? ` · ${esc(inf.device)}` : ''}</span>`; }
-    if (bk === 'relay') { const r = boxPinRole('relay', x.pin || ''); return `<span class="tag relay">RÖLE${r ? ` R${r.slot} · ${esc(r.term)}` : ''}</span>`; }
+    if (bk === 'fuse') { const r = boxPinRole('fuse', x.pin || ''); const inf = loadBoxInfo()[`${x.conn}/${r?.slot || ''}`.toUpperCase()] || {}; return `<span class="tag fuse">SİGORTA${r ? ` ${esc(String(x.conn).split('/').pop().toLocaleUpperCase('tr-TR'))}${r.slot} ${r.side === 'A' || r.side === 'a' ? 'giriş' : 'çıkış'}` : ''}${inf.amp ? ` · ${esc(inf.amp)} A` : ''}${inf.device ? ` · ${esc(inf.device)}` : ''}</span>`; }
+    if (bk === 'relay') { const r = boxPinRole('relay', x.pin || ''); return `<span class="tag relay">RÖLE${r ? ` ${esc(String(x.conn).split('/').pop().toLocaleUpperCase('tr-TR'))}${r.slot} · ${esc(r.term)}` : ''}</span>`; }
     if (x.kind === 'splice') return '<span class="tag splice">SPLICE</span>';
     if (x.kind === 'ground') return '<span class="tag ground">ŞASE</span>';
     if (bridgeOf(x.addr)) return '<span class="tag cross">GEÇİŞ</span>';
@@ -316,8 +316,10 @@ export function initTrace(ctx) {
       const slot = /^(\d{1,3})\/(30|85|86|87A?)$/i.exec(String(p));
       // in a relay module the pin reads RA1/30, its name "Röle RA1 · 30 ortak"
       const relMod = slot && boxKind(id) === 'relay' ? String(id).split('/').pop().toLocaleUpperCase('tr-TR') : '';
-      const pinLabel = relMod ? relMod + p : p;
-      const nameOf = (v) => (relMod ? String(v || '').replace(/^Röle (\d+)/, `Röle ${relMod}$1`) : v);
+      // in a fuse box the pin reads FA3a, its name "Sigorta FA3 · giriş (a)"
+      const fuseMod = !relMod && /^\d{1,3}[ab]$/i.test(String(p)) && boxKind(id) === 'fuse' ? String(id).split('/').pop().toLocaleUpperCase('tr-TR') : '';
+      const pinLabel = relMod ? relMod + p : fuseMod ? fuseMod + p : p;
+      const nameOf = (v) => (relMod ? String(v || '').replace(/^Röle (\d+)/, `Röle ${relMod}$1`) : fuseMod ? String(v || '').replace(/^Sigorta (\d+)/, `Sigorta ${fuseMod}$1`) : v);
       const slotCls = slot ? ` rslot${(Number(slot[1]) - 1) % 6}${/^30$/.test(slot[2]) ? ' rslot-first' : ''}` : '';
       const tr = `<tr data-pin="${esc(p)}" class="${sel ? 'sel' : ''}${used ? '' : ' unused'}${slotCls}"><td class="num"><b>${sel ? '▾' : '▸'} ${esc(pinLabel)}</b>${(() => { const g = pinGroup(e?.name); return g ? `<span class="pfDot pf-${g}" title="${esc(pinGroupLabel(g))}"></span>` : ''; })()}${(() => { const iss = used && pinIssue.get(addrKey(addr)); return iss ? ` <span class="pinDot ${esc(iss.severity)}" title="${esc([...new Set(iss.messages)].join('\n'))}"></span>` : ''; })()}</td>
         <td><input class="pinIn${pinGroup(e?.name) ? ' pf-' + pinGroup(e?.name) : ''}" data-pin="${esc(p)}" value="${esc(e?.source === 'box' ? '' : e?.name || '')}" placeholder="${e?.source === 'box' ? esc(nameOf(e.name)) + (used ? '' : ' · boş') : used ? 'pin adı / fonksiyon' : 'boş pin'}" title="${e?.source === 'library' ? 'Firma kütüphanesinden; değiştirirseniz sizin yazdığınız geçerli olur' : 'Yazın, sonra Enter’a basın ya da başka bir yere tıklayın'}"${e?.source === 'library' ? ' data-lib="1"' : ''}></td>
@@ -573,7 +575,7 @@ export function initTrace(ctx) {
     const max = slots.length ? Math.max(...slots) : 0;
     if (!max) return '';
     const userInfo = loadBoxInfo(), info = po.mergeBoxInfo(userInfo), key = (n) => `${id}/${n}`.toLocaleUpperCase('tr-TR');
-    // relays are named with their module (user's rule): RA1, RA2… in module RA
+    // relays and fuses are named with their box (user's rule): RA1, RA2… in module RA, FA1, FA3… in box FA
     const mod = String(id).split('/').pop().toLocaleUpperCase('tr-TR'), rl = (n) => `${mod}${n}`;
     let rows = '';
     if (k === 'fuse') {
@@ -581,7 +583,7 @@ export function initTrace(ctx) {
         const inf = info[key(n)] || {}, a = wiresAt(d, `${id}/${n}a`), b = wiresAt(d, `${id}/${n}b`);
         const sizes = b.map((w) => sizeOf(w.size)).filter((v) => v > 0), min = sizes.length ? Math.min(...sizes) : null, lim = maxFuse(min);
         const over = Number(inf.amp) > 0 && lim != null && Number(inf.amp) > lim;
-        rows += `<tr class="${a.length || b.length ? '' : 'unused'}"><td><b>F${n}</b></td>
+        rows += `<tr class="${a.length || b.length ? '' : 'unused'}"><td><b>${esc(rl(n))}</b></td>
           <td><input class="boxIn" data-key="${esc(key(n))}" data-f="device" value="${esc(userInfo[key(n)]?.device || '')}" placeholder="${esc(info[key(n)]?.device || 'bağlı cihaz')}"></td>
           <td><select class="boxIn" data-key="${esc(key(n))}" data-f="amp">${FUSE_AMPS.map((v) => `<option value="${v}" ${String(inf.amp || '') === v ? 'selected' : ''}>${v ? v + ' A' : '—'}</option>`).join('')}</select>
             ${over ? `<span class="pill bad" title="Çıkıştaki en ince kablo ${esc(String(min))} mm²; FLRY-B tablosuna göre bu kesite en fazla ${lim} A sigorta konur">kablo ince</span>` : ''}</td>
@@ -594,8 +596,8 @@ export function initTrace(ctx) {
         const over = Number(inf.amp) > 0 && lim != null && Number(inf.amp) > lim;
         const sw = (ws) => ws.map((w) => swatchHtml(w.color, d.colorLegend)).join('') || '<span class="muted">·</span>';
         const empty = !a.length && !b.length;
-        cards.push(`<button class="boxCard${empty ? ' empty' : ''}${over ? ' warn' : ''}" data-pinsel="${n}${a.length || !b.length ? 'a' : 'b'}" title="${esc(`F${n}${inf.device ? ' · ' + inf.device : ''}${over ? ` · ${inf.amp} A, çıkıştaki kablonun kesitine göre büyük` : ''}`)}">
-          <span class="bcRow">${sw(a)}</span><b>F${n}</b><span class="bcAmp">${inf.amp ? esc(inf.amp) + ' A' : '—'}</span><span class="bcDev">${esc(inf.device || '')}</span><span class="bcRow">${sw(b)}</span></button>`);
+        cards.push(`<button class="boxCard${empty ? ' empty' : ''}${over ? ' warn' : ''}" data-pinsel="${n}${a.length || !b.length ? 'a' : 'b'}" title="${esc(`${rl(n)}${inf.device ? ' · ' + inf.device : ''}${over ? ` · ${inf.amp} A, çıkıştaki kablonun kesitine göre büyük` : ''}`)}">
+          <span class="bcRow">${sw(a)}</span><b>${esc(rl(n))}</b><span class="bcAmp">${inf.amp ? esc(inf.amp) + ' A' : '—'}</span><span class="bcDev">${esc(inf.device || '')}</span><span class="bcRow">${sw(b)}</span></button>`);
       }
       const grid = `<div class="boxGrid">${cards.join('')}</div><div class="muted bcLegend">Üstte giriş (a), altta çıkış (b) kabloları · kesikli: boş yuva · turuncu: amper, kablonun kesitine göre büyük · tıklayınca pin izleme</div>`;
       return `<div class="boxPanel">${grid}<div class="muted">Sigorta kutusu: a giriş (besleme), b çıkış (yük). Cihaz ve amper bu tarayıcıda saklanır; amper, çıkıştaki en ince kabloya göre kontrol edilir.</div>

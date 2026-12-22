@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.10.1 (2026-12-22)
+- Sigortalar kutu harfiyle yazılıyor: FA1, FA3, FB1… (kartlar, tablonun No sütunu, pin listesi FA3a, Pin izleme etiketleri). Röle etiketleri de RA1 biçiminde.
+
 ## 1.10.0 (2026-12-21)
 - CAN: her hatta 120 Ω sonlandırma sayısı (tam 2 olmalı); hat geçiş konnektöründen diğer tesisata geçiyorsa açık olan diğer tesisatla birlikte sayılıyor, tek tesisatta bilgi olarak gösteriliyor.
 - CAN: CAN_HIGH ile CAN_LOW aynı hatta birleşmişse kısa devre hatası, bir cihazda yer değiştirmişse ters bağlantı hatası.
