@@ -8,7 +8,7 @@
 // opts.otherRows: rows of the other open harnesses. A bus often crosses a transition connector
 // (CABIN M-C/CN2/15 is MAIN C-M/CN2/15), so terminations are counted over the whole bus; issues only name
 // rows of this harness.
-import { parseAddress } from './checks.js?v=v1.10.2';
+import { parseAddress } from './checks.js?v=v1.10.3';
 
 const s = (v) => (v == null ? '' : String(v).trim());
 const ref = (r) => ({ tableId: r.tableId, rowIndex: r.rowIndex });
