@@ -119,6 +119,8 @@ export function libBoxDefaults() {
     if (!/\/[FR][A-H]\/\d+$/.test(k)) continue;
     const d = {};
     if (v.desc) d.device = v.desc;
+    const am = /\b(\d+(?:[.,]\d+)?)\s*A\b/.exec(v.note || '');   // "50 A" in the note: the fuse's rating
+    if (am && /\/F[A-H]\/\d+$/.test(k)) d.amp = am[1].replace(',', '.');
     if (/diyotsuz|without diode/i.test(v.note || '')) d.diode = 'no';
     else if (/diyotlu|with diode/i.test(v.note || '')) d.diode = 'yes';
     out[k] = d;
