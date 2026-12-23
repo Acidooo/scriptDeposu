@@ -1,24 +1,24 @@
 // Page logic: file loading, drawing preview, pin table, column mapping, checks, Excel export.
-import { sniff, ACCEPT } from './formats.js?v=v1.10.1';
-import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.10.1';
-import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.10.1';
-import * as conn from './ui-conn.js?v=v1.10.1';
-import { initDiff } from './ui-diff.js?v=v1.10.1';
-import { initTrace } from './ui-trace.js?v=v1.10.1';
-import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.10.1';
-import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.10.1';
-import { loadAmpTable } from './flryb.js?v=v1.10.1';
-import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.10.1';
-import { VERSION, RELEASED } from './version.js?v=v1.10.1';
-import { initBackup } from './ui-backup.js?v=v1.10.1';
-import * as po from './pinout.js?v=v1.10.1';
-import { isEn, setLang, translatePage } from './i18n.js?v=v1.10.1';
-import { rowKind, connIconHtml, isBridgeConn, parseAddress, connOrderGroup } from './connectors.js?v=v1.10.1';
-import { relayDrive } from './relaydrive.js?v=v1.10.1';
-import { canChecks } from './cancheck.js?v=v1.10.1';
-import { pinGroup } from './pinfn.js?v=v1.10.1';
-import { initLegends, drawLegendHtml } from './legend.js?v=v1.10.1';
-import { fold, foldKeepCase } from './fold.js?v=v1.10.1';
+import { sniff, ACCEPT } from './formats.js?v=v1.10.2';
+import { harnessSheets, buildXlsx, saveBytes, summaryRows } from './export.js?v=v1.10.2';
+import { makeScene, paint, normBox, textW, LOW_CONF } from './draw.js?v=v1.10.2';
+import * as conn from './ui-conn.js?v=v1.10.2';
+import { initDiff } from './ui-diff.js?v=v1.10.2';
+import { initTrace } from './ui-trace.js?v=v1.10.2';
+import { swatchHtml, legendFromTexts } from './wirecolor.js?v=v1.10.2';
+import { loadBoxInfo, isOptionConn } from './boxinfo.js?v=v1.10.2';
+import { loadAmpTable } from './flryb.js?v=v1.10.2';
+import { compareHarnesses, loadBridgeTable } from './interharness.js?v=v1.10.2';
+import { VERSION, RELEASED } from './version.js?v=v1.10.2';
+import { initBackup } from './ui-backup.js?v=v1.10.2';
+import * as po from './pinout.js?v=v1.10.2';
+import { isEn, setLang, translatePage } from './i18n.js?v=v1.10.2';
+import { rowKind, connIconHtml, isBridgeConn, parseAddress, connOrderGroup } from './connectors.js?v=v1.10.2';
+import { relayDrive } from './relaydrive.js?v=v1.10.2';
+import { canChecks } from './cancheck.js?v=v1.10.2';
+import { pinGroup } from './pinfn.js?v=v1.10.2';
+import { initLegends, drawLegendHtml } from './legend.js?v=v1.10.2';
+import { fold, foldKeepCase } from './fold.js?v=v1.10.2';
 { const v = document.getElementById('appVersion'); if (v) { v.textContent = VERSION; v.title = `Sürüm ${VERSION} · ${RELEASED}`; } document.title += ` (${VERSION})`; }
 
 const KEYS = ['from', 'to', 'color', 'size', 'type', 'code'];
@@ -34,9 +34,9 @@ const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
 // ---------- optional modules (owned by other parts of the project) ----------
 let parser = null, checks = null;
 const modulesReady = (async () => {
-  try { parser = await import('./parser-client.js?v=v1.10.1'); } // runs the reader in Web Workers (one per file)
-  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.10.1'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
-  try { checks = await import('./checks.js?v=v1.10.1'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
+  try { parser = await import('./parser-client.js?v=v1.10.2'); } // runs the reader in Web Workers (one per file)
+  catch (e) { console.info('parser-client.js yüklenemedi:', e.message); try { parser = await import('./parser.js?v=v1.10.2'); } catch (e2) { console.info('parser.js yüklenemedi:', e2.message); } }
+  try { checks = await import('./checks.js?v=v1.10.2'); } catch (e) { console.info('checks.js yüklenemedi:', e.message); }
   potRules = conn.loadRules(checks?.DEFAULT_COLOR_HINTS);
   exemptTypes = conn.loadExempt(checks?.DEFAULT_EXEMPT_TYPES);
 })();
@@ -332,7 +332,7 @@ async function openFiles(files) {
 // DWG/DXF go to the parser workers; PDF, Excel and CSV are turned into the same drawing shape here and
 // then run through the same table detection (parser.js analyzeDrawing).
 let localParserP = null;
-const localParser = () => (localParserP ||= import('./parser.js?v=v1.10.1'));
+const localParser = () => (localParserP ||= import('./parser.js?v=v1.10.2'));
 async function readByKind(info, buf, name, job) {
   const onProgress = (m) => { job.msg = m; renderJobs(); };
   if (info.kind === 'dwg' || info.kind === 'dxf') {
@@ -346,11 +346,11 @@ async function readByKind(info, buf, name, job) {
   const p = await localParser();
   let r;
   if (info.kind === 'pdf') {
-    const { readPdf } = await import('./pdf-reader.js?v=v1.10.1');
+    const { readPdf } = await import('./pdf-reader.js?v=v1.10.2');
     r = await readPdf(new Uint8Array(buf), { onProgress });
   } else {
     onProgress('Tablo okunuyor…');
-    const { readTableFile } = await import('./table-import.js?v=v1.10.1');
+    const { readTableFile } = await import('./table-import.js?v=v1.10.2');
     r = await readTableFile(new Uint8Array(buf), info.kind, name);
   }
   onProgress('Tablolar aranıyor…');
@@ -368,7 +368,7 @@ $('#clearCacheBtn').onclick = async () => {
   try { await parser?.clearCache?.(); setStatus('Önbellek temizlendi. Dosyalar bir sonraki açılışta yeniden okunacak.'); }
   catch (e) { setStatus('Önbellek temizlenemedi: ' + (e.message || e), true); }
 };
-$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.10.1'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
+$('#mockBtn').onclick = async () => { const { mockResult } = await import('./mock.js?v=v1.10.2'); addDoc('ornek-veri.dxf', mockResult(), 'Örnek veri yüklendi (gerçek bir çizim değil).'); setStatus('Örnek veri yüklendi (gerçek bir çizim değil).'); };
 
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragDepth++; document.body.classList.add('dragover'); } });
@@ -409,7 +409,7 @@ class Preview {
     this.worker = null;
     try {
       if (canvas.transferControlToOffscreen && typeof Worker !== 'undefined') {
-        const w = new Worker(new URL('./preview-worker.js?v=v1.10.1', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('./preview-worker.js?v=v1.10.2', import.meta.url), { type: 'module' });
         const off = canvas.transferControlToOffscreen();
         w.postMessage({ type: 'init', canvas: off }, [off]);
         w.onerror = (e) => console.error('Önizleme çalışanı hata verdi', e);
@@ -877,6 +877,41 @@ function linkAddrs(text, plain = false) {
   return out + esc(t.slice(last));
 }
 
+// A transition pin (CABIN "M-C/CN1/46") is the same pin as MAIN's "C-M/CN1/46": in the Hatalar table it gets a
+// row with where it goes on the other side, from the other open harness, through its splices to the ends.
+const TRANS_ADDR = /^([A-Z]{1,3})-([A-Z]{1,3})\/(.+)$/;
+const HARNESS_NAME = { M: 'MAIN', C: 'CABIN', CA: 'CABIN AYDINLATMA', CL: 'CL', SC: 'yan konsol' };
+function crossRow(d, addr) {
+  const m = TRANS_ADDR.exec(String(addr || ''));
+  if (!m) return '';
+  const mirror = `${m[2]}-${m[1]}/${m[3]}`, side = HARNESS_NAME[m[1]] || m[1];
+  const cell = (html) => `<tr class="iiCross"><td colspan="5"><span class="iiMuted">⇄ geçiş sonrası, ${esc(side)}:</span> ${html}</td></tr>`;
+  const others = docs.filter((o) => o !== d && o.rows?.length);
+  if (!others.length) return cell(`<span class="iiMuted">${esc(side)} tesisatı açık değil; açınca bu pinin nereye gittiği burada görünür.</span>`);
+  const S = (v) => String(v ?? '').trim();
+  for (const o of others) {
+    const adj = new Map();
+    for (const r of o.rows) { const a = S(r.from), b = S(r.to); if (!a || !b) continue; for (const [x, y] of [[a, b], [b, a]]) { if (!adj.has(x)) adj.set(x, []); adj.get(x).push([y, r]); } }
+    if (!adj.has(mirror)) continue;
+    const ends = [], seen = new Set([mirror]), st = [[mirror, null]];
+    while (st.length && ends.length < 8) {
+      const [x, first] = st.pop();
+      for (const [y, r] of adj.get(x) || []) {
+        if (seen.has(y)) continue; seen.add(y);
+        const w = first || r;
+        if (SPLICE_ADDR.test(y)) st.push([y, w]); else ends.push({ a: y, w, via: x === mirror ? '' : x });
+      }
+    }
+    const fnParts = (a) => { const f = pinFuncOfAddr(o, a) || ''; const k = f.indexOf(' · '); return k < 0 ? { type: f, fn: '' } : { type: f.slice(0, k), fn: f.slice(k + 3) }; };
+    const items = ends.map(({ a, w, via }) => {
+      const p = fnParts(a); let desc = ''; try { desc = descOfAddr(o, a) || ''; } catch {}
+      const what = p.fn || p.type;
+      return `<span class="iiEnd"><b>${esc(w.code || '—')}</b> <span class="iiMuted">${esc(w.color || '')} ${esc(w.size || '')}</span> → ${via ? `<span class="iiMuted">${esc(via)} ⊥</span> → ` : ''}<b>${esc(a)}</b>${desc ? ` <span class="iiMuted">${esc(desc)}</span>` : ''}${what ? ` <span class="iiFn"><i class="iiDot pfDot pf-${pinGroup(p.type || what)}"></i>${esc(what)}</span>` : ''}</span>`;
+    });
+    return cell(`<span class="iiMuted">${esc(o.fileName || '')} · ${esc(mirror)}</span><br>${items.join('<br>') || '<span class="iiMuted">geçişten sonra bağlı uç yok</span>'}`);
+  }
+  return cell(`<span class="iiMuted">${esc(mirror)} açık tesisatlarda kullanılmıyor (boş pin).</span>`);
+}
 // Hatalar: a row opens to a table of the addresses in it: wire, what the connector is (library), pin type
 // (controller pinout) and function (I/O list). The faulty pin comes first, tinted. A splice lists its other ends.
 const SPLICE_ADDR = /^[A-Z]{1,3}(?:-[A-Z]{1,3})?\/S\d+$/;
@@ -910,7 +945,7 @@ function issueTable(d, i) {
       task = [...others].slice(0, 5).map((o) => { const p = fnParts(o); const w = p.fn || p.type || descOf(o); return `<div><span class="iiMuted">ayrıca</span> ${addrLink(o)}${w ? ' ' + esc(w) : ''}</div>`; }).join('');
     }
     const w = wire ? `<b>${esc(wire.code || '—')}</b> <span class="iiMuted">${swatchHtml(wire.color, d.colorLegend)} ${esc(wire.color || '')} ${esc(wire.size || '')}</span>` : '—';
-    return `<tr class="${bad ? 'iiBad' : ''}"><td>${addrLink(addr)}</td><td>${w}</td><td>${esc(descOf(addr)) || '—'}</td><td>${type ? `<span class="pinFn iiType pf-${pinGroup(type)}">${esc(type)}</span>` : '—'}</td><td>${task || '—'}</td></tr>`;
+    return `<tr class="${bad ? 'iiBad' : ''}"><td>${addrLink(addr)}</td><td>${w}</td><td>${esc(descOf(addr)) || '—'}</td><td>${type ? `<span class="pinFn iiType pf-${pinGroup(type)}">${esc(type)}</span>` : '—'}</td><td>${task || '—'}</td></tr>` + crossRow(d, addr);
   }).join('');
   return `<table class="iiTable"><thead><tr><th>Adres</th><th>Kablo</th><th>Konnektör (kütüphane)</th><th>Pin tipi</th><th>Görev (I/O listesi)</th></tr></thead><tbody>${body}</tbody></table>`;
 }
@@ -1696,7 +1731,7 @@ function buildXlsxOffThread(doc) {
     extraSheets: [...(diffUI?.sheetsFor(doc) || []), ...(traceUI?.sheetsFor(doc) || [])],
   };
   try {
-    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.10.1', import.meta.url), { type: 'module' });
+    exportWorker ||= new Worker(new URL('./export-worker.js?v=v1.10.2', import.meta.url), { type: 'module' });
   } catch (e) { exportWorker = null; }
   if (!exportWorker) return Promise.resolve(buildXlsx(harnessSheets(localPayload(payload))));
   return new Promise((resolve, reject) => {

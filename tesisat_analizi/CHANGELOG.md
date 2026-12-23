@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.10.2 (2026-12-23)
+- Hatalar tablosu: geçiş konnektörü pininin (ör. M-C/CN1/46) altında "geçiş sonrası" satırı: diğer açık tesisattaki kablo, splice'lar üzerinden varış adresi, konnektör açıklaması ve görev. Diğer tesisat açık değilse ya da pin orada boşsa bu yazıyor.
+
 ## 1.10.1 (2026-12-22)
 - Sigortalar kutu harfiyle yazılıyor: FA1, FA3, FB1… (kartlar, tablonun No sütunu, pin listesi FA3a, Pin izleme etiketleri). Röle etiketleri de RA1 biçiminde.
 
