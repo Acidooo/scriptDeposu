@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.10.6 (2026-12-24)
+- Yatay kaydırma payı: çizimin her iki kenarından bir pin listesi tablosu genişliği kadar dışarı kaydırılabiliyor (tablo yoksa çizim genişliğinin dörtte biri).
+
 ## 1.10.5 (2026-12-24)
 - Çizim önizlemesi sağa ve sola daha serbest kaydırılıyor: çizimin kenarı görünümün ortasını epey geçebiliyor.
 
