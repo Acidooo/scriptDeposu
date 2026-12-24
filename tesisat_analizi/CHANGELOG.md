@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.10.5 (2026-12-24)
+- Çizim önizlemesi sağa ve sola daha serbest kaydırılıyor: çizimin kenarı görünümün ortasını epey geçebiliyor.
+
 ## 1.10.4 (2026-12-23)
 - Kütüphane (şifreli) güncellendi: ikinci motor ailesi için konnektör, röle, sigorta, splice ve kontrol ünitesi pin bilgileri.
 - Sigorta amperi kütüphane notundan okunuyor; kablo kesiti kontrolü bunu kullanıyor.
