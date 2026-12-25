@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.10.13 — 2026-12-25
+- Yeni geçiş eşleri: CABIN CA-C/CN6 ↔ KABİN AYDINLATMA C-CA/CN1 (21 pin), CABIN SC-C/CN7 ↔ yan konsol C-SC/CN1, KABİN AYDINLATMA CA/CN6 ↔ ÇALIŞMA LAMBASI CL/CN1.
+- Numarası farklı geçişler artık tahminle eşleştirilmiyor ("kalan tek eş" kaldırıldı); eşi tanımlı değilse "eşi bulunamadı" görünür.
+- Geçiş mesajlarında her çizimin kendi konnektör adı yazıyor.
+
 ## v1.10.12 — 2026-12-25
 - Geçiş eşleri: düz adlı bir konnektör başka bir tesisata geçiş olabilir. MAIN'deki M/CN19, BOM tesisatındaki M-BC/CN1 geçişinin karşılığı sayılıyor; pinler 1:1 eşleşiyor, "eşi bulunamadı" hatası kalkıyor, Hatalar ve Pin izleme geçişin öbür tarafını gösteriyor.
 - Yeni geçiş eşleri kütüphaneye "Konnektör; Geçiş adı" sütunlu bir sayfa ile eklenebiliyor.

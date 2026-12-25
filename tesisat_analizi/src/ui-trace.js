@@ -1,16 +1,16 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { fold } from './fold.js?v=v1.10.12';
-import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.10.12';
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.10.12';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.10.12';
-import * as po from './pinout.js?v=v1.10.12';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.10.12';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.10.12';
-import { readCells } from './table-import.js?v=v1.10.12';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.10.12';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.10.12';
+import { fold } from './fold.js?v=v1.10.13';
+import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.10.13';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.10.13';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.10.13';
+import * as po from './pinout.js?v=v1.10.13';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.10.13';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.10.13';
+import { readCells } from './table-import.js?v=v1.10.13';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.10.13';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.10.13';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };

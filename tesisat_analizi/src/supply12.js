@@ -4,7 +4,7 @@
 //  - one 12V line with both yellow and red wires
 //  - a fuse whose two sides are of different kinds (red feed, yellow load or the other way round)
 //  - a pin named T15 / kontak on a yellow line, or T30 / akü on a red line
-import { parseAddress } from './checks.js?v=v1.10.12';
+import { parseAddress } from './checks.js?v=v1.10.13';
 
 const s = (v) => (v == null ? '' : String(v).trim());
 const KIND = { bat: 'sarı (akü, T30)', ign: 'kırmızı (kontak, T15)' };

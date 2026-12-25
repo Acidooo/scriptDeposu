@@ -5,7 +5,7 @@
 // Pure module: no DOM, runs in Node for tests.
 const s = (v) => (v == null ? '' : String(v).trim());
 const up = (v) => s(v).replace(/\s+/g, '').toLocaleUpperCase('tr-TR');
-export const HARNESS_NAMES = { M: 'Main', C: 'Kabin', CA: 'Kabin aydınlatma', CL: 'Kabin lambaları', SC: 'Yan konsol', BC: 'Bom' };
+export const HARNESS_NAMES = { M: 'Main', C: 'Kabin', CA: 'Kabin aydınlatma', CL: 'Çalışma lambası', SC: 'Yan konsol', BC: 'Bom' };
 const BRIDGE_RE = /^([A-Z]{1,3})-([A-Z]{1,3})\/(CN\d+[A-Z]?)(?:[/-](.+))?$/;
 
 /** The harness a wire list belongs to: the most common plain prefix ("M" in "M/CN12/3"). */
@@ -22,12 +22,13 @@ export function harnessOf(rows) {
 /** "C-M/CN1/5" -> { far: 'C', near: 'M', conn: 'CN1', pin: '5' } or null */
 export function bridgeOf(addr) {
   const a = up(addr);
-  const m = BRIDGE_RE.exec(a);
-  if (m) return { far: m[1], near: m[2], conn: m[3], pin: m[4] || '' };
-  // a plain connector that is a transition under another name (MAIN M/CN19 = BOOM transition "BC-M/CN1")
-  const c = /^([A-Z]{1,3}\/[A-Z]*\d+[A-Z]?)(?:[/-](.+))?$/.exec(a);
+  // a connector that is a transition under another name (MAIN M/CN19 = BOOM transition "BC-M/CN1";
+  // CABIN CA-C/CN6 = lighting's C-CA/CN1); user-defined pairs only
+  const c = CONN_RE.exec(a);
   const al = c && ALIAS.get(c[1]);
-  return al ? { ...al, pin: c[2] || '', alias: c[1] } : null;
+  if (al) return { ...al, pin: c[2] || '', alias: c[1] };
+  const m = BRIDGE_RE.exec(a);
+  return m ? { far: m[1], near: m[2], conn: m[3], pin: m[4] || '' } : null;
 }
 /** Address of the same pin as written in the other harness's drawing. */
 export const mateAddress = (b) => {
@@ -36,14 +37,21 @@ export const mateAddress = (b) => {
 };
 // Transition aliases: plain connector -> the transition it is, as written from its own harness.
 // User's rule: MAIN's M/CN19 is the boom transition (BOOM drawing writes it M-BC/CN1). More come from the library.
-const DEFAULT_ALIASES = [{ conn: 'M/CN19', bridge: 'BC-M/CN1' }];
+const CONN_RE = /^([A-Z]{1,3}(?:-[A-Z]{1,3})?\/[A-Z]*\d+[A-Z]?)(?:[/-](.+))?$/;
+const DEFAULT_ALIASES = [
+  { conn: 'M/CN19', bridge: 'BC-M/CN1' },     // MAIN boom transition = BOOM M-BC/CN1
+  { conn: 'CA-C/CN6', bridge: 'CA-C/CN1' },   // CABIN CA-C/CN6 = CABIN LIGHTING C-CA/CN1 (21 pins)
+  { conn: 'SC-C/CN7', bridge: 'SC-C/CN1' },   // CABIN SC-C/CN7 = side console C-SC/CN1
+  { conn: 'CA/CN6', bridge: 'CL-CA/CN1' },    // CABIN LIGHTING CA/CN6 = WORKING LAMP CL/CN1
+  { conn: 'CL/CN1', bridge: 'CA-CL/CN1' },
+];
 let ALIAS = new Map(), REAL = new Map();
 /** list: [{ conn: 'M/CN19', bridge: 'BC-M/CN1' }] (library rows); the built-in ones always apply unless overridden */
 export function setBridgeAliases(list = []) {
   ALIAS = new Map(); REAL = new Map();
   for (const e of [...DEFAULT_ALIASES, ...(list || [])]) {
     const conn = up(e.conn), m = BRIDGE_RE.exec(up(e.bridge));
-    if (!/^[A-Z]{1,3}\/[A-Z]*\d+[A-Z]?$/.test(conn) || !m || m[4]) continue;
+    if (!/^[A-Z]{1,3}(?:-[A-Z]{1,3})?\/[A-Z]*\d+[A-Z]?$/.test(conn) || !m || m[4]) continue;
     for (const [k, v] of ALIAS) if (v.far === m[1] && v.near === m[2] && v.conn === m[3]) ALIAS.delete(k);   // a library row replaces the default for the same transition
     ALIAS.set(conn, { far: m[1], near: m[2], conn: m[3] });
   }
@@ -95,10 +103,9 @@ export function bridgeConnMap(nearRows, farRows, { table = [], nearCode = '', fa
     if (nearCode && up(t.a) === nearCode && up(t.b) === farCode) set(ac.conn, bc.conn, 'tablo');
     else if (nearCode && up(t.b) === nearCode && up(t.a) === farCode) set(bc.conn, ac.conn, 'tablo');
   }
-  // 2. same number on both sides, 3. the one connector left over on each side
+  // 2. same number on both sides. Different numbers are never guessed (user: transition pairs are theirs to
+  // define); they come from the alias list or the user's table, else the pin shows as "eşi bulunamadı".
   for (const c of A) if (B.has(c)) set(c, c, 'aynı numara');
-  const restA = [...A].filter((c) => !out.has(c)), restB = [...B].filter((c) => !used.has(c));
-  if (restA.length === 1 && restB.length === 1) set(restA[0], restB[0], 'kalan tek eş');
   return out;
 }
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
@@ -123,7 +130,8 @@ export function compareHarnesses(a, b) {
   for (const [ca, cb] of pairsList.sort((x, y) => natural(x[0] || x[1], y[0] || y[1]))) {
     const A = (ca && pa.get(ca)) || new Map(), B = (cb && pb.get(cb)) || new Map();
     const conn = ca || cb;
-    const aName = `${hb}-${ha}/${ca || cb}`, bName = `${ha}-${hb}/${cb || ca}`;
+    const real = (n) => REAL.get(n) || n;   // the name each drawing uses (CABIN "CA-C/CN6", not the paired "CA-C/CN1")
+    const aName = real(`${hb}-${ha}/${ca || cb}`), bName = real(`${ha}-${hb}/${cb || ca}`);
     res.pairs.push({ conn, aName, bName, aPins: A.size, bPins: B.size });
     if (ca && !cb) { push('error', 'bridge-open', `${aName}: karşı tesisatta (${b.name || hb}) eşi bulunamadı`, [...A.values()].flat().map((w) => w.row)); continue; }
     if (!A.size) continue; // nothing of this connector in harness a to point at
