@@ -2,6 +2,10 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.10.9 (2026-12-25)
+- T noktaları: kütüphanede şase dışı bir ad taşıyan T noktası artık şase sayılmıyor; adı K15 diyorsa kontak 12V sayılıyor. Adı olmayan ya da "Şase" diyenler eskisi gibi GND.
+- Sigorta voltajı karşı uca yalnız "12V" olarak geçiyor (kontak/akü türü geçmiyor); kırmızı ya da sarı kablo kontak veya akü hattında renk uyarısı vermiyor.
+
 ## 1.10.8 (2026-12-25)
 - 12V iki türe ayrıldı: sarı kablo sürekli akü 12V (T30), kırmızı kablo kontaktan sonra gelen 12V (T15). Twisted kablolardaki sarı (CAN_HIGH) bu kurala girmiyor.
 - Voltaj rozetleri "12V akü" (sarı) ve "12V kontak" (kırmızı) diye ayrı; lejant güncellendi.

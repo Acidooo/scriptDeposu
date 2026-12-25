@@ -36,8 +36,8 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
-import { boxPinRole } from './connectors.js?v=v1.10.8';
-import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.10.8';
+import { boxPinRole } from './connectors.js?v=v1.10.9';
+import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.10.9';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
@@ -102,6 +102,15 @@ const ADDR_RE = /^[A-Za-z0-9][A-Za-z0-9_.\-]*(\/[A-Za-z0-9_.\-]+)+$/;
 const SPLICE_RE = /^(S|SP|SPL|EK)\d+[A-Z]?$/i;
 const DASH_PIN_RE = /^((?:CN|X)[A-Z]{0,2}\d+[A-Z]?)-([A-Z0-9]{1,4})$/i;
 const TERMINAL_RE = /^(T|G|GND|KT)\d+[A-Z]?$/i;
+// A T point is chassis ground (user's rule) unless the library names it otherwise (user, 2026-12-25):
+// "Sigorta Besleme" is a supply, "K15" the switched 12V. names = { address: library description }.
+const GROUND_NAME_RE = /ŞASE|SASE|GND|GROUND|CHASSIS|TOPRAK|EKSİ|EKSI|\bKL\.?\s*31\b|\bT31\b/i;
+export function terminalRole(addr, names) {
+  const d = s(names && names[addr]);
+  if (!d || GROUND_NAME_RE.test(d)) return 'GND';
+  if (/\bK\s*15\b|\bKL\.?\s*15\b|\bT15\b|KONTAK/i.test(d)) return 'KONTAK';
+  return '';   // named, but not ground: no voltage from the name alone
+}
 const STD_SIZES = [0.13, 0.14, 0.22, 0.25, 0.34, 0.35, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 16, 25, 35, 50, 70, 95, 120];
 const COLOR_TOKENS = new Set(['W', 'B', 'R', 'Y', 'G', 'Bl', 'Br', 'Gr', 'O', 'P', 'V', 'S', 'L', 'Pk', 'Vi', 'Gy', 'Or',
   'Lg', 'Lb', 'Bk', 'Wh', 'Rd', 'Ye', 'Gn', 'Bu', 'Bn', 'Og', 'Tq', 'Sr', 'N']);
@@ -264,7 +273,7 @@ function colorHintMap(hints) {
   return m;
 }
 
-export function potentials(rows, potentialRules = [], { colorHints } = {}) {
+export function potentials(rows, potentialRules = [], { colorHints, terminalNames } = {}) {
   rows = usable(rows);
   const rules = compileRules(potentialRules);
   const hints = colorHintMap(colorHints);
@@ -281,7 +290,11 @@ export function potentials(rows, potentialRules = [], { colorHints } = {}) {
   for (const n of all) {
     for (const a of n.addresses) {
       for (const r of rules) if (r.field === 'address' && r.re.test(a)) add(n.id, r.pot, 'rule', `${a} (kural: ${r.pattern})`);
-      if (parseAddress(a).kind === 'terminal') add(n.id, 'GND', 'terminal', `${a} (şase terminali)`);
+      if (parseAddress(a).kind === 'terminal') {
+        const role = terminalRole(a, terminalNames);
+        if (role === 'GND') add(n.id, 'GND', 'terminal', `${a} (şase terminali)`);
+        else if (role) add(n.id, role, 'terminal', `${a} (${s(terminalNames[a])})`);
+      }
     }
   }
   for (const r of rows) {
@@ -316,7 +329,9 @@ export function potentials(rows, potentialRules = [], { colorHints } = {}) {
         const src = info.get(from).srcs.filter((q) => q.why !== 'color');
         const pots = [...new Set(src.map((q) => q.potential))];
         // a fuse carries a supply; ground on one side says nothing about the other
-        if (pots.length === 1 && pots[0] !== 'GND' && !info.get(to).srcs.length) { add(to, pots[0], 'fuse', `${k} sigortası üzerinden`); changed = true; }
+        // the voltage crosses the fuse, not its kind: a K15 load does not make the fuse's feed K15
+        const pass = pots[0] === 'KONTAK' || pots[0] === 'BAT+' ? '12V' : pots[0];
+        if (pots.length === 1 && pots[0] !== 'GND' && !info.get(to).srcs.length) { add(to, pass, 'fuse', `${k} sigortası üzerinden`); changed = true; }
       }
     }
     if (!changed) break;
@@ -334,7 +349,8 @@ export function potentials(rows, potentialRules = [], { colorHints } = {}) {
     }
     // wires whose colour says something else than the net's voltage (or, with no voltage, than each other)
     const colorMismatch = [];
-    if (pots.length === 1) for (const h of hinted) { if (h.expected !== pots[0]) colorMismatch.push({ rowRef: ref(h.row), color: h.color, expected: h.expected }); }
+    const same = (want, got) => want === got || (want === '12V' && (got === 'KONTAK' || got === 'BAT+'));   // a red or yellow wire on a KL15 / KL30 line is 12V
+    if (pots.length === 1) for (const h of hinted) { if (!same(h.expected, pots[0])) colorMismatch.push({ rowRef: ref(h.row), color: h.color, expected: h.expected }); }
     else if (!pots.length && colorPots.length > 1) for (const h of hinted) colorMismatch.push({ rowRef: ref(h.row), color: h.color, expected: h.expected });
     // which kind of 12V: from DIN names (KL30 / KL15), else from the wire colours (yellow / red)
     let supply = '';
@@ -419,6 +435,7 @@ export function runChecks(rows, options = {}) {
     if (rs.length === 1 && p.kind === 'splice') push('warn', 'splice-single', `${a} splice üzerinde yalnızca bir kablo var: ${label(rs[0])}`, rs);
   }
 
+  boxTerminalNames = options.terminalNames || null;
   boxChecks(rows, options.boxInfo || {}, push, options.ampTable);
 
   // duplicate wire codes: across different nets = error, inside one net = probably a signal name
@@ -748,10 +765,9 @@ export function boxSlot(addr) {
   const m = kind === 'fuse' ? /^(\d{1,3})([AB])$/.exec(rest) : /^(\d{1,3})\/(30|85|86|87A?)$/.exec(rest);
   return m ? { box: parts.slice(0, i + 1).join('/'), kind, slot: m[1], term: m[2] } : null;
 }
-const isNegative = (other, r) => {
-  const p = parseAddress(other);
-  return p.kind === 'terminal' || /^BL$/i.test(s(r.color));
-};
+let boxTerminalNames = null;
+const isGroundTerminal = (a) => parseAddress(a).kind === 'terminal' && terminalRole(a, boxTerminalNames) === 'GND';
+const isNegative = (other, r) => isGroundTerminal(other) || /^BL$/i.test(s(r.color));
 function boxChecks(rows, info, push, ampTable) {
   const info2 = {};
   for (const [k, v] of Object.entries(info || {})) info2[keyOf(k)] = v;
@@ -801,8 +817,8 @@ function boxChecks(rows, info, push, ampTable) {
       for (const e of rev ? [] : sl.ends.A || []) {
         const o = boxSlot(e.other);
         const p = parseAddress(e.other);
-        if ((o && o.kind === 'relay' && (o.term === '85' || o.term === '86')) || p.kind === 'terminal') {
-          push('info', 'fuse-direction', `${k}a (giriş) ucu ${e.other} noktasına gidiyor; ${p.kind === 'terminal' ? 'şase sigortanın girişine bağlanmaz' : 'röle bobini sigortasız beslemeden besleniyor olabilir, genelde b (çıkış) ucuna bağlanır'}`, [e.row]);
+        if ((o && o.kind === 'relay' && (o.term === '85' || o.term === '86')) || isGroundTerminal(e.other)) {
+          push('info', 'fuse-direction', `${k}a (giriş) ucu ${e.other} noktasına gidiyor; ${isGroundTerminal(e.other) ? 'şase sigortanın girişine bağlanmaz' : 'röle bobini sigortasız beslemeden besleniyor olabilir, genelde b (çıkış) ucuna bağlanır'}`, [e.row]);
         }
       }
     } else if (inf.diode === 'yes') {
