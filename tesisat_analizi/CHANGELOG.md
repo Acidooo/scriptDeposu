@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.10.11 — 2026-12-25
+- "Sütunları eşle" penceresi artık kaydırılabilir ve taşınabilir: gövde kayıyor (başlık, Vazgeç/Uygula sabit), pencere başlığından tutulup sürüklenebiliyor, arkadaki çizim açıkken de kaydırılıp yakınlaştırılabiliyor. Esc kapatıyor; başka çizime geçince kapanıyor.
+
 ## v1.10.10 — 2026-12-25
 - Pin işlevi kontrolü: "Besleme 12V / T30 / Kontak" adlı pinler artık "12V akü" ve "12V kontak" hatlarında yanlış uyarı vermiyor (12V türü ayrı kontrolde).
 
