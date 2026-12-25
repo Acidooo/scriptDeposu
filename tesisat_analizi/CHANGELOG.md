@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.10.7 (2026-12-25)
+- Çizimde ara: sonuçlar metne göre doğal sayı sırasında (F001, F002 … F010, F023); aynı metinler yan yana, sonra konum etiketine göre.
+
 ## 1.10.6 (2026-12-24)
 - Yatay kaydırma payı: çizimin her iki kenarından bir pin listesi tablosu genişliği kadar dışarı kaydırılabiliyor (tablo yoksa çizim genişliğinin dörtte biri).
 
