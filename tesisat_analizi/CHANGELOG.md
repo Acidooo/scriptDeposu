@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.10.10 — 2026-12-25
+- Pin işlevi kontrolü: "Besleme 12V / T30 / Kontak" adlı pinler artık "12V akü" ve "12V kontak" hatlarında yanlış uyarı vermiyor (12V türü ayrı kontrolde).
+
 ## 1.10.9 (2026-12-25)
 - T noktaları: kütüphanede şase dışı bir ad taşıyan T noktası artık şase sayılmıyor; adı K15 diyorsa kontak 12V sayılıyor. Adı olmayan ya da "Şase" diyenler eskisi gibi GND.
 - Sigorta voltajı karşı uca yalnız "12V" olarak geçiyor (kontak/akü türü geçmiyor); kırmızı ya da sarı kablo kontak veya akü hattında renk uyarısı vermiyor.
