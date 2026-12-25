@@ -429,15 +429,18 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
     if (ohm) { notes.push(`${ohm[1]}${ohm[2] ? ' ' + ohm[2].toUpperCase() : ' '}Ω direnç`); parts = parts.filter(p => !/OHM/i.test(p.pn)); }
     // chassis points are "Şase" (what the drawing wrote beside one stays as a note); splices are "Splice"
     // (a T point named for something else, "[FUSE K15]", "ROLE CIKIS", keeps its own description)
-    if (kind === 'ground' && (!description || /GROUND|ŞASE|SASE|\bGND\b|TOPRAK/i.test(description))) {
+    // user: a T point is chassis ground only when the drawing (or library) labels it so; any other T point
+    // ("SIGORTA K15", "ROLE GIRIS K15", or no label) is a supply/terminal point, not ground
+    let kindOut = kind;
+    if (kind === 'ground' && description && /GROUND|ŞASE|SASE|\bGND\b|TOPRAK/i.test(description)) {
       const n = description.replace(/^[\s(\[]+|[\s)\]]+$/g, '').trim();
       if (n && !/^(SASE|ŞASE|GND|GROUND|TOPRAK)$/i.test(n)) notes.push(n);
       description = KIND_DESC.ground;
-    }
+    } else if (kind === 'ground') kindOut = 'terminal';
     else if (kind === 'splice' && !description) description = KIND_DESC.splice;
     out[id] = {
-      id, short: a.short, prefix: a.prefix, kind,
-      net: netOf(description) || (kind === 'ground' ? 'GND' : ''),
+      id, short: a.short, prefix: a.prefix, kind: kindOut,
+      net: netOf(description) || (kindOut === 'ground' ? 'GND' : ''),
       description, ...(notes.length ? { note: notes.join(' · ') } : {}), parts, label: f ? f.label : '', x: f ? f.x : null, y: f ? f.y : null,
       source: f ? f.source : 'none', confidence: f ? f.confidence : 0,
       used: !!u, pins: u ? [...u.pins].sort(natural) : [], wires: u ? u.wires : 0,

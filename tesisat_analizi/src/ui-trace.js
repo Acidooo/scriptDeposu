@@ -1,16 +1,17 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { fold } from './fold.js?v=v1.10.14';
-import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.10.14';
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.10.14';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.10.14';
-import * as po from './pinout.js?v=v1.10.14';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.10.14';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.10.14';
-import { readCells } from './table-import.js?v=v1.10.14';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.10.14';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.10.14';
+import { fold } from './fold.js?v=v1.10.15';
+import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.10.15';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.10.15';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.10.15';
+import * as po from './pinout.js?v=v1.10.15';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.10.15';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.10.15';
+import { readCells } from './table-import.js?v=v1.10.15';
+import { terminalRole } from './checks.js?v=v1.10.15';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.10.15';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.10.15';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -175,8 +176,12 @@ export function initTrace(ctx) {
     const size = r.size ? esc(String(r.size)) + (mm && !/mm/i.test(String(r.size)) ? ' mm²' : '') : '';
     return `<span class="trW">${swatchHtml(r.color, d.colorLegend)}<b>${esc(r.color || '')}</b> ${size} ${r.type ? `<span class="muted">${esc(r.type)}</span>` : ''} ${r.code ? `#${esc(r.code)}` : ''} ${r.twistPair ? `<span class="pill tws">TWS-${esc(r.twistPair)}</span>` : r.twisted ? '<span class="pill tws">TWS</span>' : ''}</span>`;
   }
+  // a T point is chassis ground only when its name says so (user); other T points are supply points
+  function tName(d, addr) { return po.libConnInfo(addr)?.desc || d?.result?.connectors?.[addr]?.description || ''; }
+  function kindOf(d, x) { return x.kind === 'ground' && terminalRole(x.addr, { [x.addr]: tName(d, x.addr) }) !== 'GND' ? 'terminal' : x.kind; }
   // what a point is, with its description as visible text
   function nodeDesc(d, x) {
+    if (kindOf(d, x) === 'terminal') return tName(d, x.addr) || 'T noktası';
     if (x.kind === 'ground') return 'Şase';
     const v = x.kind === 'splice' ? describe(d, x.addr).description || '' : describe(d, x.conn || x.addr).description || '';
     return Object.values(KIND_DESC).includes(v) ? '' : v; // the node's own SPLICE / ŞASE tag already says it
@@ -186,15 +191,16 @@ export function initTrace(ctx) {
     if (bk === 'fuse') { const r = boxPinRole('fuse', x.pin || ''); const inf = loadBoxInfo()[`${x.conn}/${r?.slot || ''}`.toUpperCase()] || {}; return `<span class="tag fuse">SİGORTA${r ? ` ${esc(String(x.conn).split('/').pop().toLocaleUpperCase('tr-TR'))}${r.slot} ${r.side === 'A' || r.side === 'a' ? 'giriş' : 'çıkış'}` : ''}${inf.amp ? ` · ${esc(inf.amp)} A` : ''}${inf.device ? ` · ${esc(inf.device)}` : ''}</span>`; }
     if (bk === 'relay') { const r = boxPinRole('relay', x.pin || ''); return `<span class="tag relay">RÖLE${r ? ` ${esc(String(x.conn).split('/').pop().toLocaleUpperCase('tr-TR'))}${r.slot} · ${esc(r.term)}` : ''}</span>`; }
     if (x.kind === 'splice') return '<span class="tag splice">SPLICE</span>';
-    if (x.kind === 'ground') return '<span class="tag ground">ŞASE</span>';
+    if (x.kind === 'ground' && kindOf(d, x) === 'ground') return '<span class="tag ground">ŞASE</span>';
     if (bridgeOf(x.addr)) return '<span class="tag cross">GEÇİŞ</span>';
     return '';
   }
   function nodeHtml(d, x, { link = true } = {}) {
     const ds = nodeDesc(d, x), pn = pinName(d, x.addr);
-    const icon = x.kind === 'splice' ? '⊥' : x.kind === 'ground' ? '⏚' : bridgeOf(x.addr) ? '⇄' : '●';
+    const k = kindOf(d, x);
+    const icon = k === 'splice' ? '⊥' : k === 'ground' ? '⏚' : k === 'terminal' ? '◉' : bridgeOf(x.addr) ? '⇄' : '●';
     const addr = link ? `<button class="link tr-go" data-addr="${esc(x.addr)}">${esc(x.addr)}</button>` : `<b>${esc(x.addr)}</b>`;
-    return `<span class="trIco k-${esc(x.kind)}">${icon}</span> ${addr} ${nodeTag(d, x)}${ds && x.kind !== 'ground' ? ` <span class="trDesc">${esc(ds)}</span>` : ''}${pn && !nodeTag(d, x).includes('tag fuse') && !nodeTag(d, x).includes('tag relay') ? ` <span class="pinname pf-${pinGroup(pn)}">${esc(pn)}</span>` : ''}`;
+    return `<span class="trIco k-${esc(k)}">${icon}</span> ${addr} ${nodeTag(d, x)}${ds && k !== 'ground' ? ` <span class="trDesc">${esc(ds)}</span>` : ''}${pn && !nodeTag(d, x).includes('tag fuse') && !nodeTag(d, x).includes('tag relay') ? ` <span class="pinname pf-${pinGroup(pn)}">${esc(pn)}</span>` : ''}`;
   }
 
   function endpointText(d, res) {
@@ -203,7 +209,8 @@ export function initTrace(ctx) {
     if (!eps.length) return res.splices.length ? `<span class="muted">${esc(res.splices.map((x) => x.addr).join(', '))} (başka uç yok)</span>` : '<span class="muted">—</span>';
     const one = (x) => {
       const ds = nodeDesc(d, x);
-      return `<button class="link tr-go" data-addr="${esc(x.addr)}">${esc(x.addr)}</button>${ds && x.kind !== 'ground' ? ` <span class="trDesc">${esc(ds)}</span>` : x.kind === 'ground' ? ' <span class="tag ground">ŞASE</span>' : ''}`;
+      const k = kindOf(d, x);
+      return `<button class="link tr-go" data-addr="${esc(x.addr)}">${esc(x.addr)}</button>${ds && k !== 'ground' ? ` <span class="trDesc">${esc(ds)}</span>` : k === 'ground' ? ' <span class="tag ground">ŞASE</span>' : ''}`;
     };
     const via = res.splices.length ? ` <span class="muted">· ${esc(res.splices.map((x) => x.addr.replace(/^.*\//, '')).join(', '))} üzerinden</span>` : '';
     return one(eps[0]) + (eps.length > 1 ? ` <span class="muted">+${eps.length - 1}</span>` : '') + via;

@@ -36,8 +36,8 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
-import { boxPinRole } from './connectors.js?v=v1.10.14';
-import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.10.14';
+import { boxPinRole } from './connectors.js?v=v1.10.15';
+import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.10.15';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
@@ -105,10 +105,15 @@ const TERMINAL_RE = /^(T|G|GND|KT)\d+[A-Z]?$/i;
 // A T point is chassis ground (user's rule) unless the library names it otherwise (user, 2026-12-25):
 // "Sigorta Besleme" is a supply, "K15" the switched 12V. names = { address: library description }.
 const GROUND_NAME_RE = /ŞASE|SASE|GND|GROUND|CHASSIS|TOPRAK|EKSİ|EKSI|\bKL\.?\s*31\b|\bT31\b/i;
+// User's rule (2026-12-25): a T point is chassis ground only when its name/label says so ("ŞASE", "GND"…);
+// every other T point is a supply point (fuse feed, big 12V lines), its voltage read from its name or wire colours.
 export function terminalRole(addr, names) {
-  const d = s(names && names[addr]);
-  if (!d || GROUND_NAME_RE.test(d)) return 'GND';
+  if (names == null) return 'GND';   // caller has no label information at all (plain wire-list checks): old default
+  const d = s(names[addr]);
+  if (!d) return '';
+  if (GROUND_NAME_RE.test(d)) return 'GND';
   if (/\bK\s*15\b|\bKL\.?\s*15\b|\bT15\b|KONTAK/i.test(d)) return 'KONTAK';
+  if (/\bK\s*30\b|\bKL\.?\s*30\b|\bT30\b|AK[ÜU]\s*\+|AK[ÜU]\s*POZ|BAT(TERY)?\s*\+/i.test(d)) return 'BAT+';
   return '';   // named, but not ground: no voltage from the name alone
 }
 const STD_SIZES = [0.13, 0.14, 0.22, 0.25, 0.34, 0.35, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 16, 25, 35, 50, 70, 95, 120];
