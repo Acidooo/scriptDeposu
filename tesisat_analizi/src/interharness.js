@@ -5,7 +5,7 @@
 // Pure module: no DOM, runs in Node for tests.
 const s = (v) => (v == null ? '' : String(v).trim());
 const up = (v) => s(v).replace(/\s+/g, '').toLocaleUpperCase('tr-TR');
-export const HARNESS_NAMES = { M: 'Main', C: 'Kabin', CA: 'Kabin aydınlatma', CL: 'Kabin lambaları', SC: 'Yan konsol' };
+export const HARNESS_NAMES = { M: 'Main', C: 'Kabin', CA: 'Kabin aydınlatma', CL: 'Kabin lambaları', SC: 'Yan konsol', BC: 'Bom' };
 const BRIDGE_RE = /^([A-Z]{1,3})-([A-Z]{1,3})\/(CN\d+[A-Z]?)(?:[/-](.+))?$/;
 
 /** The harness a wire list belongs to: the most common plain prefix ("M" in "M/CN12/3"). */
@@ -21,11 +21,36 @@ export function harnessOf(rows) {
 }
 /** "C-M/CN1/5" -> { far: 'C', near: 'M', conn: 'CN1', pin: '5' } or null */
 export function bridgeOf(addr) {
-  const m = BRIDGE_RE.exec(up(addr));
-  return m ? { far: m[1], near: m[2], conn: m[3], pin: m[4] || '' } : null;
+  const a = up(addr);
+  const m = BRIDGE_RE.exec(a);
+  if (m) return { far: m[1], near: m[2], conn: m[3], pin: m[4] || '' };
+  // a plain connector that is a transition under another name (MAIN M/CN19 = BOOM transition "BC-M/CN1")
+  const c = /^([A-Z]{1,3}\/[A-Z]*\d+[A-Z]?)(?:[/-](.+))?$/.exec(a);
+  const al = c && ALIAS.get(c[1]);
+  return al ? { ...al, pin: c[2] || '', alias: c[1] } : null;
 }
 /** Address of the same pin as written in the other harness's drawing. */
-export const mateAddress = (b) => `${b.near}-${b.far}/${b.conn}${b.pin ? '/' + b.pin : ''}`;
+export const mateAddress = (b) => {
+  const name = `${b.near}-${b.far}/${b.conn}`, real = REAL.get(name);   // the other side may call it by a plain name
+  return `${real || name}${b.pin ? '/' + b.pin : ''}`;
+};
+// Transition aliases: plain connector -> the transition it is, as written from its own harness.
+// User's rule: MAIN's M/CN19 is the boom transition (BOOM drawing writes it M-BC/CN1). More come from the library.
+const DEFAULT_ALIASES = [{ conn: 'M/CN19', bridge: 'BC-M/CN1' }];
+let ALIAS = new Map(), REAL = new Map();
+/** list: [{ conn: 'M/CN19', bridge: 'BC-M/CN1' }] (library rows); the built-in ones always apply unless overridden */
+export function setBridgeAliases(list = []) {
+  ALIAS = new Map(); REAL = new Map();
+  for (const e of [...DEFAULT_ALIASES, ...(list || [])]) {
+    const conn = up(e.conn), m = BRIDGE_RE.exec(up(e.bridge));
+    if (!/^[A-Z]{1,3}\/[A-Z]*\d+[A-Z]?$/.test(conn) || !m || m[4]) continue;
+    for (const [k, v] of ALIAS) if (v.far === m[1] && v.near === m[2] && v.conn === m[3]) ALIAS.delete(k);   // a library row replaces the default for the same transition
+    ALIAS.set(conn, { far: m[1], near: m[2], conn: m[3] });
+  }
+  for (const [conn, v] of ALIAS) REAL.set(`${v.far}-${v.near}/${v.conn}`, conn);
+  return ALIAS.size;
+}
+setBridgeAliases();
 
 // pin -> [{ row, other }] for every bridge connector of one wire list that leads to harness `far`
 function bridgePins(rows, near, far) {

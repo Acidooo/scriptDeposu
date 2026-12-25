@@ -70,6 +70,17 @@ export function parseFamilyTable(cells) {
   if (fi < 0 || pi < 0) return [];
   return cells.slice(1).map((r) => ({ family: s(r[fi]).toLowerCase(), prefix: up(r[pi]) })).filter((e) => FAMILIES[e.family] && e.prefix);
 }
+/** Transition aliases from a sheet with the columns "Konnektör" and "Geçiş adı": a plain connector that is a
+ * transition under another name, e.g. M/CN19 ; BC-M/CN1 (MAIN's boom transition). Not family-bound. */
+export function parseAliasTable(cells) {
+  const up = (v) => s(v).toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ');
+  const h = (cells[0] || []).map(up);
+  const ci = h.findIndex((x) => /^(KONNEKT[ÖO]R|CONNECTOR)$/.test(x)), bi = h.findIndex((x) => /^(GE[ÇC][İI]Ş ADI|GE[ÇC][İI]Ş|TRANSITION)$/.test(x));
+  if (ci < 0 || bi < 0) return [];
+  return cells.slice(1).map((r) => ({ aliasConn: up(r[ci]).replace(/\s+/g, ''), aliasBridge: up(r[bi]).replace(/\s+/g, '') })).filter((e) => e.aliasConn && e.aliasBridge);
+}
+/** [{ conn, bridge }] from the library's alias rows */
+export function libBridgeAliases() { return (loadLibrary()?.entries || []).filter((e) => e.aliasConn).map((e) => ({ conn: e.aliasConn, bridge: e.aliasBridge })); }
 let activeFamily = 'deutz';
 /** family whose library rows the page uses now (the open file's) */
 export function setFamily(f) { if (FAMILIES[f] && f !== activeFamily) { activeFamily = f; if (lib) lib = viewOf(lib.base); } return activeFamily; }
@@ -80,7 +91,7 @@ function indexLib(entries, hash) {
   const fam = (f) => (fams[f] ||= { byConn: new Map(), byPn: new Map(), info: new Map(), rows: 0 });
   const prefixes = entries.filter((e) => e.family && e.prefix);
   for (const e of entries) {
-    if (e.family && e.prefix) continue;
+    if ((e.family && e.prefix) || e.aliasConn) continue;
     const F = fam(familyOfCode(e.code, prefixes) || 'deutz');
     F.rows++;
     if (e.desc != null || e.descEn != null || e.pins != null) {           // connector description row

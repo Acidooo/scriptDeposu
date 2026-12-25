@@ -2,6 +2,10 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.10.12 — 2026-12-25
+- Geçiş eşleri: düz adlı bir konnektör başka bir tesisata geçiş olabilir. MAIN'deki M/CN19, BOM tesisatındaki M-BC/CN1 geçişinin karşılığı sayılıyor; pinler 1:1 eşleşiyor, "eşi bulunamadı" hatası kalkıyor, Hatalar ve Pin izleme geçişin öbür tarafını gösteriyor.
+- Yeni geçiş eşleri kütüphaneye "Konnektör; Geçiş adı" sütunlu bir sayfa ile eklenebiliyor.
+
 ## v1.10.11 — 2026-12-25
 - "Sütunları eşle" penceresi artık kaydırılabilir ve taşınabilir: gövde kayıyor (başlık, Vazgeç/Uygula sabit), pencere başlığından tutulup sürüklenebiliyor, arkadaki çizim açıkken de kaydırılıp yakınlaştırılabiliyor. Esc kapatıyor; başka çizime geçince kapanıyor.
 
