@@ -18,6 +18,8 @@ const SEV_DOTS = [
 ];
 const POTS = [
   ['.pot-hi:not(.weak)', chip('<span class="pot pot-hi">12V</span>', 'besleme')],
+  ['.sup-bat', chip('<span class="pot pot-hi sup-bat">12V akü</span>', 'sarı kablo: sürekli akü 12V (T30)')],
+  ['.sup-ign', chip('<span class="pot pot-hi sup-ign">12V kontak</span>', 'kırmızı kablo: kontaktan sonra 12V (T15)')],
   ['.pot-gnd:not(.weak)', chip('<span class="pot pot-gnd">GND</span>', 'şase')],
   ['.pot-lo:not(.weak)', chip('<span class="pot pot-lo">5V</span>', 'düşük voltaj')],
   ['.pot-sw:not(.weak)', chip('<span class="pot pot-sw">K15</span>', 'anahtarlı')],

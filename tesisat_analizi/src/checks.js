@@ -36,8 +36,8 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
-import { boxPinRole } from './connectors.js?v=v1.10.7';
-import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.10.7';
+import { boxPinRole } from './connectors.js?v=v1.10.8';
+import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.10.8';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
@@ -53,6 +53,7 @@ export const RULES = {
   'can-color': 'CAN kablo rengi (CAN_HIGH sarı, CAN_LOW yeşil)',
   'can-twisted': 'CAN kablosu twisted değil',
   'can-short': 'CAN_HIGH ve CAN_LOW kısa devre',
+  'supply-kind': '12V türü: sarı akü (T30) / kırmızı kontak (T15)',
   'can-reversed': 'CAN_HIGH / CAN_LOW ters bağlantı',
   'can-termination': 'CAN hattında 120 Ω sonlandırma sayısı',
   'bridge-open': 'Ara konnektör pini karşı tesisatta boş',
@@ -242,7 +243,18 @@ export const DEFAULT_COLOR_HINTS = [
   { color: 'R', potential: '12V' }, { color: 'KIRMIZI', potential: '12V' }, { color: 'RED', potential: '12V' },
   { color: 'BL', potential: 'GND' }, { color: 'SIYAH', potential: 'GND' }, { color: 'BLACK', potential: 'GND' },
   { color: 'WR', potential: '5V' }, { color: 'RW', potential: '5V' },   // red-white = 5V (user's rule)
+  // yellow = 12V straight from the battery (T30), red = 12V after the ignition (T15) (user's rule, 2026-12-25);
+  // twisted wires are left out, since CAN_HIGH is yellow too
+  { color: 'Y', potential: '12V' }, { color: 'SARI', potential: '12V' }, { color: 'YELLOW', potential: '12V' },
 ];
+// which kind of 12V a wire colour points to: 'bat' (yellow, always on) or 'ign' (red, after the ignition)
+export function supplyOfColor(color) {
+  const c = trUpper(s(color)).replace(/\s+/g, '');
+  if (c === 'Y' || c === 'SARI' || c === 'YELLOW') return 'bat';
+  if (c === 'R' || c === 'KIRMIZI' || c === 'RED') return 'ign';
+  return '';
+}
+const TWIST_CODE_RE = /^(TWS?|TP|TWIST|BURGU)[\s\-_.]*\d/i;
 
 function colorHintMap(hints) {
   const m = new Map();
@@ -281,8 +293,9 @@ export function potentials(rows, potentialRules = [], { colorHints } = {}) {
     }
     const fromCode = potentialFromLabel(code);
     if (fromCode) add(id, fromCode, 'code', `kod ${code}`);
-    const hint = color && hints.get(trUpper(color).replace(/\s+/g, ''));
-    if (hint && id != null) wireHints.push({ id, row: r, color, expected: hint });
+    const twisted = !!r.twisted || TWIST_CODE_RE.test(code);
+    const hint = color && !(twisted && supplyOfColor(color) === 'bat') && hints.get(trUpper(color).replace(/\s+/g, ''));
+    if (hint && id != null) wireHints.push({ id, row: r, color, expected: hint, supply: twisted ? '' : supplyOfColor(color) });
   }
   // a fuse passes its supply on: side a and side b of one fuse ("C/FA/3a", "C/FA/3b") carry the same voltage
   const fuses = new Map();
@@ -323,7 +336,16 @@ export function potentials(rows, potentialRules = [], { colorHints } = {}) {
     const colorMismatch = [];
     if (pots.length === 1) for (const h of hinted) { if (h.expected !== pots[0]) colorMismatch.push({ rowRef: ref(h.row), color: h.color, expected: h.expected }); }
     else if (!pots.length && colorPots.length > 1) for (const h of hinted) colorMismatch.push({ rowRef: ref(h.row), color: h.color, expected: h.expected });
-    return { ...n, potential, weak, potentials: pots, sources: srcs, conflict: pots.length > 1, splices, colorMismatch };
+    // which kind of 12V: from DIN names (KL30 / KL15), else from the wire colours (yellow / red)
+    let supply = '';
+    if (potential === 'BAT+') supply = 'bat';
+    else if (potential === 'KONTAK') supply = 'ign';
+    else if (/^1[234](\.\d+)?V$/.test(potential || '')) {
+      const kinds = new Set(hinted.map((h) => h.supply).filter(Boolean));
+      supply = kinds.size === 2 ? 'mix' : [...kinds][0] || '';
+    }
+    return { ...n, potential, weak, potentials: pots, sources: srcs, conflict: pots.length > 1, splices, colorMismatch, supply,
+      supplyWires: hinted.filter((h) => h.supply).map((h) => ({ rowRef: ref(h.row), color: h.color, supply: h.supply })) };
   });
   return { nets: out, byAddress };
 }

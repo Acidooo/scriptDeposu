@@ -128,7 +128,8 @@
   .sevdot.error { background: var(--err); } .sevdot.warn { background: var(--warn); } .sevdot.info { background: #00a2ff; }
   table.grid tr.info td { background: #d6eeff; }
   .pot { display: inline-block; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 17px; border: 1px solid transparent; }
-  .pot-gnd { background: #000000; color: #fff; } .pot-hi { background: #ff0022; color: #fff; } .pot-lo { background: #ffc400; color: #000; }
+  .pot-gnd { background: #000000; color: #fff; } .pot-hi { background: #ff0022; color: #fff; }
+  .pot.pot-hi.sup-bat { background: #ffd400; color: #000; box-shadow: inset 3px 0 0 #ff0022; } .pot.pot-hi.sup-mix { background: linear-gradient(90deg, #ffd400 50%, #ff0022 50%); color: #000; } .pot-lo { background: #ffc400; color: #000; }
   .pot-sw { background: #b000ff; color: #fff; } .pot-other { background: #0057ff; color: #fff; }
   .pot.weak { background: #fff; border-style: dashed; }
   .pot-gnd.weak { color: #000000; border-color: #000000; } .pot-hi.weak { color: #ff0022; border-color: #ff0022; }
@@ -519,6 +520,6 @@
 </dialog>
 <datalist id="potList"><option value="12V"><option value="24V"><option value="5V"><option value="3.3V"><option value="GND"><option value="BAT+"><option value="KONTAK"></datalist>
 
-<script type="module" src="./src/ui.js?v=v1.10.7"></script>
+<script type="module" src="./src/ui.js?v=v1.10.8"></script>
 </body>
 </html>

@@ -7,8 +7,8 @@
 //   An output on a contact pin (30, 87, 87a) instead of the coil is an error.
 //   Two outputs on one coil end, or outputs on both coil ends, are warnings.
 // Plain ES module: works on any rows plus the result of checks.potentials(); runs in the browser and in Node.
-import { boxSlot } from './checks.js?v=v1.10.7';
-import { parseAddress, rowKind } from './connectors.js?v=v1.10.7';
+import { boxSlot } from './checks.js?v=v1.10.8';
+import { parseAddress, rowKind } from './connectors.js?v=v1.10.8';
 
 const s = (v) => (v == null ? '' : String(v).trim());
 const up = (v) => s(v).replace(/\s+/g, '').toLocaleUpperCase('tr-TR');

@@ -123,9 +123,11 @@ export function potentialIndex(pot, rows, rowKey) {
     const label = conflict ? n.potentials.join(' / ') : n.potential;
     if (!label) continue;
     const why = srcs[0]?.why || '';
-    info.set(n.id, { label, potential: n.potential, potentials: n.potentials || [], why, weak: !!n.weak, conflict, netId: n.id,
+    const sup = n.supply === 'bat' ? ' akü' : n.supply === 'ign' ? ' kontak' : n.supply === 'mix' ? ' akü/kontak' : '';
+    info.set(n.id, { label: conflict ? label : label + sup, potential: n.potential, potentials: n.potentials || [], why, weak: !!n.weak, conflict, netId: n.id, supply: n.supply || '',
       title: srcs.map((x) => `${x.potential}: ${x.detail} (${WHY_LABEL[x.why] || x.why})`).join('\n') +
-        (n.weak ? '\nSadece kablo rengine göre tahmin.' : '') + (conflict ? '\nAynı hatta iki farklı voltaj: kısa devre olabilir.' : '') });
+        (n.weak ? '\nSadece kablo rengine göre tahmin.' : '') + (conflict ? '\nAynı hatta iki farklı voltaj: kısa devre olabilir.' : '') +
+        (n.supply === 'bat' ? '\nSarı kablo: sürekli akü 12V (T30).' : n.supply === 'ign' ? '\nKırmızı kablo: kontaktan sonra gelen 12V (T15).' : n.supply === 'mix' ? '\nAynı hatta hem sarı (akü) hem kırmızı (kontak) kablo var.' : '') });
   }
   const netOf = (r) => pot.byAddress?.[s(r.from)] ?? pot.byAddress?.[s(r.to)];
   for (const r of rows || []) { const i = info.get(netOf(r)); if (i) byRow.set(rowKey(r), i); }
@@ -140,7 +142,8 @@ export function potClass(info) {
   const t = s(info.potential).toUpperCase();
   const base = t === 'GND' ? 'pot-gnd' : t === 'BAT+' || /^(12|13(\.\d+)?|14|24|28|48)V$/.test(t) ? 'pot-hi'
     : /^(1\.8|3\.3|5|10)V$/.test(t) ? 'pot-lo' : t === 'KONTAK' || t === 'MARS' ? 'pot-sw' : 'pot-other';
-  return `pot ${base}${info.weak ? ' weak' : ''}`;
+  const sup = info.supply === 'bat' ? ' sup-bat' : info.supply === 'ign' ? ' sup-ign' : info.supply === 'mix' ? ' sup-mix' : '';
+  return `pot ${base}${sup}${info.weak ? ' weak' : ''}`;
 }
 
 /** Short text for a cell: "12V", "GND ·T", "12V ·renk". */

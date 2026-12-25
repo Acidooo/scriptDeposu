@@ -2,10 +2,10 @@
 // finds wire list ("pin list") tables by their header words and returns rows.
 // Runs in the browser and in Node (ES module, no build step). See CONTRACT.md.
 
-import { findConnectors } from './connectors.js?v=v1.10.7';
+import { findConnectors } from './connectors.js?v=v1.10.8';
 
-import { codeRgb } from './aci.js?v=v1.10.7';
-const LIBREDWG_URL = new URL('../vendor/libredwg/dist/libredwg-web.js?v=v1.10.7', import.meta.url).href;
+import { codeRgb } from './aci.js?v=v1.10.8';
+const LIBREDWG_URL = new URL('../vendor/libredwg/dist/libredwg-web.js?v=v1.10.8', import.meta.url).href;
 
 // ---------------------------------------------------------------- public API
 

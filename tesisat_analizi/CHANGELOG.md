@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## 1.10.8 (2026-12-25)
+- 12V iki türe ayrıldı: sarı kablo sürekli akü 12V (T30), kırmızı kablo kontaktan sonra gelen 12V (T15). Twisted kablolardaki sarı (CAN_HIGH) bu kurala girmiyor.
+- Voltaj rozetleri "12V akü" (sarı) ve "12V kontak" (kırmızı) diye ayrı; lejant güncellendi.
+- Yeni uyarı: aynı 12V hatta hem sarı hem kırmızı kablo, iki ucu farklı türde olan sigorta, T15/kontak pini sarı hatta ya da T30/akü pini kırmızı hatta.
+
 ## 1.10.7 (2026-12-25)
 - Çizimde ara: sonuçlar metne göre doğal sayı sırasında (F001, F002 … F010, F023); aynı metinler yan yana, sonra konum etiketine göre.
 
