@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.10.14 — 2026-12-25
+- Kütüphane güncellendi: ikinci motor ailesinin MAIN sigortaları yeni numaralarıyla (FA/1–8) eşleşiyor; sigorta amperleri ve kesit kontrolü yeniden çalışıyor.
+
 ## v1.10.13 — 2026-12-25
 - Yeni geçiş eşleri: CABIN CA-C/CN6 ↔ KABİN AYDINLATMA C-CA/CN1 (21 pin), CABIN SC-C/CN7 ↔ yan konsol C-SC/CN1, KABİN AYDINLATMA CA/CN6 ↔ ÇALIŞMA LAMBASI CL/CN1.
 - Numarası farklı geçişler artık tahminle eşleştirilmiyor ("kalan tek eş" kaldırıldı); eşi tanımlı değilse "eşi bulunamadı" görünür.
