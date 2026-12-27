@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.10.16 — 2026-12-27
+- Kütüphane güncellendi: ikinci motor ailesinin MAIN'inde bir T noktasının adı düzeltildi (alternatör çıkışı, şase değil).
+
 ## v1.10.15 — 2026-12-25
 - T noktası kuralı: bir T noktası yalnız adında ya da çizimdeki etiketinde "şase" (ŞASE, GND, ground) yazıyorsa şase sayılıyor. "SIGORTA K15", "ROLE GIRIS K15" gibi etiketli ya da etiketsiz T noktaları besleme noktası; voltajları adlarından (K15 → kontak, K30 → akü) ya da kablo renginden okunuyor.
 - Etiket kaynağı: önce kütüphane adı, yoksa çizimde T noktasının yanındaki yazı.
