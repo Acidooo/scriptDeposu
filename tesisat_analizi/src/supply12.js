@@ -1,10 +1,11 @@
 // Two kinds of 12V (user's rule, 2026-12-25): yellow wires carry the battery's 12V all the time (T30),
 // red wires the 12V that comes after the ignition / accessory position (T15). Twisted wires are left out,
-// because CAN_HIGH is yellow too. These are hints, so the checks only warn.
+// because CAN_HIGH is yellow too. Cables of 6 mm² and above are only red or black, so their red says plus, not which 12V
+// (user's rule, 2026-12-27; checks.js leaves them out of supplyWires). These are hints, so the checks only warn.
 //  - one 12V line with both yellow and red wires
 //  - a fuse whose two sides are of different kinds (red feed, yellow load or the other way round)
 //  - a pin named T15 / kontak on a yellow line, or T30 / akü on a red line
-import { parseAddress } from './checks.js?v=v1.10.16';
+import { parseAddress } from './checks.js?v=v1.11.0';
 
 const s = (v) => (v == null ? '' : String(v).trim());
 const KIND = { bat: 'sarı (akü, T30)', ign: 'kırmızı (kontak, T15)' };

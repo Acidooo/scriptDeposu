@@ -36,8 +36,8 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
-import { boxPinRole } from './connectors.js?v=v1.10.16';
-import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.10.16';
+import { boxPinRole } from './connectors.js?v=v1.11.0';
+import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.11.0';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
@@ -54,6 +54,8 @@ export const RULES = {
   'can-twisted': 'CAN kablosu twisted değil',
   'can-short': 'CAN_HIGH ve CAN_LOW kısa devre',
   'supply-kind': '12V türü: sarı akü (T30) / kırmızı kontak (T15)',
+  'thick-cable': '6 mm² ve üstü kablo: ANV, kırmızı / siyah (bilgi)',
+  'relay-sides': 'Kontak rölesinin akü ve kontak tarafı birleşiyor',
   'can-reversed': 'CAN_HIGH / CAN_LOW ters bağlantı',
   'can-termination': 'CAN hattında 120 Ω sonlandırma sayısı',
   'bridge-open': 'Ara konnektör pini karşı tesisatta boş',
@@ -268,6 +270,14 @@ export function supplyOfColor(color) {
   if (c === 'R' || c === 'KIRMIZI' || c === 'RED') return 'ign';
   return '';
 }
+// User's rule (2026-12-27): cables of 6 mm² and above are ANV and only red or black. Red there is just the plus line and
+// does not say battery or ignition; black is ground. Below 6 mm², or when the size cannot be read, the colour rules above hold.
+export const THICK_FROM = 6;
+export const isThick = (size) => parseSize(size) >= THICK_FROM;
+const thickColor = (color) => {
+  const c = trUpper(s(color)).replace(/\s+/g, '');
+  return /^(R|KIRMIZI|RED)$/.test(c) ? 'red' : /^(BL|SIYAH|BLACK)$/.test(c) ? 'black' : '';
+};
 const TWIST_CODE_RE = /^(TWS?|TP|TWIST|BURGU)[\s\-_.]*\d/i;
 
 function colorHintMap(hints) {
@@ -313,7 +323,9 @@ export function potentials(rows, potentialRules = [], { colorHints, terminalName
     if (fromCode) add(id, fromCode, 'code', `kod ${code}`);
     const twisted = !!r.twisted || TWIST_CODE_RE.test(code);
     const hint = color && !(twisted && supplyOfColor(color) === 'bat') && hints.get(trUpper(color).replace(/\s+/g, ''));
-    if (hint && id != null) wireHints.push({ id, row: r, color, expected: hint, supply: twisted ? '' : supplyOfColor(color) });
+    const thick = isThick(r.size);
+    if (thick && !thickColor(color) && !supplyOfColor(color)) continue;   // a colour thick cables do not have says nothing; yellow is still plus
+    if (hint && id != null) wireHints.push({ id, row: r, color, expected: hint, supply: twisted || thick ? '' : supplyOfColor(color), thick });
   }
   // a fuse passes its supply on: side a and side b of one fuse ("C/FA/3a", "C/FA/3b") carry the same voltage
   const fuses = new Map();
@@ -350,7 +362,7 @@ export function potentials(rows, potentialRules = [], { colorHints, terminalName
     const colorPots = [...new Set(hinted.map((h) => h.expected))];
     if (!pots.length && colorPots.length === 1) {          // colour alone: a weak guess
       potential = colorPots[0]; weak = true;
-      srcs.push({ potential, why: 'color', detail: `renk ${[...new Set(hinted.map((h) => h.color))].join('/')}` });
+      srcs.push({ potential, why: 'color', detail: `renk ${[...new Set(hinted.map((h) => h.color))].join('/')}${potential !== 'GND' && hinted.every((h) => h.thick) ? `, ${THICK_FROM} mm² ve üstü: artı hat, akü mü kontak mı renginden belli değil` : ''}` });
     }
     // wires whose colour says something else than the net's voltage (or, with no voltage, than each other)
     const colorMismatch = [];
@@ -563,6 +575,17 @@ export function runChecks(rows, options = {}) {
       const head = n.potentials.length === 1 ? `Hat ${n.potentials[0]}` : 'Hatta farklı renkler';
       push('warn', 'potential-color', `${head}, renge göre beklenen voltajla uyuşmuyor: ${[...new Set(mm)].join(', ')} (${rowsMm.map(label).slice(0, 3).join(', ')}${rowsMm.length > 3 ? '…' : ''})`, rowsMm);
     }
+  }
+  // 6 mm² and above: ANV cable, red or black (user's rule). One note for the whole harness.
+  {
+    const thick = rows.filter((r) => isThick(r.size) && !isShield(r));
+    const col = thick.filter((r) => s(r.color) && !NA.has(s(r.color).toUpperCase()) && !thickColor(r.color));
+    const typ = thick.filter((r) => /^FLRY/i.test(s(r.type)));
+    const list = (rs, f) => `${rs.slice(0, 6).map((r) => `${s(r.from) || '?'} → ${s(r.to) || '?'} ${s(r[f])}`).join(', ')}${rs.length > 6 ? '…' : ''}`;
+    const parts = [];
+    if (col.length) parts.push(`${col.length} kabloda başka renk (${list(col, 'color')})`);
+    if (typ.length) parts.push(`${typ.length} kabloda FLRY tipi (${list(typ, 'type')})`);
+    if (parts.length) push('info', 'thick-cable', `${THICK_FROM} mm² ve üstü ANV, kırmızı/siyah olmalı: ${parts.join('; ')}`, thick.filter((r) => col.includes(r) || typ.includes(r)));
   }
   if (options.info) {
     const unknown = new Map();

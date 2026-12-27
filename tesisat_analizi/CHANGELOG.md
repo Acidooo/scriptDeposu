@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.11.0 — 2026-12-27
+- 6 mm² ve üstü kablolarda renk kuralı: bu kablolar ANV tipi ve yalnız kırmızı ya da siyah. Kırmızı artı hat demek, akü mü kontak mı olduğu renginden çıkarılmıyor; siyah şase. Sarı akü / kırmızı kontak kuralı 6 mm² altında ve kesiti okunamayan kablolarda sürüyor.
+- 6 mm² ve üstünde başka renk ya da FLRY tipi varsa her tesisat için tek satır bilgi notu.
+- Yeni hata: kontak rölesinin iki tarafı (M/T103 ile M/T104) aynı hatta birleşirse birleştiren yol gösteriliyor. Kablo, splice, kapalı sigorta ve açık olan diğer tesisatlara geçişler izleniyor; röle kontakları açık sayılıyor.
+
 ## v1.10.16 — 2026-12-27
 - Kütüphane güncellendi: ikinci motor ailesinin MAIN'inde bir T noktasının adı düzeltildi (alternatör çıkışı, şase değil).
 
