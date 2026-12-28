@@ -36,8 +36,8 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
-import { boxPinRole } from './connectors.js?v=v1.11.5';
-import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.11.5';
+import { boxPinRole } from './connectors.js?v=v1.11.6';
+import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.11.6';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
@@ -293,6 +293,7 @@ export function potentials(rows, potentialRules = [], { colorHints, terminalName
   const rules = compileRules(potentialRules);
   const hints = colorHintMap(colorHints);
   const wireHints = [];
+  const canNets = new Set();   // nets with a yellow twisted wire: that line is CAN_HIGH, so a yellow wire on it without a TWS code is not battery
   const all = nets(rows);
   const byAddress = {};
   for (const n of all) for (const a of n.addresses) byAddress[a] = n.id;
@@ -323,6 +324,7 @@ export function potentials(rows, potentialRules = [], { colorHints, terminalName
     if (fromCode) add(id, fromCode, 'code', `kod ${code}`);
     const twisted = !!r.twisted || TWIST_CODE_RE.test(code);
     const hint = color && !(twisted && supplyOfColor(color) === 'bat') && hints.get(trUpper(color).replace(/\s+/g, ''));
+    if (twisted && supplyOfColor(color) === 'bat' && id != null) canNets.add(id);
     const thick = isThick(r.size);
     if (thick && !thickColor(color) && !supplyOfColor(color)) continue;   // a colour thick cables do not have says nothing; yellow is still plus
     if (hint && id != null) wireHints.push({ id, row: r, color, expected: hint, supply: twisted || thick ? '' : supplyOfColor(color), thick });
@@ -357,7 +359,7 @@ export function potentials(rows, potentialRules = [], { colorHints, terminalName
     const srcs = info.get(n.id).srcs;
     const pots = [...new Set(srcs.map((x) => x.potential))].sort(natural);
     const splices = n.addresses.filter((a) => parseAddress(a).kind === 'splice');
-    const hinted = wireHints.filter((h) => h.id === n.id);
+    const hinted = wireHints.filter((h) => h.id === n.id && !(canNets.has(n.id) && supplyOfColor(h.color) === 'bat'));
     let potential = pots.length === 1 ? pots[0] : null, weak = false;
     const colorPots = [...new Set(hinted.map((h) => h.expected))];
     if (!pots.length && colorPots.length === 1) {          // colour alone: a weak guess

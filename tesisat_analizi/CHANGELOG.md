@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.11.6 — 2026-12-28
+- Düzeltme: CAN_HIGH hattında TWS kodu yazılmamış sarı kablo artık "12V akü" sayılmıyor; aynı hatta twisted sarı kablo varsa hat CAN kabul ediliyor.
+- Pin izlemede twisted çift adı bir kez yazılıyor (TWS-3).
+- Kütüphane: yan konsol start/stop pinleri (kontak, aksesuar, marş çıkışı).
+
 ## v1.11.5 — 2026-12-28
 - Düzeltme: kontak rölesi kontrolü (M/T103 ile M/T104) ikinci motor ailesinde yalnız MAIN ve CABIN'e bakıyordu; artık yan konsol, kabin aydınlatma, çalışma lambası ve bom tesisatları da izleniyor. Farklı motor ailesinin MAIN ve CABIN'i birbirine bağlanmıyor.
 
