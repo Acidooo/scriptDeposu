@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.11.3 — 2026-12-28
+- Kütüphane güncellendi: yan konsol konnektör adları eklendi (kabin geçişi, start/stop, ataşman joystick).
+
 ## v1.11.2 — 2026-12-28
 - Röle pinleri de çizimdeki adres biçimiyle: RA1/30 yerine RA/1/30, adı "Röle RA/1 · 30 ortak (COM)", kartlarda RA/1.
 
