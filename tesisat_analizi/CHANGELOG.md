@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.11.5 — 2026-12-28
+- Düzeltme: kontak rölesi kontrolü (M/T103 ile M/T104) ikinci motor ailesinde yalnız MAIN ve CABIN'e bakıyordu; artık yan konsol, kabin aydınlatma, çalışma lambası ve bom tesisatları da izleniyor. Farklı motor ailesinin MAIN ve CABIN'i birbirine bağlanmıyor.
+
 ## v1.11.4 — 2026-12-28
 - Kütüphane güncellendi: yan konsol start/stop konnektöründe marş sinyal çıkışı pini.
 

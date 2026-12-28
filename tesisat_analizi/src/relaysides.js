@@ -3,9 +3,9 @@
 // open, and transitions to other open harnesses go pin to pin. A join is an error that names the whole way.
 // Which T points: the ones the library or the drawing names relay input / relay output, plus M/T103 and M/T104
 // unless their names say they are something else. No DOM, no storage.
-import { parseAddress } from './checks.js?v=v1.11.4';
-import { addrKey } from './trace.js?v=v1.11.4';
-import { bridgeOf, bridgeConnMap, harnessOf, harnessCode } from './interharness.js?v=v1.11.4';
+import { parseAddress } from './checks.js?v=v1.11.5';
+import { addrKey } from './trace.js?v=v1.11.5';
+import { bridgeOf, bridgeConnMap, harnessOf, harnessCode } from './interharness.js?v=v1.11.5';
 
 const s = (v) => (v == null ? '' : String(v).trim());
 const plain = (v) => s(v).toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ö/g, 'O').replace(/Ü/g, 'U');
@@ -77,18 +77,21 @@ function shortest(g, from, to) {
   return steps;
 }
 
-// one drawing per harness at a time: two revisions of CABIN are never on the way together
+// one drawing per harness at a time: two revisions of CABIN are never on the way together. MAIN and CABIN are made per
+// engine family, so a Deutz one never joins a Yanmar one; the other harnesses are shared by both families.
+const PER_FAMILY = new Set(['M', 'C']);
+const fits = (c, o) => !PER_FAMILY.has(harnessOf(o.rows)) || c.every((x) => !PER_FAMILY.has(harnessOf(x.rows)) || (x.family || '') === (o.family || ''));
 function combos(cur, others, max = 12) {
   const groups = new Map(), own = harnessOf(cur.rows);
   for (const o of others) { const h = harnessOf(o.rows); if (h && h !== own) groups.set(h, [...(groups.get(h) || []), o]); }
   let out = [[cur]];
-  for (const list of groups.values()) out = out.flatMap((c) => list.map((o) => [...c, o])).slice(0, max);
+  for (const list of groups.values()) out = out.flatMap((c) => { const ok = list.filter((o) => fits(c, o)); return ok.length ? ok.map((o) => [...c, o]) : [c]; }).slice(0, max);
   return out;
 }
 
 /**
- * cur, others: { rows, name, names } (names = { T point: its name or '' }); others are the other open harnesses of the
- * same engine family. Returns issues for cur: joins whose way uses at least one of its wires.
+ * cur, others: { rows, name, names, family } (names = { T point: its name or '' }); others are the other open harnesses.
+ * Returns issues for cur: joins whose way uses at least one of its wires.
  */
 export function relaySideIssues(cur, others = [], { table = [] } = {}) {
   const issues = [], seen = new Set();
