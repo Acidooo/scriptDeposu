@@ -2,6 +2,12 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.11.8 — 2026-12-28
+- Çizimden okunan konnektör adları düzeltildi: iş notları ("NOT: …", "KONNEKTORU DEGISTI", "KABLO GIRIS TARAFI"), renk kodları ve başka parçanın etiketi artık ad sayılmıyor.
+- Türkçe ve İngilizce iki satır yazılan adların Türkçesi de okunuyor; önceden etiket altta olunca yalnız İngilizcesi alınıyordu.
+- Adı ne kütüphanede ne çizimde olan konnektör listelerde "ad yok" diye görünüyor.
+- Kütüphane: ikinci motor ailesinin konnektör adları ile yan konsol, kabin aydınlatma, çalışma lambası ve bom adları eklendi.
+
 ## v1.11.7 — 2026-12-28
 - Bir geçişin birden fazla adı olabiliyor: CA/CN6 ile CL-CA/CN6 ve CL/CN1 ile CA-CL/CN1 aynı geçiş sayılıyor. Mesajlarda çizimin kendi kullandığı ad yazıyor.
 - "Akü tarafı" yazan T noktaları K15 röle devresinde olsa da "12V akü" gösteriliyor.

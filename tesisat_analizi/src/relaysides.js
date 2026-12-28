@@ -3,9 +3,9 @@
 // open, and transitions to other open harnesses go pin to pin. A join is an error that names the whole way.
 // Which T points: the ones the library or the drawing names relay input / relay output, plus M/T103 and M/T104
 // unless their names say they are something else. No DOM, no storage.
-import { parseAddress } from './checks.js?v=v1.11.7';
-import { addrKey } from './trace.js?v=v1.11.7';
-import { bridgeOf, bridgeConnMap, harnessOf, harnessCode } from './interharness.js?v=v1.11.7';
+import { parseAddress } from './checks.js?v=v1.11.8';
+import { addrKey } from './trace.js?v=v1.11.8';
+import { bridgeOf, bridgeConnMap, harnessOf, harnessCode } from './interharness.js?v=v1.11.8';
 
 const s = (v) => (v == null ? '' : String(v).trim());
 const plain = (v) => s(v).toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ö/g, 'O').replace(/Ü/g, 'U');

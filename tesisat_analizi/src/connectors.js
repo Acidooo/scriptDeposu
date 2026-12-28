@@ -363,7 +363,8 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
   const claimed = new Map(); // text -> {label, d}
   const nearbyFor = new Map();
   for (const l of labels) {
-    if (l.rest && isDescription(l.rest)) continue;
+    // "CN3 KONNEKTORU KABLO GIRIS KISMI": a remark that names the connector, so the texts around it are not its name
+    if (l.rest && (isDescription(l.rest) || (l.rest.length >= 8 && /[A-Z]{4}/.test(l.rest) && !isPartText(l.rest)))) continue;
     const cands = nearbyTexts(l.t, free, labelTexts);
     nearbyFor.set(l, cands);
     for (const c of cands) {
@@ -379,9 +380,9 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
     const cands = (nearbyFor.get(l) || []).filter(c => claimed.get(c.t).l === l);
     if (cands.length) {
       const best = cands[0];
-      const lines = stackBelow(best.t, free, labelTexts, claimed, l);
+      const lines = captionLines(best.t, free, labelTexts, claimed, l);
       const conf = Math.max(0.4, 0.8 - 0.05 * (best.d / l.t.h));
-      offer({ label: l.label, prefix: l.prefix, short: l.short, description: lines.map(x => cleanDesc(x.text).replace(/\n/g, ' ').trim()).filter(Boolean).join(' '), parts: l.parts, x: r3(l.t.cx), y: r3(l.t.cy), source: 'nearby', confidence: conf });
+      offer({ label: l.label, prefix: l.prefix, short: l.short, description: joinCaption(lines.map(x => cleanDesc(x.text).replace(/\n/g, ' ').trim()).filter(Boolean)), parts: l.parts, x: r3(l.t.cx), y: r3(l.t.cy), source: 'nearby', confidence: conf });
     } else {
       offer({ label: l.label, prefix: l.prefix, short: l.short, description: '', parts: l.parts, x: r3(l.t.cx), y: r3(l.t.cy), source: 'label', confidence: 0.3 });
     }
@@ -433,8 +434,8 @@ export function findConnectors(texts, tables, inserts, warnings = []) {
     // ("SIGORTA K15", "ROLE GIRIS K15", or no label) is a supply/terminal point, not ground
     let kindOut = kind;
     if (kind === 'ground' && description && /GROUND|ŞASE|SASE|\bGND\b|TOPRAK/i.test(description)) {
-      const n = description.replace(/^[\s(\[]+|[\s)\]]+$/g, '').trim();
-      if (n && !/^(SASE|ŞASE|GND|GROUND|TOPRAK)$/i.test(n)) notes.push(n);
+      const n = /^\s*[(\[][^)\]]*[)\]]?\s*$/.test(description) ? description.replace(/[()[\]]/g, '').trim() : description.trim();
+      if (n.replace(/SASE|ŞASE|GND|GROUND|TOPRAK/gi, '').replace(/[^\p{L}\d]/gu, '')) notes.push(n);
       description = KIND_DESC.ground;
     } else if (kind === 'ground') kindOut = 'terminal';
     else if (kind === 'splice' && !description) description = KIND_DESC.splice;
@@ -528,6 +529,17 @@ function isDescription(s) {
   }
   return v;
 }
+const ascii = (t) => t.replace(/[ÖÜŞİĞÇ]/g, c => ({ Ö: 'O', Ü: 'U', Ş: 'S', İ: 'I', Ğ: 'G', Ç: 'C' })[c]);
+// Work instructions, revision remarks, diagram headings and title-block lines: written near a connector, never its name.
+const NOTE_TEXT = new RegExp([
+  /^\W*NOT(E|LAR|ES)?\s*:/, /^\*(?!\s*CAN)/,                                            // "NOT: A-B 120ohm direnç", "* CAN-BUS 1 HATTI"
+  /^CN[-\s]?R[A-F](\/R[A-F])*$/,                                              // "CN-RE/RF": another part's label
+  /GIRIS TARAFI|^KABLO GIRIS$|^TARAFI$/, /KABLOSUNUN BAGLANTISI|BAGLANTI SEMASI/,                    // cable entry side, wiring diagram headings
+  /KONNEKTOR\S*\s+(DEGIS|DEMONTE|SOKUL|TAKIL|GONDERIL|IPTAL|EKLEN|KALDIR)/, // "KONNEKTORU DEGISTI", "KONNEKTORU DEMONTE GONDERILECEKTIR"
+  /\b(?!SILECEK)[A-Z]+(ACAK|ECEK)(TIR|LAR|LER)?\b|\bGELECEK\b|\bYAPALIM\b|DEGISTIRILDI|UZATILDI|KISALTILDI|\bIPTAL EDILDI/,
+  /EK YAPILMIS|MEVC?UT KABLO|^UZUNLUK\b|^BOY\s*:/, /\bMAKARON\b|\bSPIRAL\b/,
+  /MUDURLU(K|GU)\b|MUHENDISLIK/, /^(RENK KODU|WIRE COLOU?R)\b/,
+].map((r) => r.source).join('|'));
 function isDescriptionUncached(s) {
   const t = norm(s).replace(/\n/g, ' ').trim();
   if (t.length < 2) return false;
@@ -537,11 +549,12 @@ function isDescriptionUncached(s) {
   const raw = String(s).trim();
   // drawing captions and notes (view captions, cable entry side, twisted notes, label notes), not what the connector is
   if (/GORUNUS|GIRIS KISMI|\bVIEW\b|^\W*TWISTED\b|TWISTED KABLO|\bETIKET/.test(t.replace(/[ÖÜŞİĞÇ]/g, c => ({ Ö: 'O', Ü: 'U', Ş: 'S', İ: 'I', Ğ: 'G', Ç: 'C' })[c]))) return false;
-  if (raw.length <= 4 && /^(Bl|Br|Gr|Pk|Vi|Gy|Or|Lg|Lb|W|R|Y|G|O|P|V|S|L|B|N)+$/.test(raw) && (/[a-z]/.test(raw) || raw.length <= 2)) return false;
+  if (raw.length <= 4 && /^(Bl|Br|Gr|Pk|Vi|Gy|Or|Lg|Lb|Db|W|R|Y|G|O|P|V|S|L|B|N)+$/.test(raw) && (/[a-z]/.test(raw) || raw.length <= 2)) return false;
   // wire colour codes written in capitals beside a splice ("YBL", "GBL", "BBL")
-  if (raw.length <= 4 && /^(BL|BR|GR|PK|DB|R|O|Y|G|B|V|W|S)+$/.test(raw) && /^(BL|BR|GR|PK|DB|R|O|Y|G|B|V|W|S)*(BL|BR|GR|PK|DB)(BL|BR|GR|PK|DB|R|O|Y|G|B|V|W|S)*$|^[ROYGBVWS]{1,2}$/.test(raw)) return false;
+  if (raw.length <= 4 && /^(BL|BR|GR|PK|DB|R|O|Y|G|B|V|W|S|P)+$/.test(raw) && /^(BL|BR|GR|PK|DB|R|O|Y|G|B|V|W|S|P)*(BL|BR|GR|PK|DB)(BL|BR|GR|PK|DB|R|O|Y|G|B|V|W|S|P)*$|^[ROYGBVWS]{1,2}$/.test(raw)) return false;
   // drawing notes and label examples ("HER DALIN KONNEKTOR BITIMINDEN ITIBAREN 20mm", "X / XX / X ÖRN: /15")
   if (/\bORN(EK)?\b|ITIBAREN|BITIMINDEN|^X\s*\/\s*XX\b|\bNOT(E)?[-\s]*\d|\bYAZILAR\b|SILINDIGINDE|\bSOLVENT|PIN NUMARASI|PIN NUMBER|AREA CODE|HARNES+ CODE|KABLO GRUBU BAGLANTI|(CAKTIR|CEKTIR|MALIDIR|MELIDIR|DIR|TIR)\.\s*$/.test(t.replace(/[ÖÜŞİĞÇ]/g, c => ({ Ö: 'O', Ü: 'U', Ş: 'S', İ: 'I', Ğ: 'G', Ç: 'C' })[c]))) return false;
+  if (NOTE_TEXT.test(ascii(t))) return false;
   if (/^[A-Z0-9]+(-[A-Z0-9]+)?\/[A-Z]{1,4}\d/.test(t.replace(/\s+/g, ''))) return false;
   if (/^[A-Z]{0,4}[-\s]?\d[\d\-.]{4,}[A-Z]?$/.test(t)) return false; // part numbers like 2-1823498-1, 12162261
   if (isPartText(s)) return false; // "TERMİNAL: 963711-2", "P/N 1-1564337-1"
@@ -549,7 +562,8 @@ function isDescriptionUncached(s) {
 }
 
 function nearbyTexts(lt, free, labelTexts) {
-  const h = lt.h || 2, R = h * 8;
+  // a caption is written right at its label; further away it is some other text of the sheet
+  const h = lt.h || 2, R = h * 4.5;
   const out = [];
   for (const t of free) {
     if (t === lt || labelTexts.has(t) || t.tag) continue;
@@ -581,6 +595,25 @@ function stackBelow(first, free, labelTexts, claimed, owner) {
     lines.push(next); cur = next;
   }
   return lines;
+}
+
+// A caption is often two lines, Turkish above English: "SIGORTA K15" / "[FUSE K15]". When the label stands under
+// them the English line is the nearer one, so the line right above the chosen text is looked for as well.
+// "GLOW PLUG" / "[GLOW PLUG]": the same words in both lines are written once
+const joinCaption = (lines) => lines.filter((x, i) => !(i && /^[[(].*[\])]$/.test(x) && norm(x.slice(1, -1)).trim() === norm(lines[i - 1]).trim())).join(' ');
+const isEnglishLine = (t) => /^\s*[[(].*[\])]\s*$/.test(t.text);
+function captionLines(first, free, labelTexts, claimed, owner) {
+  const lines = stackBelow(first, free, labelTexts, claimed, owner);
+  const eng = isEnglishLine(first);
+  // text below or beside the label: only a missing Turkish line is looked for, never the text of the label above
+  if (!eng && first.cy <= owner.t.cy) return lines;
+  const overlap = (a, b) => Math.min(a.cx + a.w / 2, b.cx + b.w / 2) - Math.max(a.cx - a.w / 2, b.cx - b.w / 2);
+  const above = free.filter((t) => !labelTexts.has(t) && !lines.includes(t) && !t.tag && t.cy > first.cy && t.cy - first.cy < first.h * 2.2
+    && Math.abs(t.h - first.h) < first.h * 0.3 && overlap(t, first) > Math.min(t.w, first.w) * 0.4
+    && !isEnglishLine(t) && isDescription(t.text)
+    && (eng || !claimed.has(t) || claimed.get(t).l === owner))
+    .sort((a, b) => a.cy - b.cy)[0];
+  return above ? [above, ...lines] : lines;
 }
 
 function natural(a, b) { return String(a).localeCompare(String(b), 'tr', { numeric: true }); }
