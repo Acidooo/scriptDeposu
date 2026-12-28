@@ -2,6 +2,11 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.11.7 — 2026-12-28
+- Bir geçişin birden fazla adı olabiliyor: CA/CN6 ile CL-CA/CN6 ve CL/CN1 ile CA-CL/CN1 aynı geçiş sayılıyor. Mesajlarda çizimin kendi kullandığı ad yazıyor.
+- "Akü tarafı" yazan T noktaları K15 röle devresinde olsa da "12V akü" gösteriliyor.
+- Kütüphane: ikinci motor ailesinde kontak rölesinin giriş ve çıkış adları yeni çizime göre, ECU ve DCU pin adları üretici şemasına göre düzeltildi.
+
 ## v1.11.6 — 2026-12-28
 - Düzeltme: CAN_HIGH hattında TWS kodu yazılmamış sarı kablo artık "12V akü" sayılmıyor; aynı hatta twisted sarı kablo varsa hat CAN kabul ediliyor.
 - Pin izlemede twisted çift adı bir kez yazılıyor (TWS-3).

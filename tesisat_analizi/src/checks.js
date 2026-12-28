@@ -36,8 +36,8 @@
 // Address shapes: A/CN12/1, B-A/CN3/10, A/CN/RB/2/40, A/CN7/C (pin = last part),
 // A/S4 (splice), A/T9 (terminal), A/CN30 (connector with no pin given).
 
-import { boxPinRole } from './connectors.js?v=v1.11.6';
-import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.11.6';
+import { boxPinRole } from './connectors.js?v=v1.11.7';
+import { FLRYB_DEFAULT, maxFuseFor as flrybMax } from './flryb.js?v=v1.11.7';
 export const RULES = {
   'pin-reused': 'Aynı pin birden fazla kabloda',
   'pin-over-count': 'Pin numarası konnektörün pin sayısından büyük',
@@ -114,6 +114,7 @@ export function terminalRole(addr, names) {
   const d = s(names[addr]);
   if (!d) return '';
   if (GROUND_NAME_RE.test(d)) return 'GND';
+  if (/AK[ÜU]\s*(TARAF|BESLEME)|BATTERY\s*(SIDE|FEED)/i.test(d)) return 'BAT+';   // "Röle giriş K15 (akü tarafı)": the relay's K15, but fed by the battery
   if (/\bK\s*15\b|\bKL\.?\s*15\b|\bT15\b|KONTAK/i.test(d)) return 'KONTAK';
   if (/\bK\s*30\b|\bKL\.?\s*30\b|\bT30\b|AK[ÜU]\s*\+|AK[ÜU]\s*POZ|BAT(TERY)?\s*\+/i.test(d)) return 'BAT+';
   return '';   // named, but not ground: no voltage from the name alone

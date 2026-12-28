@@ -1,17 +1,17 @@
 // "Pin izleme" tab: what a connector is (description and part numbers from the drawing), its pinout
 // (typed, pasted, imported or from the encrypted company library) and where each pin goes, through splices.
 // Wired into ui.js through initTrace(ctx); all DOM for the tab lives here and in index.html (#pane-trace).
-import { fold } from './fold.js?v=v1.11.6';
-import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.11.6';
-import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.11.6';
-import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.11.6';
-import * as po from './pinout.js?v=v1.11.6';
-import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.11.6';
-import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.11.6';
-import { readCells } from './table-import.js?v=v1.11.6';
-import { terminalRole } from './checks.js?v=v1.11.6';
-import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.11.6';
-import { parseColor, swatchHtml } from './wirecolor.js?v=v1.11.6';
+import { fold } from './fold.js?v=v1.11.7';
+import { pinGroup, pinGroupLabel } from './pinfn.js?v=v1.11.7';
+import { buildGraph, trace, pathTo, addrInfo, addrKey } from './trace.js?v=v1.11.7';
+import { PART_ROLE_LABEL, BOX_RE, boxPinRole, boxExpectedPins, KIND_DESC, rowKind, connIconHtml, sortConnIds } from './connectors.js?v=v1.11.7';
+import * as po from './pinout.js?v=v1.11.7';
+import { loadBoxInfo, setBoxInfo, isOptionConn } from './boxinfo.js?v=v1.11.7';
+import { bridgeOf, mateAddress, harnessOf, harnessCode, bridgeConnMap, loadBridgeTable, saveBridgeTable, HARNESS_NAMES } from './interharness.js?v=v1.11.7';
+import { readCells } from './table-import.js?v=v1.11.7';
+import { terminalRole } from './checks.js?v=v1.11.7';
+import { loadAmpTable, saveAmpTable, isCustomAmpTable, maxFuseFor as flrybMax, FLRYB_NOTE, FLRYB_REF } from './flryb.js?v=v1.11.7';
+import { parseColor, swatchHtml } from './wirecolor.js?v=v1.11.7';
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 const KIND_TR = { pin: 'pin', splice: 'splice', ground: 'şase', connector: 'konnektör', fuse: 'sigorta kutusu', relay: 'röle modülü', other: 'nokta' };
@@ -226,7 +226,7 @@ export function initTrace(ctx) {
     const o = (ctx.getDocs?.() || []).find((x) => x !== d && x.rows?.length && harnessOf(x.rows) === b.far);
     if (!o) return `<div class="trCross muted">${esc(far)} tesisatı açık değil; açarsanız iz orada devam eder.</div>`;
     if (!crossGraphs.has(o) || crossGraphs.get(o).rows !== o.rows || crossGraphs.get(o).near !== d.rows) crossGraphs.set(o, { rows: o.rows, near: d.rows, g: buildGraph(o.rows), map: bridgeConnMap(d.rows, o.rows, { table: loadBridgeTable(), nearCode: harnessCode(d.fileName), farCode: harnessCode(o.fileName) }) });
-    const mate = mateAddress({ ...b, conn: crossGraphs.get(o).map.get(b.conn) || b.conn }), r2 = trace(crossGraphs.get(o).g, mate, { throughGround: st.ground });
+    const mate = mateAddress({ ...b, conn: crossGraphs.get(o).map.get(b.conn) || b.conn }, o.rows), r2 = trace(crossGraphs.get(o).g, mate, { throughGround: st.ground });
     const ends = r2?.found && r2.endpoints.length
       ? r2.endpoints.map((e) => { const ds = describe(o, e.conn || e.addr).description; return `<div>● <button class="link tr-cross" data-doc="${esc(o.fileName)}" data-addr="${esc(e.addr)}">${esc(e.addr)}</button>${ds ? ` <span class="trDesc">${esc(ds)}</span>` : ''}</div>`; }).join('')
       : '<div class="muted">karşı tarafta bu pin boş</div>';

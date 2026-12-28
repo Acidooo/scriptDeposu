@@ -31,10 +31,15 @@ export function bridgeOf(addr) {
   return m ? { far: m[1], near: m[2], conn: m[3], pin: m[4] || '' } : null;
 }
 /** Address of the same pin as written in the other harness's drawing. */
-export const mateAddress = (b) => {
-  const name = `${b.near}-${b.far}/${b.conn}`, real = REAL.get(name);   // the other side may call it by a plain name
-  return `${real || name}${b.pin ? '/' + b.pin : ''}`;
-};
+export const mateAddress = (b, farRows) => `${drawnName(`${b.near}-${b.far}/${b.conn}`, farRows)}${b.pin ? '/' + b.pin : ''}`;
+/** The name a drawing uses for a transition: one transition can have several names (CA/CN6 and CL-CA/CN6), so with
+ * rows the one that occurs there, else the first known. */
+function drawnName(name, rows) {
+  const names = [...(REAL.get(name) || []), name];
+  if (names.length === 1 || !rows) return names[0];
+  const has = (n) => rows.some((r) => [r.from, r.to].some((x) => { const a = up(x); return a.startsWith(n) && /^[/-]|^$/.test(a.slice(n.length)); }));
+  return names.find(has) || names[0];
+}
 // Transition aliases: plain connector -> the transition it is, as written from its own harness.
 // User's rule: MAIN's M/CN19 is the boom transition (BOOM drawing writes it M-BC/CN1). More come from the library.
 const CONN_RE = /^([A-Z]{1,3}(?:-[A-Z]{1,3})?\/[A-Z]*\d+[A-Z]?)(?:[/-](.+))?$/;
@@ -43,19 +48,22 @@ const DEFAULT_ALIASES = [
   { conn: 'CA-C/CN6', bridge: 'CA-C/CN1' },   // CABIN CA-C/CN6 = CABIN LIGHTING C-CA/CN1 (21 pins)
   { conn: 'SC-C/CN7', bridge: 'SC-C/CN1' },   // CABIN SC-C/CN7 = side console C-SC/CN1
   { conn: 'CA/CN6', bridge: 'CL-CA/CN1' },    // CABIN LIGHTING CA/CN6 = WORKING LAMP CL/CN1
-  { conn: 'CL/CN1', bridge: 'CA-CL/CN1' },
+  { conn: 'CL-CA/CN6', bridge: 'CL-CA/CN1' }, // the same one under its newer name (drawings of 2026-12-28)
+  { conn: 'CL/CN1', bridge: 'CA-CL/CN1' },    // newer name CA-CL/CN1 needs no row
 ];
 let ALIAS = new Map(), REAL = new Map();
 /** list: [{ conn: 'M/CN19', bridge: 'BC-M/CN1' }] (library rows); the built-in ones always apply unless overridden */
 export function setBridgeAliases(list = []) {
   ALIAS = new Map(); REAL = new Map();
+  const own = new Set();   // names from the library
   for (const e of [...DEFAULT_ALIASES, ...(list || [])]) {
     const conn = up(e.conn), m = BRIDGE_RE.exec(up(e.bridge));
     if (!/^[A-Z]{1,3}(?:-[A-Z]{1,3})?\/[A-Z]*\d+[A-Z]?$/.test(conn) || !m || m[4]) continue;
-    for (const [k, v] of ALIAS) if (v.far === m[1] && v.near === m[2] && v.conn === m[3]) ALIAS.delete(k);   // a library row replaces the default for the same transition
+    // library rows replace the default names of the same transition; several library rows stay side by side
+    if ((list || []).includes(e)) { for (const [k, v] of ALIAS) if (!own.has(k) && v.far === m[1] && v.near === m[2] && v.conn === m[3]) ALIAS.delete(k); own.add(conn); }
     ALIAS.set(conn, { far: m[1], near: m[2], conn: m[3] });
   }
-  for (const [conn, v] of ALIAS) REAL.set(`${v.far}-${v.near}/${v.conn}`, conn);
+  for (const [conn, v] of ALIAS) { const n = `${v.far}-${v.near}/${v.conn}`; REAL.set(n, [...(REAL.get(n) || []), conn]); }
   return ALIAS.size;
 }
 setBridgeAliases();
@@ -130,8 +138,8 @@ export function compareHarnesses(a, b) {
   for (const [ca, cb] of pairsList.sort((x, y) => natural(x[0] || x[1], y[0] || y[1]))) {
     const A = (ca && pa.get(ca)) || new Map(), B = (cb && pb.get(cb)) || new Map();
     const conn = ca || cb;
-    const real = (n) => REAL.get(n) || n;   // the name each drawing uses (CABIN "CA-C/CN6", not the paired "CA-C/CN1")
-    const aName = real(`${hb}-${ha}/${ca || cb}`), bName = real(`${ha}-${hb}/${cb || ca}`);
+    const real = drawnName;   // the name each drawing uses (CABIN "CA-C/CN6", not the paired "CA-C/CN1")
+    const aName = real(`${hb}-${ha}/${ca || cb}`, a.rows), bName = real(`${ha}-${hb}/${cb || ca}`, b.rows);
     res.pairs.push({ conn, aName, bName, aPins: A.size, bPins: B.size });
     if (ca && !cb) { push('error', 'bridge-open', `${aName}: karşı tesisatta (${b.name || hb}) eşi bulunamadı`, [...A.values()].flat().map((w) => w.row)); continue; }
     if (!A.size) continue; // nothing of this connector in harness a to point at
