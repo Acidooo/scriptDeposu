@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.11.1 — 2026-12-28
+- Pin izlemede sigorta pinleri çizimdeki adres biçimiyle yazılıyor: FB5A yerine FB/5a, adı "Sigorta FB/5 · giriş (a)". Bütün sigorta kutularında aynı.
+
 ## v1.11.0 — 2026-12-27
 - 6 mm² ve üstü kablolarda renk kuralı: bu kablolar ANV tipi ve yalnız kırmızı ya da siyah. Kırmızı artı hat demek, akü mü kontak mı olduğu renginden çıkarılmıyor; siyah şase. Sarı akü / kırmızı kontak kuralı 6 mm² altında ve kesiti okunamayan kablolarda sürüyor.
 - 6 mm² ve üstünde başka renk ya da FLRY tipi varsa her tesisat için tek satır bilgi notu.
