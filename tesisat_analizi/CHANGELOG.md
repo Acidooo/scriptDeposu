@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.11.4 — 2026-12-28
+- Kütüphane güncellendi: yan konsol start/stop konnektöründe marş sinyal çıkışı pini.
+
 ## v1.11.3 — 2026-12-28
 - Kütüphane güncellendi: yan konsol konnektör adları eklendi (kabin geçişi, start/stop, ataşman joystick).
 
