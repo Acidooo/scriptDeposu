@@ -2,6 +2,9 @@
 
 Her yayında sürüm numarası artar (src/version.js) ve buraya bir satır eklenir. Sürüm adı sayfanın başlığında görünür.
 
+## v1.11.2 — 2026-12-28
+- Röle pinleri de çizimdeki adres biçimiyle: RA1/30 yerine RA/1/30, adı "Röle RA/1 · 30 ortak (COM)", kartlarda RA/1.
+
 ## v1.11.1 — 2026-12-28
 - Pin izlemede sigorta pinleri çizimdeki adres biçimiyle yazılıyor: FB5A yerine FB/5a, adı "Sigorta FB/5 · giriş (a)". Bütün sigorta kutularında aynı.
 
